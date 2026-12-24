@@ -58,6 +58,7 @@ commands! {
         Cut "cut" "Cut" ["ctrl-x", "shift-delete"]
         Copy "copy" "Copy" ["ctrl-c", "ctrl-insert"]
         Paste "paste" "Paste" ["ctrl-v", "shift-insert"]
+        PastePlain "paste-plain" "Paste as plain text" ["ctrl-shift-v"]
         Find "find" "Find" ["ctrl-f"]
         FindNext "find-next" "Find the next" ["f3"]
         FindPrevious "find-previous" "Find the one before" ["shift-f3"]
@@ -81,6 +82,14 @@ commands! {
         Heading4 "heading-4" "Heading 4" ["ctrl-4"]
         Heading5 "heading-5" "Heading 5" ["ctrl-5"]
         Heading6 "heading-6" "Heading 6" ["ctrl-6"]
+        BulletList "bullet-list" "Bullet list" ["ctrl-shift-8", "ctrl-*"]
+        NumberedList "numbered-list" "Numbered list" ["ctrl-shift-7", "ctrl-&"]
+        TaskList "task-list" "Checklist" ["ctrl-shift-9", "ctrl-("]
+        Quote "quote" "Quote" ["ctrl-shift-q"]
+        CodeBlock "code-block" "Code block" ["ctrl-alt-c"]
+        Table "table" "Insert a table" []
+        Rule "rule" "Insert a rule" []
+        Contents "contents" "Table of contents" []
         Tick "tick" "Tick a checkbox" ["ctrl-enter"]
         Indent "indent" "Indent" ["tab"]
         Outdent "outdent" "Outdent" ["shift-tab"]
@@ -178,8 +187,9 @@ commands! {
 pub const BEGINS: &[Command] = {
     use Command::*;
     &[
-        Save, Close, Settings, Quit, Cut, Find, SelectAll, Link, Paragraph, Tick, Files, ZoomIn,
-        Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab, SplitRight, SelectLeft,
+        Save, Close, Settings, Quit, Cut, Find, SelectAll, Link, Paragraph, BulletList, Table,
+        Tick, Files, ZoomIn, Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab, SplitRight,
+        SelectLeft,
     ]
 };
 

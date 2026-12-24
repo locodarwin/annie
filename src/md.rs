@@ -1927,6 +1927,7 @@ impl Inlines<'_> {
                     true
                 }
                 b'!' => bytes.get(start + 1) == Some(&b'['),
+                b':' => crate::emoji::at_start(&self.text[start..]).is_some(),
                 b'h' | b'w' | b'f' | b'H' | b'W' | b'F' => {
                     address_start(self.text, start).is_some()
                 }
@@ -2052,6 +2053,14 @@ impl Inlines<'_> {
                 };
                 self.at = start + len;
                 self.add(Span::Instead(shown), start..self.at, 0, Vec::new());
+                true
+            }
+            b':' => {
+                let Some((len, sign)) = crate::emoji::at_start(&text[start..]) else {
+                    return false;
+                };
+                self.at = start + len;
+                self.add(Span::Instead(sign.into()), start..self.at, 0, Vec::new());
                 true
             }
             _ => {

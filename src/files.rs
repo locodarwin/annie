@@ -109,6 +109,21 @@ fn list(folder: &Path, open: &BTreeSet<PathBuf>, depth: usize, rows: &mut Vec<Ro
 /// The files under a folder that annie can show, but no more than some. What is hidden, or
 /// made by programs for themselves, is left out.
 pub fn under(folder: &Path, most: usize) -> Vec<PathBuf> {
+    walk(folder, most, is_text)
+}
+
+/// The files that a document can link to or show.
+pub fn linkable(folder: &Path, most: usize) -> Vec<PathBuf> {
+    walk(folder, most, |path| is_text(path) || is_picture(path))
+}
+
+pub fn is_picture(path: &Path) -> bool {
+    let kind = path.extension().and_then(|e| e.to_str());
+    let kind = kind.unwrap_or_default().to_lowercase();
+    ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"].contains(&&*kind)
+}
+
+fn walk(folder: &Path, most: usize, takes: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut folders = std::collections::VecDeque::from([folder.to_owned()]);
     while let Some(folder) = folders.pop_front() {
@@ -130,7 +145,7 @@ pub fn under(folder: &Path, most: usize) -> Vec<PathBuf> {
             }
             if kind.is_dir() {
                 folders.push_back(entry.path());
-            } else if is_text(&entry.path()) {
+            } else if takes(&entry.path()) {
                 found.push(entry.path());
                 if found.len() == most {
                     return found;
@@ -143,7 +158,7 @@ pub fn under(folder: &Path, most: usize) -> Vec<PathBuf> {
 
 const LEFT_OUT: &[&str] = &["node_modules", "target", "__pycache__"];
 
-fn is_text(path: &Path) -> bool {
+pub fn is_text(path: &Path) -> bool {
     let kind = path.extension().and_then(|e| e.to_str());
     let kind = kind.unwrap_or_default().to_lowercase();
     [

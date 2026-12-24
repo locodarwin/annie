@@ -33,6 +33,9 @@
 # A small map of the document along the scroll bar.
 # map = false
 
+# Buttons for bold and the like over what is selected.
+# toolbar = true
+
 # Keys, by the name of the command, one or several. Help has all the names. A single
 # letter can only be a key while reading.
 # [keys]

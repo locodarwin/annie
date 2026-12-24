@@ -4,6 +4,9 @@
 //! view. An item that was never laid out has a guess for its height; the scroll position
 //! is kept as an item and a way into it, so a wrong guess never moves what is on screen.
 
+mod suggest;
+mod write;
+
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
@@ -120,6 +123,19 @@ pub struct Editor {
     blinking: Option<Task<()>>,
     /// A line copied without being selected, which pastes above the one it is pasted in.
     line_copied: Option<String>,
+    /// What is offered beside the cursor while typing.
+    suggest: Option<suggest::Suggest>,
+    /// Where it was put away with Escape.
+    quiet: Option<usize>,
+    /// The folder whose files links can lead to.
+    pub root: Option<std::path::PathBuf>,
+    names: Option<suggest::Names>,
+    naming: Option<Task<()>>,
+    /// They were just read, for what is being typed.
+    renew: bool,
+    /// Whether the bar over the selection shows, and the wait until it does.
+    tools: bool,
+    tooling: Option<Task<()>>,
     /// A place and what comes before it in UTF-16, to count from.
     counted: std::cell::Cell<(usize, usize, usize)>,
 }
@@ -165,6 +181,14 @@ impl Editor {
             drag: None,
             over: None,
             resting: None,
+            suggest: None,
+            quiet: None,
+            root: None,
+            names: None,
+            naming: None,
+            renew: false,
+            tools: false,
+            tooling: None,
             blink: true,
             blinking: None,
             line_copied: None,
@@ -813,6 +837,8 @@ impl Editor {
 
     fn after_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.touched = true;
+        self.suggest = None;
+        self.show_tools(320, cx);
         self.show_cursor = true;
         self.blink_anew(cx);
         window.invalidate_character_coordinates();
@@ -1203,10 +1229,11 @@ impl Editor {
                 return true;
             }
             // Nothing here changes the document.
-            Undo | Redo | Cut | Paste | DeleteLine | Newline | LineBreak | Indent | Outdent
-            | Backspace | Delete | BackspaceWord | DeleteWord | Tick | Bold | Italic | Code
-            | Strike | Link | Paragraph | Heading1 | Heading2 | Heading3 | Heading4 | Heading5
-            | Heading6 | JumpNote => return true,
+            Undo | Redo | Cut | Paste | PastePlain | BulletList | NumberedList | TaskList
+            | Quote | CodeBlock | Table | Rule | Contents | DeleteLine | Newline | LineBreak
+            | Indent | Outdent | Backspace | Delete | BackspaceWord | DeleteWord | Tick | Bold
+            | Italic | Code | Strike | Link | Paragraph | Heading1 | Heading2 | Heading3
+            | Heading4 | Heading5 | Heading6 | JumpNote => return true,
             _ => return false,
         };
         self.scroll_by(by, window, cx);
@@ -1540,6 +1567,10 @@ impl Editor {
         if self.mode == Mode::Reading {
             return self.read_on(command, window, cx);
         }
+        if self.run_suggest(command, window, cx) {
+            return true;
+        }
+        let suggested = self.suggest.is_some();
         let Selection { head, .. } = self.selection;
         let range = self.selection.range();
         let document = self.document.clone();
@@ -1655,6 +1686,13 @@ impl Editor {
             }
             Cut | Copy => self.copy(command == Cut, window, cx),
             Paste => {
+                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
+                    && !self.paste_address(&text, window, cx)
+                {
+                    self.paste(&text, window, cx);
+                }
+            }
+            PastePlain => {
                 if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
                     self.paste(&text, window, cx);
                 }
@@ -1677,7 +1715,10 @@ impl Editor {
                     BackspaceWord => text(cx, &|t| unicode::word_start(t, head))..head,
                     _ => head..text(cx, &|t| unicode::word_end(t, head)),
                 };
-                self.replace(range, "", command == Backspace, window, cx)
+                self.replace(range, "", command == Backspace, window, cx);
+                if suggested {
+                    self.suggest(cx);
+                }
             }
             Newline => self.newline(window, cx),
             LineBreak => self.line_break(window, cx),
@@ -1688,6 +1729,14 @@ impl Editor {
             Italic => self.surround("*", window, cx),
             Code => self.surround("`", window, cx),
             Strike => self.surround("~~", window, cx),
+            BulletList | NumberedList | TaskList | Quote => self.mark_lines(command, window, cx),
+            CodeBlock => self.fence(window, cx),
+            Table => {
+                let table = "| § |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |";
+                self.insert_block(table, window, cx)
+            }
+            Rule => self.insert_block("---\n\n§", window, cx),
+            Contents => self.contents(window, cx),
             Link => self.link(window, cx),
             Paragraph => self.heading(0, window, cx),
             Heading1 => self.heading(1, window, cx),
@@ -2192,6 +2241,9 @@ impl EntityInputHandler for Editor {
             .or(self.marked.take())
             .unwrap_or(self.selection.range());
         self.replace(range, new, true, window, cx);
+        if new != ":" || !self.name_emoji(window, cx) {
+            self.suggest(cx);
+        }
     }
 
     fn replace_and_mark_text_in_range(
@@ -2284,6 +2336,12 @@ impl Render for Editor {
                     cx.propagate();
                 }
             }))
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" && (this.no_suggest(cx) || this.tools) {
+                    this.tools = false;
+                    cx.stop_propagation();
+                }
+            }))
             .flex()
             .child(div().flex_1().min_w_0().h_full().child(Page {
                 editor: cx.entity(),
@@ -2313,6 +2371,8 @@ struct Placed {
 
 struct Painted {
     items: Vec<Placed>,
+    /// What stands over the page beside the cursor.
+    over: Option<gpui::AnyElement>,
     hitbox: Hitbox,
 }
 
@@ -2353,7 +2413,7 @@ impl Element for Page {
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
         #[cfg(debug_assertions)]
         let started = std::time::Instant::now();
-        let items = self.editor.update(cx, |editor, cx| {
+        let (items, mut over) = self.editor.update(cx, |editor, cx| {
             editor.sync(cx);
             let column = editor.fitting(bounds.size.width);
             let resized = editor.bounds.size != bounds.size;
@@ -2424,13 +2484,28 @@ impl Element for Page {
             }
             // What came up for the first time is read now.
             editor.pictures.read(window, cx);
-            items
+            if std::mem::take(&mut editor.renew) {
+                editor.suggest(cx);
+            }
+            let focused = editor.focus.is_focused(window);
+            let over = match focused {
+                true => editor.suggestions(cx).or_else(|| editor.toolbar(cx)),
+                false => None,
+            };
+            (items, over)
         });
+        if let Some(over) = &mut over {
+            over.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
+        }
         #[cfg(debug_assertions)]
         if std::env::var_os("ANNIE_TIME").is_some() {
             eprintln!("laid out in {:?}", started.elapsed());
         }
-        Painted { items, hitbox }
+        Painted {
+            items,
+            over,
+            hitbox,
+        }
     }
 
     fn paint(
@@ -2566,6 +2641,9 @@ impl Element for Page {
             }
         });
 
+        if let Some(over) = &mut painted.over {
+            over.paint(window, cx);
+        }
         let (editor, hitbox) = (self.editor.clone(), painted.hitbox.clone());
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
             if phase.bubble() && event.button == MouseButton::Left && hitbox.is_hovered(window) {

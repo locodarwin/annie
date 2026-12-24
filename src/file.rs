@@ -93,6 +93,20 @@ pub fn from_link(link: &str) -> String {
     String::from_utf8(bytes).unwrap_or(link.to_owned())
 }
 
+/// A path as it can stand in a link's brackets.
+pub fn to_link(path: &str) -> String {
+    let mut link = String::with_capacity(path.len());
+    for c in path.chars() {
+        match c {
+            ' ' | '(' | ')' | '%' | '#' | '?' | '<' | '>' | '\\' => {
+                link.push_str(&format!("%{:02X}", c as u32))
+            }
+            c => link.push(c),
+        }
+    }
+    link
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

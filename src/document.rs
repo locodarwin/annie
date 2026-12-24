@@ -330,6 +330,15 @@ impl Document {
                 "{name} was changed by another program too: choose which to keep first"
             )));
         }
+        if self.language().is_none() && crate::contents::found(self.buffer.text()).is_some() {
+            let text = self.buffer.text();
+            let headings = self.markdown.headings(text);
+            if let Some(change) = crate::contents::renewed(text, &headings, self.buffer.eol) {
+                let at = Selection::at(change.0.start);
+                self.edit(vec![change], at, at, false);
+                cx.notify();
+            }
+        }
         let (text, mark) = (self.buffer.text().to_owned(), self.mark);
         let version = self.buffer.version();
         self.buffer.end_step();

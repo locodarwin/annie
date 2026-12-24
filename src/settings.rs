@@ -41,6 +41,8 @@ pub struct Settings {
     pub swap_panels: bool,
     /// A small map of the document along the scroll bar.
     pub map: bool,
+    /// The bar over a selection.
+    pub toolbar: bool,
     pub kind: Type,
     keys: Vec<(When, Command, Vec<String>)>,
 }
@@ -56,6 +58,7 @@ impl Default for Settings {
             restore: true,
             swap_panels: false,
             map: false,
+            toolbar: true,
             kind: Type::default(),
             keys: Vec::new(),
         }
@@ -199,6 +202,7 @@ impl Settings {
             "restore" => self.restore = yes()?,
             "swap-panels" => self.swap_panels = yes()?,
             "map" => self.map = yes()?,
+            "toolbar" => self.toolbar = yes()?,
             _ => return Err(format!("there is no setting {key}")),
         }
         Ok(())

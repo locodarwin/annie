@@ -697,7 +697,11 @@ impl Flatten<'_> {
                 }
             }
             Kind::Html | Kind::Definition => {
-                let hide = self.reading && block.kind == Kind::Definition;
+                let src = self.base + block.src.start..self.base + block.src.end;
+                let html = self.text[src].trim();
+                let comment = html.starts_with("<!--")
+                    && html.find("-->").is_some_and(|at| at + 3 == html.len());
+                let hide = self.reading && (comment || block.kind == Kind::Definition);
                 for line in &block.lines {
                     let at = self.base + line.src.start;
                     self.up_to(at);
@@ -1704,7 +1708,7 @@ impl Layout<'_> {
 
         // Every cell's text, and how wide it would like to be.
         let mut rows: Vec<Vec<(Range<usize>, Vec<Span>)>> = Vec::new();
-        let mut wants = vec![40f32; aligns.len()];
+        let mut wants = vec![56f32; aligns.len()];
         for (i, row) in block.lines.iter().enumerate().filter(|(i, _)| *i != 1) {
             let at = base + row.src.start;
             let text = &set.text[at..base + row.src.end];

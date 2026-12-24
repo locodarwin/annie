@@ -4,8 +4,10 @@
 mod buffer;
 mod code;
 mod commands;
+mod contents;
 mod document;
 mod editor;
+mod emoji;
 mod field;
 mod file;
 mod files;
@@ -59,6 +61,11 @@ impl AssetSource for Assets {
             "icons/files.svg" => include_bytes!("../assets/icons/files.svg"),
             "icons/up.svg" => include_bytes!("../assets/icons/up.svg"),
             "icons/headings.svg" => include_bytes!("../assets/icons/headings.svg"),
+            "icons/code.svg" => include_bytes!("../assets/icons/code.svg"),
+            "icons/link.svg" => include_bytes!("../assets/icons/link.svg"),
+            "icons/list.svg" => include_bytes!("../assets/icons/list.svg"),
+            "icons/task.svg" => include_bytes!("../assets/icons/task.svg"),
+            "icons/quote.svg" => include_bytes!("../assets/icons/quote.svg"),
             "icons/menu.svg" => include_bytes!("../assets/icons/menu.svg"),
             "icons/close.svg" => include_bytes!("../assets/icons/close.svg"),
             "icons/dot.svg" => include_bytes!("../assets/icons/dot.svg"),

@@ -229,7 +229,7 @@ impl Picker {
 
 /// How well the typed words fit, and the letters they fit at. Every word has to be found,
 /// its letters in order.
-fn fits(typed: &str, title: &str, detail: &str) -> Option<(i32, Vec<usize>, Vec<usize>)> {
+pub fn fits(typed: &str, title: &str, detail: &str) -> Option<(i32, Vec<usize>, Vec<usize>)> {
     let (mut score, mut in_title, mut in_detail) = (0, Vec::new(), Vec::new());
     for word in typed.split_whitespace() {
         let (points, at) = match (fit(word, title), fit(word, detail)) {

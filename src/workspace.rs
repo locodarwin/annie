@@ -111,6 +111,8 @@ enum Leave {
     Tabs(Vec<EntityId>),
     Window,
     Annie,
+    /// Nothing is closed: whether to begin this file is asked.
+    Begin(PathBuf),
 }
 
 struct Dialog {
@@ -269,6 +271,8 @@ impl Workspace {
             files.update(cx, |files, cx| files.show(&path, cx));
         }
         let editor = self.editor().clone();
+        let root = self.files.as_ref().map(|f| f.read(cx).folder.clone());
+        editor.update(cx, |editor, _| editor.root = root);
         if let Some(outline) = self.outline.as_ref().filter(|_| self.outline_shown) {
             outline.update(cx, |outline, cx| outline.turn_to(&editor, cx));
         }
@@ -395,7 +399,19 @@ impl Workspace {
     ) {
         let (path, heading) = match self.led_to(from, link, cx) {
             Ok(found) => found,
-            Err(error) => return self.tell(error, cx),
+            Err(error) => {
+                let Some(path) = self.could_be(from, link, cx) else {
+                    return self.tell(error, cx);
+                };
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                self.dialog = Some(Dialog {
+                    title: format!("There is no {name} yet").into(),
+                    detail: format!("Begin it? It would be {}.", short(&path)).into(),
+                    leave: Leave::Begin(path),
+                });
+                window.focus(&self.focus, cx);
+                return cx.notify();
+            }
         };
         if self.open(path, window, cx) {
             self.editor().clone().update(cx, |editor, cx| {
@@ -418,10 +434,36 @@ impl Workspace {
             .unwrap_or(Path::new(""))
             .join(crate::file::from_link(file));
         let note = path.with_added_extension("md");
-        match [path, note].into_iter().find(|p| p.is_file()) {
+        // A name alone is that of a note anywhere in the folder.
+        let elsewhere = || {
+            let name = crate::file::from_link(file).to_lowercase();
+            let is = |p: &PathBuf| {
+                let named = |n: Option<&std::ffi::OsStr>| {
+                    n.is_some_and(|n| n.to_string_lossy().to_lowercase() == name)
+                };
+                named(p.file_stem()) || named(p.file_name())
+            };
+            let alone = !name.is_empty() && !name.contains(['/', '\\']);
+            let files = alone.then(|| files::under(&self.folder(cx), 20_000));
+            files.into_iter().flatten().find(is)
+        };
+        let beside = [path, note].into_iter().find(|p| p.is_file());
+        match beside.or_else(elsewhere) {
             Some(path) => Ok((path, heading.to_owned())),
             None => Err(format!("There is no file {file} beside this one")),
         }
+    }
+
+    /// The file that could be begun for a link that leads to none.
+    fn could_be(&self, from: &Entity<Editor>, link: &str, cx: &App) -> Option<PathBuf> {
+        let file = link.split('#').next().filter(|f| !f.is_empty())?;
+        let path = from.read(cx).document.read(cx).path.clone()?;
+        let mut path = path.parent()?.join(crate::file::from_link(file));
+        if path.extension().is_none() {
+            path.set_extension("md");
+        }
+        let path = std::path::absolute(path).ok()?;
+        (files::is_text(&path) && path.parent()?.is_dir()).then_some(path)
     }
 
     /// Shows what a link leads to, beside it.
@@ -1441,6 +1483,7 @@ impl Workspace {
     fn unsaved(&self, leave: &Leave, cx: &mut Context<Self>) -> Vec<Entity<Document>> {
         let mut going = match leave {
             Leave::Annie => document::all(cx),
+            Leave::Begin(_) => return Vec::new(),
             Leave::Window => self.documents(cx),
             Leave::Tabs(tabs) => {
                 let (go, stay): (Vec<_>, Vec<_>) =
@@ -1495,6 +1538,10 @@ impl Workspace {
         }
         let tabs = match leave {
             Leave::Tabs(tabs) => tabs,
+            Leave::Begin(path) => {
+                self.open(path, window, cx);
+                return;
+            }
             Leave::Window => {
                 self.leaving = true;
                 windows::closing(self.state(window, cx), cx.entity_id(), cx);
@@ -2352,8 +2399,14 @@ impl Workspace {
                             .mt(px(12.))
                             .text_size(px(12.5))
                             .child(button("Cancel", false, None, cx))
-                            .child(button("Don't save", false, Some(false), cx))
-                            .child(button("Save", true, Some(true), cx)),
+                            .map(|d| match dialog.leave {
+                                Leave::Begin(_) => {
+                                    d.child(button("Begin it", true, Some(false), cx))
+                                }
+                                _ => d
+                                    .child(button("Don't save", false, Some(false), cx))
+                                    .child(button("Save", true, Some(true), cx)),
+                            }),
                     ),
             )
             .with_animation(
