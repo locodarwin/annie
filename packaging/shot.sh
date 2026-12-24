@@ -31,7 +31,7 @@ export WAYLAND_DISPLAY
 /cache/target/debug/annie "$@" 2>/tmp/annie.log &
 app=$!
 sleep "${SETTLE:-2.5}"
-type() { wtype -s 30 "$1" -s 30; sleep 0.1; }
+type() { printf '%s' "$1" | wtype -s 30 - -s 30; sleep 0.1; }
 key() {
 	local held=() mods=("${@:1:$#-1}")
 	for m in "${mods[@]}"; do held+=(-M "$m"); done

@@ -38,12 +38,8 @@ pub enum Content {
     /// Something shown in place of what the document says, such as `&` for `&amp;`. The
     /// cursor goes before it or after it.
     Instead(SharedString),
-    /// Room for something that isn't text.
-    Room {
-        width: Pixels,
-        height: Pixels,
-        what: u32,
-    },
+    /// Room with nothing in it.
+    Room(Pixels),
     Tab,
     /// A new row, whatever room is left.
     Break,
@@ -67,7 +63,6 @@ pub struct Piece {
     line: Option<ShapedLine>,
     back: Option<Hsla>,
     rise: Pixels,
-    pub what: Option<(u32, Pixels)>,
 }
 
 pub struct Row {
@@ -250,7 +245,6 @@ impl Builder<'_> {
             rise: self.level - baseline(&line, self.line_height) - look.raise,
             line: Some(line),
             back: look.back,
-            what: None,
         }
     }
 
@@ -258,8 +252,7 @@ impl Builder<'_> {
     fn finish(&mut self, next: usize, end: usize) {
         let parts = std::mem::take(&mut self.parts);
         let pieces: Vec<Piece> = parts.into_iter().map(|p| self.piece(p)).collect();
-        let tall = pieces.iter().filter_map(|p| p.what.map(|(_, h)| h));
-        let height = tall.fold(self.line_height, Pixels::max);
+        let height = self.line_height;
         self.rows.push(Row {
             y: self.height,
             height,
@@ -351,7 +344,7 @@ impl Builder<'_> {
         }
     }
 
-    fn room(&mut self, width: f32, src: Range<usize>, what: Option<(u32, Pixels)>) {
+    fn room(&mut self, width: f32, src: Range<usize>) {
         self.parts.push(Part::Other(Piece {
             x: px(self.x),
             width: px(width),
@@ -360,7 +353,6 @@ impl Builder<'_> {
             line: None,
             back: None,
             rise: px(0.),
-            what,
         }));
         self.x += width;
     }
@@ -443,22 +435,15 @@ impl TextLayout {
                     }
                     continue;
                 }
-                Content::Room {
-                    width,
-                    height,
-                    what,
-                } => {
+                Content::Room(width) => {
                     b.place();
-                    if b.x + f32::from(*width) > b.limit && b.x > 0. {
-                        b.finish(span.src.start, span.src.start);
-                    }
-                    b.room((*width).into(), span.src.clone(), Some((*what, *height)));
+                    b.room((*width).into(), span.src.clone());
                 }
                 Content::Tab => {
                     b.place();
                     let stop = f32::from(shape("    ".into(), &span.look, window).width).max(1.);
                     let to = ((b.x / stop + 0.05).floor() + 1.) * stop;
-                    b.room(to - b.x, span.src.clone(), None);
+                    b.room(to - b.x, span.src.clone());
                 }
                 Content::Break => {
                     b.place();
@@ -540,17 +525,16 @@ impl TextLayout {
         row.end
     }
 
-    /// What is in the row at a height: a place in it that isn't text, such as a checkbox.
-    pub fn what_at(&self, at: Point<Pixels>) -> Option<(u32, Range<usize>)> {
-        let row = self
-            .rows
-            .iter()
-            .find(|r| at.y >= r.y && at.y < r.y + r.height)?;
-        let piece = row
-            .pieces
-            .iter()
-            .find(|p| at.x >= p.x && at.x < p.x + p.width)?;
-        piece.what.map(|(what, _)| (what, piece.src.clone()))
+    /// Whether the cursor shows at just this place, and not at one beside it.
+    pub fn shows(&self, offset: usize) -> bool {
+        let shows = |p: &Piece| match p.at.is_empty() {
+            true => p.src.start == offset || p.src.end == offset,
+            false => (p.src.start..=p.src.end).contains(&offset),
+        };
+        self.rows.iter().any(|row| match row.pieces.is_empty() {
+            true => row.src.start == offset,
+            false => row.pieces.iter().any(shows),
+        })
     }
 
     /// The place of the letter right under a point, if there is one.

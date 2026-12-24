@@ -49,6 +49,10 @@ commands! {
     SelectLine "select-line" "Select line" ["ctrl-l"]
     DeleteLine "delete-line" "Delete line" ["ctrl-shift-k"]
 
+    Live "live" "Live editing" ["alt-1"]
+    Source "source" "Source" ["alt-3"]
+    Reading "reading" "Reading" ["alt-4"]
+    NextMode "next-mode" "Next way of showing the document" ["ctrl-e"]
     Wrap "wrap" "Wrap long lines" ["alt-z"]
     NextTheme "next-theme" "Next theme" ["f8"]
     PreviousTheme "previous-theme" "Previous theme" ["shift-f8"]
@@ -80,7 +84,9 @@ commands! {
     ScrollUp "scroll-up" "Scroll up" ["ctrl-up"]
     ScrollDown "scroll-down" "Scroll down" ["ctrl-down"]
 
-    Newline "newline" "New line" ["enter", "shift-enter"]
+    Newline "newline" "New line" ["enter"]
+    LineBreak "line-break" "New line in the same paragraph" ["shift-enter"]
+    Tick "tick" "Tick a checkbox" ["ctrl-enter"]
     Indent "indent" "Indent" ["tab"]
     Outdent "outdent" "Outdent" ["shift-tab"]
     Backspace "backspace" "Delete back" ["backspace", "shift-backspace"]

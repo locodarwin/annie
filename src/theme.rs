@@ -18,6 +18,15 @@ pub struct Theme {
     pub selection: Hsla,
     /// A little apart from the page: menus, dialogs, code.
     pub panel: Hsla,
+    #[allow(dead_code)] // code will use it
+    pub red: Hsla,
+    pub orange: Hsla,
+    #[allow(dead_code)] // code will use it
+    pub yellow: Hsla,
+    pub green: Hsla,
+    pub cyan: Hsla,
+    pub blue: Hsla,
+    pub magenta: Hsla,
     pub name: SharedString,
 }
 
@@ -28,6 +37,11 @@ pub fn mono() -> Font {
     let mut font = gpui::font("JetBrains Mono");
     font.features = FontFeatures::disable_ligatures();
     font
+}
+
+/// The type for the page.
+pub fn prose() -> Font {
+    gpui::font("Inter")
 }
 
 macro_rules! omarchy {
@@ -120,6 +134,13 @@ impl Theme {
                 _ => text_color.opacity(0.16),
             },
             panel: background.blend(text_color.opacity(0.04)),
+            red: color("red").unwrap_or(text_color),
+            orange: color("orange").unwrap_or(text_color),
+            yellow: color("yellow").unwrap_or(text_color),
+            green: color("green").unwrap_or(text_color),
+            cyan: color("cyan").unwrap_or(text_color),
+            blue: color("blue").unwrap_or(text_color),
+            magenta: color("magenta").unwrap_or(text_color),
             name: "desktop".into(),
         })
     }

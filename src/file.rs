@@ -62,6 +62,27 @@ fn why(error: &io::Error) -> String {
     }
 }
 
+/// The path in a link, where `%20` stands for a space.
+pub fn from_link(link: &str) -> String {
+    let mut bytes = Vec::with_capacity(link.len());
+    let mut rest = link.as_bytes();
+    while let [first, after @ ..] = rest {
+        let hex = after.get(..2).and_then(|h| std::str::from_utf8(h).ok());
+        let code = hex.and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (first, code) {
+            (b'%', Some(code)) => {
+                bytes.push(code);
+                rest = &after[2..];
+            }
+            _ => {
+                bytes.push(*first);
+                rest = after;
+            }
+        }
+    }
+    String::from_utf8(bytes).unwrap_or(link.to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

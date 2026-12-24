@@ -1,14 +1,22 @@
 //! An open file. Views share it, and with it its text and its undo.
 
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use gpui::Context;
 
-use crate::buffer::Buffer;
+use crate::buffer::{Buffer, Edit, Selection};
 use crate::file;
+use crate::md::Markdown;
 
 pub struct Document {
+    /// Changed only through the document, so that the parse keeps up.
     pub buffer: Buffer,
+    pub markdown: Markdown,
+    /// What each parse went over again, and the version of the text it was for.
+    parsed: Vec<(usize, Edit)>,
+    /// The last version at which links began to mean something else.
+    pub refs_moved: usize,
     pub path: Option<PathBuf>,
     /// The file began with a byte order mark, and gets it back.
     mark: bool,
@@ -19,6 +27,9 @@ impl Document {
     pub fn untitled(number: usize) -> Self {
         Document {
             buffer: Buffer::new(String::new()),
+            markdown: Markdown::new(""),
+            parsed: Vec::new(),
+            refs_moved: 0,
             path: None,
             mark: false,
             untitled: number,
@@ -41,11 +52,60 @@ impl Document {
             },
         };
         Ok(Document {
+            markdown: Markdown::new(&text),
             buffer: Buffer::new(text),
+            parsed: Vec::new(),
+            refs_moved: 0,
             path: Some(path),
             mark,
             untitled: 0,
         })
+    }
+
+    pub fn edit(
+        &mut self,
+        changes: Vec<(Range<usize>, String)>,
+        before: Selection,
+        after: Selection,
+        typed: bool,
+    ) {
+        let from = self.buffer.version();
+        self.buffer.edit(changes, before, after, typed);
+        self.parse(from);
+    }
+
+    pub fn undo(&mut self) -> Option<Selection> {
+        let from = self.buffer.version();
+        let to = self.buffer.undo();
+        self.parse(from);
+        to
+    }
+
+    pub fn redo(&mut self) -> Option<Selection> {
+        let from = self.buffer.version();
+        let to = self.buffer.redo();
+        self.parse(from);
+        to
+    }
+
+    fn parse(&mut self, from: usize) {
+        let Some(edit) = self.buffer.since(from) else {
+            return;
+        };
+        let (region, refs) = self.markdown.update(self.buffer.text(), edit);
+        self.parsed.push((self.buffer.version(), region));
+        if refs {
+            self.refs_moved = self.buffer.version();
+        }
+    }
+
+    /// The stretch that was parsed again since a version of the text, as one edit.
+    pub fn parsed_since(&self, version: usize) -> Option<Edit> {
+        let first = self.parsed.partition_point(|(v, _)| *v <= version);
+        self.parsed[first..]
+            .iter()
+            .map(|(_, e)| *e)
+            .reduce(Edit::then)
     }
 
     pub fn name(&self) -> String {

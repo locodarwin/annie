@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use crate::commands::{Command, Run};
 use crate::document::Document;
-use crate::editor::Editor;
+use crate::editor::{Editor, Event};
 use crate::shell;
 use crate::theme::{self, Theme};
 
@@ -84,8 +84,7 @@ impl Workspace {
 
     fn add(&mut self, document: Document, window: &mut Window, cx: &mut Context<Self>) {
         let document = cx.new(|_| document);
-        cx.observe(&document, |_, _, cx| cx.notify()).detach();
-        let editor = cx.new(|cx| Editor::new(document, cx));
+        let editor = self.view(document, window, cx);
         // A window that was opened with nothing in it doesn't keep the nothing.
         let blank = self.tabs.len() == 1 && self.document(cx).read(cx).is_blank();
         match blank {
@@ -95,11 +94,56 @@ impl Workspace {
         self.show(self.tabs.len() - 1, window, cx);
     }
 
+    /// A view of a document, which can ask for others.
+    fn view(
+        &self,
+        document: Entity<Document>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<Editor> {
+        cx.observe(&document, |_, _, cx| cx.notify()).detach();
+        let editor = cx.new(|cx| Editor::new(document, cx));
+        cx.subscribe_in(
+            &editor,
+            window,
+            |this, editor, event, window, cx| match event {
+                Event::Follow(link) => this.follow(editor, link, window, cx),
+            },
+        )
+        .detach();
+        editor
+    }
+
+    /// Opens the file that a link in a document leads to.
+    fn follow(
+        &mut self,
+        from: &Entity<Editor>,
+        link: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (file, _) = link.split_once('#').unwrap_or((link, ""));
+        if file.is_empty() {
+            return;
+        }
+        let path = from.read(cx).document.read(cx).path.clone();
+        let folder = path
+            .as_deref()
+            .and_then(Path::parent)
+            .unwrap_or(Path::new(""));
+        let path = folder.join(crate::file::from_link(file));
+        let note = path.with_added_extension("md");
+        match [path, note].into_iter().find(|p| p.is_file()) {
+            Some(path) => self.open(path, window, cx),
+            None => self.tell(format!("There is no file {file} beside this one"), cx),
+        }
+    }
+
     fn new_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.untitled += 1;
         let document = cx.new(|_| Document::untitled(self.untitled));
-        cx.observe(&document, |_, _, cx| cx.notify()).detach();
-        self.tabs.push(cx.new(|cx| Editor::new(document, cx)));
+        let editor = self.view(document, window, cx);
+        self.tabs.push(editor);
         self.show(self.tabs.len() - 1, window, cx);
     }
 

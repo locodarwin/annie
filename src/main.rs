@@ -7,8 +7,11 @@ mod commands;
 mod document;
 mod editor;
 mod file;
+#[allow(dead_code)] // the export will use all of it
+mod html;
+mod md;
+mod page;
 mod shell;
-#[allow(dead_code)] // the rendered page will use all of it
 mod text;
 mod theme;
 mod unicode;

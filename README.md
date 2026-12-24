@@ -2,7 +2,7 @@
 
 A fast, good-looking markdown viewer and editor for Linux and Windows, written in Rust on [GPUI](https://github.com/zed-industries/gpui).
 
-It is at an early stage: for now it is a plain text editor. [FEATURES.md](FEATURES.md) lists what is planned, and [ROADMAP.md](ROADMAP.md) the order.
+It is at an early stage: it edits markdown in place, or as source, and shows it for reading. [FEATURES.md](FEATURES.md) lists what is planned, and [ROADMAP.md](ROADMAP.md) the order.
 
 ## Building
 
