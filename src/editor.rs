@@ -1044,18 +1044,28 @@ impl Editor {
         {
             let line = buffer.line(lines.start);
             let column = buffer.text()[line.start..range.start].chars().count();
-            return self.replace(range, &" ".repeat(4 - column % 4), true, window, cx);
+            return self.replace(
+                range,
+                &" ".repeat(theme::tab() - column % theme::tab()),
+                true,
+                window,
+                cx,
+            );
         }
         let mut changes = Vec::new();
         for line in lines {
             let line = buffer.line(line);
             let text = &buffer.text()[line.clone()];
             if out {
-                let spaces = text.bytes().take(4).take_while(|b| *b == b' ').count();
+                let spaces = text
+                    .bytes()
+                    .take(theme::tab())
+                    .take_while(|b| *b == b' ')
+                    .count();
                 let tab = text.starts_with('\t') as usize;
                 changes.push((line.start..line.start + spaces.max(tab), String::new()));
             } else if !text.is_empty() {
-                changes.push((line.start..line.start, "    ".to_owned()));
+                changes.push((line.start..line.start, " ".repeat(theme::tab())));
             }
         }
         let after = carried(&changes, self.selection);

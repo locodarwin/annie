@@ -74,6 +74,8 @@ pub struct Type {
     pub line_spacing: Option<f32>,
     /// In letters.
     pub line_length: Option<f32>,
+    /// In spaces.
+    pub tab_width: Option<f32>,
 }
 
 impl Type {
@@ -87,6 +89,7 @@ impl Type {
             text_size: self.text_size.or(under.text_size),
             line_spacing: self.line_spacing.or(under.line_spacing),
             line_length: self.line_length.or(under.line_length),
+            tab_width: self.tab_width.or(under.tab_width),
         }
     }
 
@@ -104,6 +107,7 @@ impl Type {
             "text-size" => keep(|t| &mut t.text_size, 8., 48.),
             "line-spacing" => keep(|t| &mut t.line_spacing, 1., 3.),
             "line-length" => keep(|t| &mut t.line_length, 30., 400.),
+            "tab-width" => keep(|t| &mut t.tab_width, 1., 16.),
             "font" => {
                 self.font = font;
                 Ok(())
@@ -139,6 +143,7 @@ struct InUse {
     scale: f32,
     spacing: f32,
     letters: f32,
+    tab: usize,
 }
 
 thread_local! {
@@ -161,6 +166,7 @@ impl InUse {
             scale: kind.text_size.unwrap_or(TEXT_SIZE) / TEXT_SIZE * zoom,
             spacing: kind.line_spacing.unwrap_or(LINE_SPACING) / LINE_SPACING,
             letters: kind.line_length.unwrap_or(LINE_LENGTH),
+            tab: kind.tab_width.unwrap_or(4.) as usize,
         }
     }
 }
@@ -199,6 +205,11 @@ pub fn px(measure: f32) -> Pixels {
 /// The height of a line of text.
 pub fn line(measure: f32) -> Pixels {
     px(measure * TYPE.with_borrow(|t| t.spacing))
+}
+
+/// How many spaces a tab is as wide as, and the Tab key puts in.
+pub fn tab() -> usize {
+    TYPE.with_borrow(|t| t.tab)
 }
 
 /// How wide the page gets, and the source.

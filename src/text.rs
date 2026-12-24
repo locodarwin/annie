@@ -9,6 +9,7 @@ use gpui::{
     StrikethroughStyle, TextAlign, TextRun, UnderlineStyle, Window, point, px, size,
 };
 
+use crate::theme;
 use crate::unicode;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -441,7 +442,9 @@ impl TextLayout {
                 }
                 Content::Tab => {
                     b.place();
-                    let stop = f32::from(shape("    ".into(), &span.look, window).width).max(1.);
+                    let stop =
+                        f32::from(shape(" ".repeat(theme::tab()).into(), &span.look, window).width)
+                            .max(1.);
                     let to = ((b.x / stop + 0.05).floor() + 1.) * stop;
                     b.room(to - b.x, span.src.clone());
                 }

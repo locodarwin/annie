@@ -21,6 +21,9 @@
 # Long lines of source go on in the next row.
 # wrap = true
 
+# How many spaces a tab is as wide as, and the Tab key puts in.
+# tab-width = 4
+
 # Opens what was open the last time.
 # restore = true
 
