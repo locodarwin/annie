@@ -27,6 +27,9 @@
 # Files at the right, and Headings at the left.
 # swap-panels = false
 
+# A small map of the document along the scroll bar.
+# map = false
+
 # Keys, by the name of the command, one or several. Help has all the names. A single
 # letter can only be a key while reading.
 # [keys]

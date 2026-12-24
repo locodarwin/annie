@@ -24,7 +24,9 @@ use crate::menu::{self, Items, Menu};
 use crate::outline::{self, Outline};
 use crate::page::Mode;
 use crate::panes::Node;
+use crate::peek::{self, Peek, Target};
 use crate::picker::{self, Choice, Picker};
+use crate::search::{self, Search};
 use crate::settings;
 use crate::shell;
 use crate::state::{self, Layout};
@@ -53,6 +55,11 @@ pub struct Workspace {
     files: Option<Entity<Files>>,
     files_shown: bool,
     files_width: Pixels,
+    /// Shows in place of the Files panel.
+    search: Option<Entity<Search>>,
+    search_shown: bool,
+    /// What the link under the pointer leads to.
+    peek: Option<Entity<Peek>>,
     outline: Option<Entity<Outline>>,
     outline_shown: bool,
     outline_width: Pixels,
@@ -145,6 +152,9 @@ impl Workspace {
             files: None,
             files_shown: false,
             files_width: px(230.),
+            search: None,
+            search_shown: false,
+            peek: None,
             outline: None,
             outline_shown: false,
             outline_width: px(220.),
@@ -281,6 +291,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Entity<Editor> {
         let editor = cx.new(|cx| Editor::new(document.clone(), cx));
+        editor.update(cx, |editor, _| editor.mapped = true);
         let focus = editor.focus_handle(cx);
         let id = editor.entity_id();
         let watch = vec![
@@ -294,6 +305,7 @@ impl Workspace {
                 |this, editor, event, window, cx| match event {
                     Event::Follow(link) => this.follow(editor, link, window, cx),
                     Event::Scrolled(_) => {}
+                    Event::Rested(link) => this.show_peek(editor, link.clone(), window, cx),
                     Event::Leapt(selection, top) => {
                         let place = this.place(editor, *selection, *top, cx);
                         this.leave_from(place);
@@ -381,24 +393,73 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let (path, heading) = match self.led_to(from, link, cx) {
+            Ok(found) => found,
+            Err(error) => return self.tell(error, cx),
+        };
+        if self.open(path, window, cx) {
+            self.editor().clone().update(cx, |editor, cx| {
+                editor.go_to_heading(&heading, window, cx);
+            });
+        }
+    }
+
+    /// The file a link in a document leads to, and the heading in it.
+    fn led_to(
+        &self,
+        from: &Entity<Editor>,
+        link: &str,
+        cx: &App,
+    ) -> Result<(PathBuf, String), String> {
         let (file, heading) = link.split_once('#').unwrap_or((link, ""));
         let path = from.read(cx).document.read(cx).path.clone();
-        let folder = path
-            .as_deref()
-            .and_then(Path::parent)
-            .unwrap_or(Path::new(""));
-        let path = folder.join(crate::file::from_link(file));
+        let folder = path.as_deref().and_then(Path::parent);
+        let path = folder
+            .unwrap_or(Path::new(""))
+            .join(crate::file::from_link(file));
         let note = path.with_added_extension("md");
         match [path, note].into_iter().find(|p| p.is_file()) {
-            Some(path) => {
-                if self.open(path, window, cx) {
-                    self.editor().clone().update(cx, |editor, cx| {
-                        editor.go_to_heading(heading, window, cx);
-                    });
-                }
-            }
-            None => self.tell(format!("There is no file {file} beside this one"), cx),
+            Some(path) => Ok((path, heading.to_owned())),
+            None => Err(format!("There is no file {file} beside this one")),
         }
+    }
+
+    /// Shows what a link leads to, beside it.
+    fn show_peek(
+        &mut self,
+        from: &Entity<Editor>,
+        link: Option<(String, Bounds<Pixels>)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.notify();
+        self.peek = None;
+        let Some((url, at)) = link.filter(|_| self.picker.is_none() && self.dialog.is_none())
+        else {
+            return;
+        };
+        let document = from.read(cx).document.clone();
+        let target = if let Some(heading) = url.strip_prefix('#') {
+            let document_now = document.read(cx);
+            let text = document_now.buffer.text();
+            match document_now.markdown.heading(text, heading) {
+                Some(at) => Target::Here(document, at),
+                None => Target::Missing(format!("There is no heading {heading} here")),
+            }
+        } else if let Some(label) = url.strip_prefix("[^") {
+            match peek::note(&document, label.trim_end_matches(']'), cx) {
+                Some(text) => Target::Text(text),
+                None => return,
+            }
+        } else if url.contains("://") || url.starts_with("mailto:") {
+            Target::Web(url)
+        } else {
+            match self.led_to(from, &url, cx) {
+                Ok((path, heading)) => Target::File(path, heading),
+                Err(error) => Target::Missing(error),
+            }
+        };
+        self.peek = Some(cx.new(|cx| Peek::new(at, target, window, cx)));
     }
 
     // ---- back and forward
@@ -798,10 +859,11 @@ impl Workspace {
     }
 
     fn toggle_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.files_shown {
+        if self.files_shown && !self.search_shown {
             self.files_shown = false;
             return self.show_again(window, cx);
         }
+        self.search_shown = false;
         self.files_shown = true;
         if self.files.is_none() {
             let path = self.document(cx).read(cx).path.clone();
@@ -848,6 +910,73 @@ impl Workspace {
             window.focus(&outline.focus_handle(cx), cx);
         }
         cx.notify();
+    }
+
+    fn ask_search(&mut self, open: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let folder = self.folder(cx);
+        let chosen = {
+            let editor = self.editor().read(cx);
+            let text = editor.document.read(cx).buffer.text();
+            text[editor.selection.range()].to_owned()
+        };
+        let search = match &self.search {
+            Some(search) => search.clone(),
+            None => {
+                let at = folder.clone();
+                let search = cx.new(|cx| Search::new(at, window, cx));
+                cx.subscribe_in(&search, window, |this, _, event, window, cx| match event {
+                    search::Event::Go(path, document, range) => {
+                        this.go_to_match(path.clone(), document, range.clone(), window, cx)
+                    }
+                    search::Event::Tell(what) => this.tell(what.clone(), cx),
+                    search::Event::Leave => this.show_again(window, cx),
+                })
+                .detach();
+                self.search = Some(search.clone());
+                search
+            }
+        };
+        self.search_shown = true;
+        search.update(cx, |search, cx| {
+            search.ask(open, folder, chosen, window, cx)
+        });
+        cx.notify();
+    }
+
+    fn go_to_match(
+        &mut self,
+        path: Option<PathBuf>,
+        document: &WeakEntity<Document>,
+        range: std::ops::Range<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // The list keeps the cursor, so that the next one is a key away.
+        let focused = window.focused(cx);
+        let place = Place {
+            document: document.clone(),
+            path: path.clone(),
+            selection: Selection::default(),
+            top: 0.,
+        };
+        let there = match path {
+            Some(path) => self.open(path, window, cx),
+            None => self.go_back_to(&place, window, cx),
+        };
+        if !there {
+            return;
+        }
+        self.editor().clone().update(cx, |editor, cx| {
+            let end = editor.document.read(cx).buffer.len();
+            // It may have become shorter since.
+            if range.end <= end {
+                editor.jump(range.start, window, cx);
+                editor.show_range(range, window, cx);
+            }
+        });
+        if let Some(focused) = focused {
+            window.focus(&focused, cx);
+        }
     }
 
     fn ask_find(&mut self, replacing: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -1613,6 +1742,7 @@ impl Workspace {
             }
             return;
         }
+        self.peek = None;
         let picking = self.picker.take();
         if let Some((_, Pick::Theme(..))) = &picking {
             settings::try_theme(None, cx);
@@ -1633,6 +1763,25 @@ impl Workspace {
             OpenNamed => self.open_named(window, cx),
             Find | Replace => self.ask_find(command == Replace, window, cx),
             FindNext | FindPrevious => self.find_next(command == FindNext, window, cx),
+            SearchFolder | ReplaceOpen => {
+                let same = |s: &Entity<Search>| {
+                    let search = s.read(cx);
+                    search.is_open() == (command == ReplaceOpen)
+                        && search.focus_handle(cx).is_focused(window)
+                };
+                match self.search_shown && self.search.as_ref().is_some_and(same) {
+                    // The same key again puts it away.
+                    true => {
+                        self.search_shown = false;
+                        self.show_again(window, cx);
+                    }
+                    false => self.ask_search(command == ReplaceOpen, window, cx),
+                }
+            }
+            Map => {
+                let on = !cx.global::<settings::Settings>().map;
+                self.set("map", if on { "true" } else { "false" }, cx);
+            }
             GoTo => self.go_to(window, cx),
             Headings => self.toggle_outline(window, cx),
             SwapPanels => {
@@ -2121,7 +2270,7 @@ impl Workspace {
                 .on_click(cx.listener(move |this, _, window, cx| this.run(command, window, cx)))
         };
         let menu = self.menu.is_some();
-        let shown = self.files_shown;
+        let shown = self.files_shown && !self.search_shown;
         div()
             .flex()
             .ml(px(6.))
@@ -2284,7 +2433,16 @@ impl Render for Workspace {
                 .into_any_element()
         };
         let files = self.files.as_ref().filter(|_| self.files_shown);
-        let files = files.map(|f| panel(usize::MAX, self.files_width, f.clone().into()));
+        let search = self.search.as_ref().filter(|_| self.search_shown);
+        let files = search
+            .map(|s| gpui::AnyView::from(s.clone()))
+            .or(files.map(|f| f.clone().into()));
+        // What was found needs more room than names do.
+        let width = match self.search_shown {
+            true => self.files_width.max(px(290.)),
+            false => self.files_width,
+        };
+        let files = files.map(|f| panel(usize::MAX, width, f));
         let outline = self.outline.as_ref().filter(|_| self.outline_shown);
         let outline = outline.map(|o| panel(usize::MAX - 1, self.outline_width, o.clone().into()));
         let mut sides = [(files, Sizing::Files), (outline, Sizing::Outline)];
@@ -2341,6 +2499,7 @@ impl Render for Workspace {
             .when_some(self.dialog.as_ref(), |d, dialog| {
                 d.child(self.dialog(dialog, cx))
             })
+            .children(self.peek.clone())
             .children(self.menu.clone())
             .into_any_element();
         let title = self.title(cx);

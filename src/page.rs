@@ -270,11 +270,26 @@ impl Laid {
         near.map_or(0, |p| p.text.hit(at - p.at))
     }
 
+    /// The link under a point, and the point in it. The number of a footnote is so small
+    /// that beside it is near enough.
+    fn link(&self, at: Point<Pixels>) -> Option<(Point<Pixels>, &(Range<usize>, String))> {
+        [0., -4., 4.].into_iter().find_map(|by| {
+            let at = at + point(px(by), px(0.));
+            let offset = self.own().find_map(|p| p.text.under(at - p.at))?;
+            let link = self.links.iter().find(|(src, _)| src.contains(&offset))?;
+            (by == 0. || link.1.starts_with("[^")).then_some((at, link))
+        })
+    }
+
     /// The link under a point.
     pub fn link_at(&self, at: Point<Pixels>) -> Option<&str> {
-        let offset = self.own().find_map(|p| p.text.under(at - p.at))?;
-        let link = self.links.iter().find(|(src, _)| src.contains(&offset));
-        link.map(|(_, url)| url.as_str())
+        self.link(at).map(|(_, (_, url))| url.as_str())
+    }
+
+    /// The part of a link that is under a point.
+    pub fn link_box(&self, at: Point<Pixels>) -> Option<Bounds<Pixels>> {
+        let (at, (src, _)) = self.link(at)?;
+        self.boxes(src).into_iter().find(|area| area.contains(&at))
     }
 
     pub fn hot_at(&self, at: Point<Pixels>) -> Option<&Hot> {
@@ -757,6 +772,36 @@ impl Flatten<'_> {
                 });
                 self.frame(block, x, None, depth);
             }
+        }
+    }
+}
+
+/// How something looks on the map.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Sort {
+    Nothing,
+    Text,
+    Heading,
+    Code,
+    Picture,
+}
+
+impl Item {
+    pub fn sort(&self, text: &str) -> Sort {
+        let src = &text[self.src.clone()];
+        match &self.leaf {
+            _ if src.trim().is_empty() => Sort::Nothing,
+            None if src.starts_with('#') => Sort::Heading,
+            None => Sort::Text,
+            Some(leaf) => match leaf.kind {
+                LeafKind::Hidden | LeafKind::Blank | LeafKind::FenceEnd => Sort::Nothing,
+                LeafKind::Code { .. } | LeafKind::Fence => Sort::Code,
+                LeafKind::Flow if src.trim_start().starts_with("![") => Sort::Picture,
+                _ => match leaf.block.as_ref().map(|b| &b.kind) {
+                    Some(Kind::Heading { .. }) => Sort::Heading,
+                    _ => Sort::Text,
+                },
+            },
         }
     }
 }

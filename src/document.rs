@@ -120,6 +120,10 @@ impl Document {
         document
     }
 
+    pub fn is_told(&self) -> bool {
+        self.title.is_some()
+    }
+
     /// The language of a file that is code and no markdown.
     pub fn language(&self) -> Option<&str> {
         let name = self.path.as_ref()?.extension()?.to_str()?;

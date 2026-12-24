@@ -39,6 +39,8 @@ pub struct Settings {
     pub restore: bool,
     /// The Files panel is at the right, and Headings at the left.
     pub swap_panels: bool,
+    /// A small map of the document along the scroll bar.
+    pub map: bool,
     pub kind: Type,
     keys: Vec<(When, Command, Vec<String>)>,
 }
@@ -53,6 +55,7 @@ impl Default for Settings {
             wrap: true,
             restore: true,
             swap_panels: false,
+            map: false,
             kind: Type::default(),
             keys: Vec::new(),
         }
@@ -195,6 +198,7 @@ impl Settings {
             "wrap" => self.wrap = yes()?,
             "restore" => self.restore = yes()?,
             "swap-panels" => self.swap_panels = yes()?,
+            "map" => self.map = yes()?,
             _ => return Err(format!("there is no setting {key}")),
         }
         Ok(())

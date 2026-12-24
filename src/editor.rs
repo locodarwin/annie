@@ -31,12 +31,16 @@ use crate::windows;
 /// The room above the first line.
 const ABOVE: Pixels = px(20.);
 
+/// How large the map is beside the page.
+const MAP: f32 = 0.11;
+
 static NO_TONES: Tones = Vec::new();
 
 #[derive(Clone)]
 enum Drag {
     Select { unit: Unit, from: Range<usize> },
     Bar { grip: Pixels },
+    Map { last: Pixels },
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -54,6 +58,8 @@ pub enum Event {
     Scrolled(f32),
     /// It goes somewhere else in the document, from what was selected and at the top.
     Leapt(Selection, f32),
+    /// The pointer rests on a link, or no longer does.
+    Rested(Option<(String, Bounds<Pixels>)>),
 }
 
 impl EventEmitter<Event> for Editor {}
@@ -64,6 +70,8 @@ pub struct Editor {
     preview: Option<Entity<Editor>>,
     /// Whether this is such a page itself.
     beside: bool,
+    /// Whether it can have a map along its side.
+    pub mapped: bool,
     /// Whether it was scrolled here, and not by the view beside it.
     scrolled: bool,
     pub document: Entity<Document>,
@@ -105,6 +113,9 @@ pub struct Editor {
     column: Pixels,
     show_cursor: bool,
     drag: Option<Drag>,
+    /// The link under the pointer, and the wait until it is shown what it leads to.
+    over: Option<String>,
+    resting: Option<Task<()>>,
     blink: bool,
     blinking: Option<Task<()>>,
     /// A line copied without being selected, which pastes above the one it is pasted in.
@@ -125,6 +136,7 @@ impl Editor {
             mode,
             preview: None,
             beside: false,
+            mapped: false,
             scrolled: false,
             open: None,
             touched: false,
@@ -151,6 +163,8 @@ impl Editor {
             column: theme::column(false),
             show_cursor: false,
             drag: None,
+            over: None,
+            resting: None,
             blink: true,
             blinking: None,
             line_copied: None,
@@ -411,6 +425,7 @@ impl Editor {
             preview
         });
         cx.subscribe_in(&preview, window, |this, _, event, window, cx| match event {
+            Event::Rested(link) => cx.emit(Event::Rested(link.clone())),
             Event::Leapt(selection, top) => cx.emit(Event::Leapt(*selection, *top)),
             Event::Scrolled(to) => {
                 this.scroll_to(*to, window, cx);
@@ -731,6 +746,21 @@ impl Editor {
                 .clamp((at.x - room).max(px(0.)), at.x.max(px(0.)));
         }
         self.settle(window, cx);
+    }
+
+    /// How tall the page is in a view this wide, if that is less than this.
+    pub fn tall(&mut self, wide: Pixels, most: Pixels, window: &Window, cx: &App) -> Pixels {
+        self.sync(cx);
+        self.column = self.fitting(wide);
+        self.forget_layout();
+        let mut tall = ABOVE * 2.;
+        for index in 0..self.items.len() {
+            if tall >= most {
+                return most;
+            }
+            tall += self.lay(index, window, cx).height;
+        }
+        tall.min(most)
     }
 
     /// The whole height, and how much of it is above the window, as far as is known.
@@ -1709,6 +1739,40 @@ impl Editor {
         self.mode == Mode::Reading || modifiers.secondary(cx)
     }
 
+    /// The pointer is here now.
+    fn point_at(&mut self, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        let found = at.filter(|_| self.drag.is_none()).and_then(|at| {
+            let (_, laid, at) = self.under(at)?;
+            Some((laid.link_at(at)?.to_owned(), at, laid))
+        });
+        let url = found.as_ref().map(|(url, ..)| url.clone());
+        if url == self.over {
+            return;
+        }
+        if self.over.is_some() && self.resting.take().is_none() {
+            cx.emit(Event::Rested(None));
+        }
+        self.over = url.clone();
+        let (Some(url), Some(window_at)) = (url, at) else {
+            self.resting = None;
+            return;
+        };
+        let around = found.and_then(|(_, at, laid)| {
+            let mut area = laid.link_box(at)?;
+            area.origin += window_at - at;
+            Some(area)
+        });
+        let around = around.unwrap_or(Bounds::new(window_at, size(px(1.), px(12.))));
+        self.resting = Some(cx.spawn(async move |this, cx| {
+            let pause = Duration::from_millis(480);
+            cx.background_executor().timer(pause).await;
+            let _ = this.update(cx, |this, cx| {
+                this.resting = None;
+                cx.emit(Event::Rested(Some((url, around))));
+            });
+        }));
+    }
+
     fn drag_to(&mut self, to: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         match self.drag.clone() {
             Some(Drag::Select { unit, from }) => {
@@ -1729,6 +1793,7 @@ impl Editor {
                     self.show_cursor = false;
                 }
             }
+            Some(Drag::Map { .. }) => {}
             Some(Drag::Bar { grip }) => {
                 let Some(bar) = self.bar() else { return };
                 let room = self.bounds.size.height - bar.size.height;
@@ -1798,6 +1863,158 @@ impl Editor {
             }
         }
         out
+    }
+
+    // ---- the map
+
+    /// The document, very small, with the part that is in view.
+    fn map(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let editor = cx.entity();
+        let paint = move |bounds: Bounds<Pixels>, _: (), window: &mut Window, cx: &mut App| {
+            window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
+                editor.read(cx).paint_map(bounds, window, cx)
+            });
+            let pressed = editor.clone();
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                if phase.bubble()
+                    && event.button == MouseButton::Left
+                    && bounds.contains(&event.position)
+                {
+                    cx.stop_propagation();
+                    pressed.update(cx, |editor, cx| {
+                        let (y, view) = (event.position.y, editor.bounds.size.height);
+                        let above = editor.map_above(bounds.size.height);
+                        let shown = editor.extent().1 * MAP - above;
+                        // What is in view can be dragged. Elsewhere it goes there first.
+                        let on = y - bounds.top() - shown;
+                        if on < px(0.) || on > view * MAP {
+                            let to = (y - bounds.top() + above) / MAP;
+                            editor.go_down_to(to - view / 2., window, cx);
+                        }
+                        editor.drag = Some(Drag::Map { last: y });
+                        cx.notify();
+                    });
+                }
+            });
+            let moved = editor.clone();
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                let dragged = matches!(moved.read(cx).drag, Some(Drag::Map { .. }));
+                if !dragged || !phase.capture() {
+                    return;
+                }
+                moved.update(cx, |editor, cx| {
+                    let Some(Drag::Map { last }) = editor.drag else {
+                        return;
+                    };
+                    let (all, above) = editor.extent();
+                    let view = editor.bounds.size.height;
+                    let room = (all * MAP).min(bounds.size.height) - view * MAP;
+                    let by = (event.position.y - last) / room.max(px(1.));
+                    editor.drag = Some(Drag::Map {
+                        last: event.position.y,
+                    });
+                    editor.go_down_to(above + (all - view) * by, window, cx);
+                    cx.notify();
+                });
+            });
+        };
+        let canvas = gpui::canvas(|_, _, _| (), paint).size_full();
+        div().flex_none().w(px(78.)).h_full().child(canvas)
+    }
+
+    /// How much of the map is above what fits beside the page.
+    fn map_above(&self, room: Pixels) -> Pixels {
+        let (all, above) = self.extent();
+        let more = (all * MAP - room).max(px(0.));
+        let left = (all - self.bounds.size.height).max(px(1.));
+        more * (above / left).clamp(0., 1.)
+    }
+
+    /// Scrolls to a place as far down the page as this.
+    fn go_down_to(&mut self, to: Pixels, window: &Window, cx: &App) {
+        let mut left = to - ABOVE;
+        self.top = self.items.len() - 1;
+        for (index, item) in self.items.iter().enumerate() {
+            if left < item.height {
+                self.top = index;
+                break;
+            }
+            left -= item.height;
+        }
+        self.into = left;
+        self.scrolled = true;
+        self.settle(window, cx);
+    }
+
+    fn paint_map(&self, bounds: Bounds<Pixels>, window: &mut Window, cx: &App) {
+        let theme = cx.global::<Theme>();
+        let text = self.document.read(cx).buffer.text();
+        let above = self.map_above(bounds.size.height);
+        let (left, wide) = (bounds.left() + px(8.), bounds.size.width - px(20.));
+        let row = (page::source_line() * MAP).max(px(1.));
+        let letters = f32::from(self.column) / f32::from(theme::px(7.6));
+        let view = Bounds::new(
+            point(
+                bounds.left() + px(2.),
+                bounds.top() + self.extent().1 * MAP - above,
+            ),
+            size(bounds.size.width - px(8.), self.bounds.size.height * MAP),
+        );
+        window.paint_quad(fill(view, theme.text.opacity(0.07)).corner_radii(px(4.)));
+        let mut y = bounds.top() + ABOVE * MAP - above;
+        let mut free = bounds.top() - px(1000.);
+        for item in &self.items {
+            let height = item.height * MAP;
+            if y + height < bounds.top() {
+                y += height;
+                continue;
+            }
+            if y > bounds.bottom() {
+                break;
+            }
+            let sort = item.sort(text);
+            let from = y;
+            y += height;
+            // Of what would be painted in the same place only the first is.
+            if sort == page::Sort::Nothing || from < free {
+                continue;
+            }
+            let src = &text[item.src.clone()];
+            let indent = src.len() - src.trim_start_matches([' ', '\t']).len();
+            let share = |letters_in: f32| (letters_in / letters).min(1.);
+            let x = left + wide * share(indent.min(40) as f32);
+            let bar = |y: Pixels, share: f32, tall: Pixels| {
+                Bounds::new(point(x, y), size((wide * share).min(left + wide - x), tall))
+            };
+            match sort {
+                page::Sort::Picture => {
+                    let area = bar(from, 1., (height - px(1.)).max(px(1.)));
+                    window.paint_quad(fill(area, theme.blue.opacity(0.3)).corner_radii(px(1.)));
+                }
+                page::Sort::Heading => {
+                    let area = bar(from, share(src.len() as f32 * 1.5), (row * 0.8).max(px(1.)));
+                    window.paint_quad(fill(area, theme.text.opacity(0.75)));
+                }
+                sort => {
+                    let color = match sort {
+                        page::Sort::Code => theme.green.opacity(0.5),
+                        _ => theme.text.opacity(0.24),
+                    };
+                    let rows = (height / row).floor().max(1.);
+                    let mut left_over = src.len() as f32;
+                    for i in 0..(rows as usize).min(400) {
+                        let here = share(left_over).max(0.04);
+                        let area = bar(from + row * i as f32, here, (row * 0.55).max(px(1.)));
+                        window.paint_quad(fill(area, color));
+                        left_over -= letters;
+                        if left_over <= 0. {
+                            break;
+                        }
+                    }
+                }
+            }
+            free = from + px(1.);
+        }
     }
 
     fn to_utf16(&self, offset: usize, cx: &App) -> usize {
@@ -2061,6 +2278,9 @@ impl Render for Editor {
             .child(div().flex_1().min_w_0().h_full().child(Page {
                 editor: cx.entity(),
             }))
+            .when(self.mapped && cx.global::<Settings>().map, |d| {
+                d.child(self.map(cx))
+            })
             .when_some(self.preview.clone(), |d, preview| {
                 let line = cx.global::<Theme>().line;
                 d.child(div().w(px(1.)).h_full().bg(line))
@@ -2339,10 +2559,13 @@ impl Element for Page {
         let (editor, hitbox) = (self.editor.clone(), painted.hitbox.clone());
         window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
             if phase.bubble() && event.button == MouseButton::Left && hitbox.is_hovered(window) {
-                editor.update(cx, |editor, cx| editor.mouse_down(event, window, cx));
+                editor.update(cx, |editor, cx| {
+                    editor.point_at(None, cx);
+                    editor.mouse_down(event, window, cx)
+                });
             }
         });
-        let editor = self.editor.clone();
+        let (editor, over) = (self.editor.clone(), painted.hitbox.clone());
         let near = move |x: Pixels| x > bounds.right() - px(14.);
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
             if !phase.bubble() {
@@ -2352,6 +2575,8 @@ impl Element for Page {
                 if editor.drag.is_some() {
                     editor.drag_to(event.position, window, cx);
                 }
+                let here = over.is_hovered(window).then_some(event.position);
+                editor.point_at(here, cx);
                 let follows = editor.follows(&event.modifiers, cx);
                 if near(event.position.x)
                     || dragging_bar
@@ -2381,6 +2606,7 @@ impl Element for Page {
                     return cx.defer(windows::themed);
                 }
                 editor.update(cx, |editor, cx| {
+                    editor.point_at(None, cx);
                     // Sideways, when that is what is meant, only a wide block moves.
                     let aside = match event.modifiers.shift {
                         true if delta.x == px(0.) => delta.y,
