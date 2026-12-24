@@ -422,6 +422,14 @@ struct Frame {
     bar: Option<(f32, Option<Callout>)>,
 }
 
+/// Whether a tag is `<br>`, however it is written.
+fn is_break(tag: &str) -> bool {
+    let name = tag
+        .trim_start_matches('<')
+        .trim_end_matches(['>', '/', ' ']);
+    name.eq_ignore_ascii_case("br")
+}
+
 struct Flatten<'a> {
     text: &'a str,
     out: Vec<Item>,
@@ -1456,6 +1464,14 @@ impl Layout<'_> {
         });
     }
 
+    fn line_break(&self, src: &Range<usize>, look: &Look, out: &mut Vec<Span>) {
+        out.push(Span {
+            content: Content::Break,
+            src: src.start - self.start..src.end - self.start,
+            look: look.clone(),
+        });
+    }
+
     /// Text in place of a stretch of the document.
     fn instead(
         &self,
@@ -1484,13 +1500,9 @@ impl Layout<'_> {
             Mark::Instead(_) if shown => return self.plain(node.src.clone(), &mark, out),
             Mark::Instead(text) => return self.instead(text.clone(), &node.src, look, out),
             Mark::Break { hard: false } => return self.instead(" ", &node.src, look, out),
-            Mark::Break { hard: true } => {
-                out.push(Span {
-                    content: Content::Break,
-                    src: node.src.start - self.start..node.src.end - self.start,
-                    look: look.clone(),
-                });
-                return;
+            Mark::Break { hard: true } => return self.line_break(&node.src, look, out),
+            Mark::Html if is_break(&self.set.text[node.src.clone()]) => {
+                return self.line_break(&node.src, look, out);
             }
             Mark::Emphasis => inner.font.style = FontStyle::Italic,
             Mark::Strong => inner = inner.bold(),

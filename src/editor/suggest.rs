@@ -63,7 +63,9 @@ const BLOCKS: &[(&str, &str, &str, Put)] = &[
         "▦",
         "Table",
         "",
-        Put::Block("| § |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |"),
+        Put::Block(
+            "| §    |     |     |\n| --- | --- | --- |\n|     |     |     |\n|     |     |     |",
+        ),
     ),
     ("—", "Rule", "a line across", Put::Block("---\n\n§")),
     ("i", "Note", "callout", Put::Block("> [!NOTE]\n> §")),

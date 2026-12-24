@@ -87,13 +87,29 @@ commands! {
         TaskList "task-list" "Checklist" ["ctrl-shift-9", "ctrl-("]
         Quote "quote" "Quote" ["ctrl-shift-q"]
         CodeBlock "code-block" "Code block" ["ctrl-alt-c"]
-        Table "table" "Insert a table" []
         Rule "rule" "Insert a rule" []
         Contents "contents" "Table of contents" []
         Tick "tick" "Tick a checkbox" ["ctrl-enter"]
         Indent "indent" "Indent" ["tab"]
         Outdent "outdent" "Outdent" ["shift-tab"]
         LineBreak "line-break" "New line in the same paragraph" ["shift-enter"]
+    }
+    Table {
+        Table "table" "Insert a table" []
+        RowAbove "row-above" "Add a row above" []
+        RowBelow "row-below" "Add a row below" ["ctrl-shift-enter"]
+        MoveRowUp "move-row-up" "Move the row up" ["alt-shift-up"]
+        MoveRowDown "move-row-down" "Move the row down" ["alt-shift-down"]
+        RemoveRow "remove-row" "Remove the row" []
+        ColumnLeft "column-left" "Add a column to the left" []
+        ColumnRight "column-right" "Add a column to the right" []
+        MoveColumnLeft "move-column-left" "Move the column left" ["alt-shift-left"]
+        MoveColumnRight "move-column-right" "Move the column right" ["alt-shift-right"]
+        RemoveColumn "remove-column" "Remove the column" []
+        AlignLeft "align-left" "Align the column left" []
+        AlignCenter "align-center" "Center the column" []
+        AlignRight "align-right" "Align the column right" []
+        TidyTable "tidy-table" "Tidy the table's source" ["ctrl-alt-f"]
     }
     View {
         Live "live" "Live editing" ["alt-1"]
@@ -187,9 +203,9 @@ commands! {
 pub const BEGINS: &[Command] = {
     use Command::*;
     &[
-        Save, Close, Settings, Quit, Cut, Find, SelectAll, Link, Paragraph, BulletList, Table,
-        Tick, Files, ZoomIn, Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab, SplitRight,
-        SelectLeft,
+        Save, Close, Settings, Quit, Cut, Find, SelectAll, Link, Paragraph, BulletList, Rule, Tick,
+        RowAbove, ColumnLeft, AlignLeft, TidyTable, Files, ZoomIn, Themes, Links, Bookmark, Back,
+        Top, ScrollUp, NextTab, SplitRight, SelectLeft,
     ]
 };
 

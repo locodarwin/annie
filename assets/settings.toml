@@ -36,6 +36,10 @@
 # Buttons for bold and the like over what is selected.
 # toolbar = true
 
+# Where pasted and dropped pictures go: a folder beside the document, such as "pictures".
+# Without one they go right beside it.
+# pictures = ""
+
 # Keys, by the name of the command, one or several. Help has all the names. A single
 # letter can only be a key while reading.
 # [keys]

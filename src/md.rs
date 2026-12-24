@@ -241,6 +241,12 @@ impl Markdown {
         refs
     }
 
+    /// Whether what is here isn't in a quote or a list.
+    pub fn is_top(&self, at: usize) -> bool {
+        let top = self.tops.get(self.top_at(at));
+        top.is_some_and(|top| top.block.children.is_empty())
+    }
+
     /// The innermost block at a place, and where its top-level block starts.
     pub fn leaf_at(&self, at: usize) -> Option<(usize, &Block)> {
         let top = self.tops.get(self.top_at(at))?;
@@ -1382,7 +1388,11 @@ pub fn cells(line: &str) -> Vec<Range<usize>> {
     }
     let mut add = |range: Range<usize>| {
         let text = &line[range.clone()];
-        let start = range.start + text.len() - text.trim_start().len();
+        // In one with nothing in it, there is a space before the cursor.
+        let start = match text.trim_start() {
+            "" => range.start + text.len().min(1),
+            rest => range.start + text.len() - rest.len(),
+        };
         cells.push(start..start + text.trim().len());
     };
     let mut escaped = false;

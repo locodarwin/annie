@@ -28,6 +28,7 @@ mod settings;
 mod shell;
 mod state;
 mod sys;
+mod table;
 mod text;
 mod theme;
 mod unicode;

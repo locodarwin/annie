@@ -68,6 +68,27 @@ pub fn prev(text: &str, at: usize) -> usize {
     start
 }
 
+/// How many columns of a terminal, or of a source editor, a text takes up.
+pub fn width(text: &str) -> usize {
+    if text.is_ascii() {
+        return text.len();
+    }
+    let wide = |c: char| {
+        matches!(c as u32,
+            0x1100..=0x115F | 0x2E80..=0x303E | 0x3041..=0xA4CF | 0xAC00..=0xD7A3
+            | 0xF900..=0xFAFF | 0xFE30..=0xFE6F | 0xFF00..=0xFF60 | 0xFFE0..=0xFFE6
+            | 0x1F300..=0x1F64F | 0x1F680..=0x1F6FF | 0x1F900..=0x1F9FF
+            | 0x1FA70..=0x1FAFF | 0x20000..=0x3FFFD)
+    };
+    let (mut at, mut width) = (0, 0);
+    while at < text.len() {
+        let first = text[at..].chars().next().unwrap_or(' ');
+        width += 1 + (wide(first) || flag(first)) as usize;
+        at = next(text, at);
+    }
+    width
+}
+
 #[derive(PartialEq, Clone, Copy)]
 enum Class {
     Space,

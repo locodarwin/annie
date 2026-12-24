@@ -43,6 +43,8 @@ pub struct Settings {
     pub map: bool,
     /// The bar over a selection.
     pub toolbar: bool,
+    /// Where pasted pictures go, from the document's folder.
+    pub pictures: String,
     pub kind: Type,
     keys: Vec<(When, Command, Vec<String>)>,
 }
@@ -59,6 +61,7 @@ impl Default for Settings {
             swap_panels: false,
             map: false,
             toolbar: true,
+            pictures: String::new(),
             kind: Type::default(),
             keys: Vec::new(),
         }
@@ -203,6 +206,7 @@ impl Settings {
             "swap-panels" => self.swap_panels = yes()?,
             "map" => self.map = yes()?,
             "toolbar" => self.toolbar = yes()?,
+            "pictures" => self.pictures = value.to_owned(),
             _ => return Err(format!("there is no setting {key}")),
         }
         Ok(())

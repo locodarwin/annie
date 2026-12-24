@@ -4,23 +4,29 @@ use std::ops::Range;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
-    ScrollStrategy, Subscription, Task, UniformListScrollHandle, WeakEntity, Window, div,
-    prelude::*, px, uniform_list,
+    AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    ScrollStrategy, SharedString, Stateful, Subscription, Task, UniformListScrollHandle,
+    WeakEntity, Window, div, prelude::*, px, uniform_list,
 };
 
 use crate::commands::{Command, Run};
 use crate::editor::Editor;
+use crate::files::Ghost;
 use crate::md::Heading;
 use crate::theme::Theme;
 
 pub enum Event {
     /// To a place in the text.
     Go(usize),
+    /// The section of a heading, before another one or to the end.
+    Move(usize, Option<usize>),
     Leave,
 }
 
 impl EventEmitter<Event> for Outline {}
+
+/// A heading that is dragged.
+struct Dragged(usize);
 
 pub struct Outline {
     editor: WeakEntity<Editor>,
@@ -144,6 +150,7 @@ impl Outline {
         let heading = &self.headings[at];
         let here = self.at == Some(at);
         let depth = heading.level - least;
+        let name = SharedString::from(heading.text.clone());
         div()
             .id(at)
             .relative()
@@ -165,7 +172,28 @@ impl Outline {
             })
             .child(div().truncate().child(heading.text.clone()))
             .on_click(cx.listener(move |this, _, _, cx| this.go(at, cx)))
+            .on_drag(Dragged(heading.at), move |_, _, _, cx| {
+                let name = name.clone();
+                cx.new(|_| Ghost(name))
+            })
+            .map(|d| self.takes(d, Some(heading.at), cx))
             .into_any_element()
+    }
+
+    /// A row that a dragged section can be put before.
+    fn takes(
+        &self,
+        row: Stateful<Div>,
+        before: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let accent = cx.global::<Theme>().accent;
+        row.border_t_2()
+            .border_color(gpui::transparent_black())
+            .drag_over::<Dragged>(move |d, _, _, _| d.border_color(accent).rounded_none())
+            .on_drop(cx.listener(move |_, Dragged(from): &Dragged, _, cx| {
+                cx.emit(Event::Move(*from, before))
+            }))
     }
 }
 
@@ -181,11 +209,17 @@ impl Render for Outline {
         let least = self.headings.iter().map(|h| h.level).min().unwrap_or(1);
         let focused = self.focus.is_focused(window);
         let rows = cx.processor(move |this: &mut Self, range: Range<usize>, _, cx| {
-            let range = range.start..range.end.min(this.headings.len());
+            let range = range.start..range.end.min(this.headings.len() + 1);
             let chosen = this.chosen.filter(|_| focused);
-            range
-                .map(|at| this.row(at, least, chosen == Some(at), cx))
-                .collect::<Vec<_>>()
+            let rows = range.map(|at| match at == this.headings.len() {
+                // Under the last one is where the end is.
+                true => {
+                    let end = div().id(at).h(px(ROW)).w_full();
+                    this.takes(end, None, cx).into_any_element()
+                }
+                false => this.row(at, least, chosen == Some(at), cx),
+            });
+            rows.collect::<Vec<_>>()
         });
         let none = self.headings.is_empty();
         div()
@@ -222,7 +256,7 @@ impl Render for Outline {
                         .child("There are none yet"),
                 ),
                 false => d.child(
-                    uniform_list("headings", self.headings.len(), rows)
+                    uniform_list("headings", self.headings.len() + 1, rows)
                         .track_scroll(&self.scroll)
                         .px(px(6.))
                         .flex_1()

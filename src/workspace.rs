@@ -310,6 +310,10 @@ impl Workspace {
                     Event::Follow(link) => this.follow(editor, link, window, cx),
                     Event::Scrolled(_) => {}
                     Event::Rested(link) => this.show_peek(editor, link.clone(), window, cx),
+                    Event::Menu(at, link, reading) => {
+                        this.page_menu(editor, *at, link.clone(), *reading, window, cx)
+                    }
+                    Event::Say(what) => this.tell(what.clone(), cx),
                     Event::Leapt(selection, top) => {
                         let place = this.place(editor, *selection, *top, cx);
                         this.leave_from(place);
@@ -936,6 +940,12 @@ impl Workspace {
                     this.show_again(window, cx);
                 }
             }
+            outline::Event::Move(from, before) => {
+                let editor = this.editor().clone();
+                editor.update(cx, |editor, cx| {
+                    editor.move_section(*from, *before, window, cx)
+                });
+            }
             outline::Event::Leave => this.show_again(window, cx),
         })
         .detach();
@@ -1378,6 +1388,52 @@ impl Workspace {
             items.push(menu::item("Copy path", move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(path.clone()))
             }));
+        }
+        self.show_menu(at, &items, window, cx);
+    }
+
+    fn page_menu(
+        &mut self,
+        editor: &Entity<Editor>,
+        at: gpui::Point<Pixels>,
+        link: Option<String>,
+        reading: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use Command::*;
+        self.peek = None;
+        let all = |of: &[Command]| {
+            of.iter()
+                .map(|c| self.command_item(*c, cx))
+                .collect::<Vec<_>>()
+        };
+        let page = editor.read(cx);
+        let mut items = Vec::new();
+        if let Some(link) = link {
+            let (to, url) = (editor.clone(), link.clone());
+            items.push(menu::item("Follow the link", move |window, cx| {
+                to.update(cx, |editor, cx| editor.follow(&url, window, cx))
+            }));
+            items.push(menu::item("Copy its address", move |_, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(link.clone()))
+            }));
+            items.push(None);
+        }
+        if reading {
+            items.extend(all(&[Copy, SelectAll]));
+        } else {
+            items.extend(all(&[Cut, Copy, Paste, PastePlain, SelectAll]));
+            if page.in_table(cx) {
+                let mut row = all(&[RowAbove, RowBelow, MoveRowUp, MoveRowDown, RemoveRow]);
+                let mut column = all(&[ColumnLeft, ColumnRight, MoveColumnLeft, MoveColumnRight]);
+                column.extend(all(&[AlignLeft, AlignCenter, AlignRight, RemoveColumn]));
+                for (items, lines) in [(&mut row, &[4, 2][..]), (&mut column, &[7, 4, 2])] {
+                    lines.iter().for_each(|at| items.insert(*at, None));
+                }
+                items.extend([None, menu::sub("Row", row), menu::sub("Column", column)]);
+                items.extend(all(&[TidyTable]));
+            }
         }
         self.show_menu(at, &items, window, cx);
     }
@@ -1918,6 +1974,11 @@ impl Workspace {
             ZoomReset => self.zoom(1., cx),
             NextTheme => self.change_theme(1, cx),
             PreviousTheme => self.change_theme(-1, cx),
+            // Asked for from a panel.
+            Live | Preview | Source | Reading | NextMode => {
+                let editor = self.editor().clone();
+                editor.update(cx, |editor, cx| editor.run(command, window, cx));
+            }
             _ => cx.propagate(),
         }
     }

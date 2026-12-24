@@ -4,6 +4,8 @@
 //! view. An item that was never laid out has a guess for its height; the scroll position
 //! is kept as an item and a way into it, so a wrong guess never moves what is on screen.
 
+mod grid;
+mod media;
 mod suggest;
 mod write;
 
@@ -14,10 +16,10 @@ use std::time::Duration;
 
 use gpui::{
     App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, Element, ElementId,
-    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
-    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, LayoutId, Modifiers, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, Style, Task,
-    UTF16Selection, Window, div, fill, point, prelude::*, px, relative, size,
+    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, ExternalPaths, FocusHandle,
+    Focusable, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, LayoutId, Modifiers,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, Style,
+    Task, UTF16Selection, Window, div, fill, point, prelude::*, px, relative, size,
 };
 
 use crate::buffer::Selection;
@@ -63,6 +65,11 @@ pub enum Event {
     Leapt(Selection, f32),
     /// The pointer rests on a link, or no longer does.
     Rested(Option<(String, Bounds<Pixels>)>),
+    /// Asked for its menu, at a place in the window and maybe on a link; true for a page
+    /// that is only read.
+    Menu(Point<Pixels>, Option<String>, bool),
+    /// Something to tell.
+    Say(String),
 }
 
 impl EventEmitter<Event> for Editor {}
@@ -456,6 +463,8 @@ impl Editor {
                 cx.notify();
             }
             Event::Follow(link) => cx.emit(Event::Follow(link.clone())),
+            Event::Menu(at, link, _) => cx.emit(Event::Menu(*at, link.clone(), true)),
+            Event::Say(what) => cx.emit(Event::Say(what.clone())),
         })
         .detach();
         self.preview = Some(preview);
@@ -1167,6 +1176,9 @@ impl Editor {
     /// A new line in the same paragraph.
     fn line_break(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let range = self.selection.range();
+        if self.mode == Mode::Live && self.in_table(cx) {
+            return self.replace(range, "<br>", false, window, cx);
+        }
         let text = matches!(self.kind(range.start, cx), Some(Kind::Paragraph));
         let buffer = &self.document.read(cx).buffer;
         let line = buffer.line(buffer.line_of(range.start));
@@ -1528,6 +1540,9 @@ impl Editor {
     }
 
     pub fn paste(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(cell) = self.for_cell(text, cx) {
+            return self.replace(self.selection.range(), &cell, false, window, cx);
+        }
         let buffer = &self.document.read(cx).buffer;
         let new = text
             .replace("\r\n", "\n")
@@ -1685,6 +1700,7 @@ impl Editor {
                 }
             }
             Cut | Copy => self.copy(command == Cut, window, cx),
+            Paste if self.paste_files(window, cx) => {}
             Paste => {
                 if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
                     && !self.paste_address(&text, window, cx)
@@ -1707,6 +1723,8 @@ impl Editor {
                 }
                 self.replace(range, "", false, window, cx)
             }
+            Backspace | Delete | BackspaceWord | DeleteWord
+                if self.keep_grid(command, window, cx) => {}
             Backspace | Delete | BackspaceWord | DeleteWord => {
                 let range = match command {
                     _ if !range.is_empty() => range,
@@ -1720,10 +1738,12 @@ impl Editor {
                     self.suggest(cx);
                 }
             }
+            Newline if self.cell_below(window, cx) => {}
             Newline => self.newline(window, cx),
             LineBreak => self.line_break(window, cx),
             Tick => return self.tick(None, window, cx),
             JumpNote => self.jump_note(window, cx),
+            Indent | Outdent if self.next_cell(command == Outdent, window, cx) => {}
             Indent | Outdent => self.indent(command == Outdent, window, cx),
             Bold => self.surround("**", window, cx),
             Italic => self.surround("*", window, cx),
@@ -1732,9 +1752,12 @@ impl Editor {
             BulletList | NumberedList | TaskList | Quote => self.mark_lines(command, window, cx),
             CodeBlock => self.fence(window, cx),
             Table => {
-                let table = "| § |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |";
+                let table = "| §    |     |     |\n| --- | --- | --- |\n|     |     |     |\n|     |     |     |";
                 self.insert_block(table, window, cx)
             }
+            RowAbove | RowBelow | MoveRowUp | MoveRowDown | RemoveRow | ColumnLeft
+            | ColumnRight | MoveColumnLeft | MoveColumnRight | RemoveColumn | AlignLeft
+            | AlignCenter | AlignRight | TidyTable => self.change_grid(command, window, cx),
             Rule => self.insert_block("---\n\n§", window, cx),
             Contents => self.contents(window, cx),
             Link => self.link(window, cx),
@@ -1791,6 +1814,20 @@ impl Editor {
         };
         self.drag = Some(Drag::Select { unit, from });
         self.drag_to(event.position, window, cx);
+    }
+
+    fn ask_menu(&mut self, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync(cx);
+        window.focus(&self.focus, cx);
+        let link = self.under(at);
+        let link = link.and_then(|(_, laid, at)| Some(laid.link_at(at)?.to_owned()));
+        let to = self.hit(at, window, cx);
+        let range = self.selection.range();
+        if self.mode != Mode::Reading && !(range.start..=range.end).contains(&to) {
+            self.go(to, false, window, cx);
+        }
+        self.tooling = None;
+        cx.emit(Event::Menu(at, link, self.mode == Mode::Reading));
     }
 
     /// Whether a click follows a link: on a page that is read, or with Ctrl.
@@ -2341,6 +2378,24 @@ impl Render for Editor {
                     this.tools = false;
                     cx.stop_propagation();
                 }
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    this.ask_menu(event.position, window, cx);
+                }),
+            )
+            .can_drop(|dropped, _, _| {
+                let paths = dropped.downcast_ref::<ExternalPaths>();
+                paths.is_some_and(|p| p.paths().iter().all(|p| crate::files::is_picture(p)))
+            })
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
+                this.sync(cx);
+                let at = this.hit(window.mouse_position(), window, cx);
+                this.go(at, false, window, cx);
+                let paths = paths.paths().iter().cloned();
+                this.take(paths.map(media::Taken::File).collect(), window, cx);
             }))
             .flex()
             .child(div().flex_1().min_w_0().h_full().child(Page {
