@@ -152,6 +152,10 @@ impl Editor {
         for item in &mut self.items[last..] {
             item.src.start = item.src.start - edit.old + edit.new;
             item.src.end = item.src.end - edit.old + edit.new;
+            // Its layout says where in the document each letter is.
+            if edit.old != edit.new {
+                item.laid = None;
+            }
         }
         let new: Vec<Item> = (from..=to).map(|l| self.item(buffer.line(l))).collect();
         let added = new.len();
