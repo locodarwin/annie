@@ -190,6 +190,41 @@ impl Markdown {
         Some((top.start, block))
     }
 
+    /// The headings, in order.
+    pub fn headings(&self, text: &str) -> Vec<Heading> {
+        fn find(block: &Block, base: usize, text: &str, refs: &Refs, out: &mut Vec<Heading>) {
+            if let Kind::Heading { level, underlined } = block.kind {
+                let lines = &block.lines[..block.lines.len() - underlined as usize];
+                let flow = Flow::new(text, base, lines);
+                let mut words = String::new();
+                crate::html::words(text, &inlines(&flow, refs), &mut words);
+                out.push(Heading {
+                    level,
+                    at: base + lines[0].src.start,
+                    text: words,
+                });
+            }
+            block
+                .children
+                .iter()
+                .for_each(|c| find(c, base, text, refs, out));
+        }
+        let mut out = Vec::new();
+        for top in &self.tops {
+            find(&top.block, top.start, text, &self.refs, &mut out);
+        }
+        out
+    }
+
+    /// Where the heading is that a link after `#` means.
+    pub fn heading(&self, text: &str, name: &str) -> Option<usize> {
+        let (name, headings) = (anchor(name), self.headings(text));
+        headings
+            .iter()
+            .find(|h| anchor(&h.text) == name)
+            .map(|h| h.at)
+    }
+
     /// The checkbox of the item at a place, and whether it is ticked.
     pub fn task_at(&self, at: usize) -> Option<(Range<usize>, bool)> {
         fn find(block: &Block, at: usize) -> Option<(Range<usize>, bool)> {
@@ -299,6 +334,21 @@ impl Markdown {
         };
         (region, moved)
     }
+}
+
+pub struct Heading {
+    #[allow(dead_code)] // the Headings panel will use it
+    pub level: u8,
+    /// Where its text starts.
+    pub at: usize,
+    pub text: String,
+}
+
+/// A heading's name in links to it.
+pub fn anchor(heading: &str) -> String {
+    let kept = |c: &char| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_');
+    let name: String = heading.trim().chars().filter(kept).collect();
+    name.to_lowercase().replace(' ', "-")
 }
 
 /// A label as it is compared: case and the space in it don't matter.

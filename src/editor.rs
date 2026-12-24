@@ -27,7 +27,6 @@ use crate::unicode;
 
 /// The room above the first line.
 const ABOVE: Pixels = px(20.);
-const BESIDE: Pixels = px(48.);
 /// How wide the source gets, and the rendered page.
 const COLUMN: Pixels = px(880.);
 const PAGE: Pixels = px(700.);
@@ -49,12 +48,20 @@ enum Unit {
 pub enum Event {
     /// A link to something that isn't on the web.
     Follow(String),
+    /// A preview was scrolled, to this place.
+    Scrolled(f32),
 }
 
 impl EventEmitter<Event> for Editor {}
 
 pub struct Editor {
     pub mode: Mode,
+    /// The rendered page beside the source, in the live preview.
+    preview: Option<Entity<Editor>>,
+    /// Whether this is such a page itself.
+    beside: bool,
+    /// Whether it was scrolled here, and not by the view beside it.
+    scrolled: bool,
     pub document: Entity<Document>,
     focus: FocusHandle,
     pub selection: Selection,
@@ -99,6 +106,9 @@ impl Editor {
         let mut editor = Editor {
             document,
             mode: Mode::Live,
+            preview: None,
+            beside: false,
+            scrolled: false,
             open: None,
             touched: false,
             front: false,
@@ -269,8 +279,10 @@ impl Editor {
     }
 
     /// Shows the document another way, with the cursor or the first line where it was.
-    pub fn set_mode(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
+    fn set_mode(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
         self.sync(cx);
+        self.preview = None;
+        cx.notify();
         if mode == self.mode {
             return;
         }
@@ -305,12 +317,84 @@ impl Editor {
     }
 
     fn next_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let next = match self.mode {
-            Mode::Live => Mode::Source,
-            Mode::Source => Mode::Reading,
-            Mode::Reading => Mode::Live,
-        };
-        self.set_mode(next, window, cx);
+        match self.mode {
+            Mode::Live => self.show_preview(window, cx),
+            Mode::Source if self.preview.is_some() => self.set_mode(Mode::Source, window, cx),
+            _ => self.set_mode(Mode::Live, window, cx),
+        }
+    }
+
+    /// Source, with the page it makes beside it.
+    fn show_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_mode(Mode::Source, window, cx);
+        let document = self.document.clone();
+        let preview = cx.new(|cx| {
+            let mut preview = Editor::new(document, cx);
+            preview.beside = true;
+            preview.mode = Mode::Reading;
+            preview.rebuild(cx);
+            preview
+        });
+        cx.subscribe_in(&preview, window, |this, _, event, window, cx| match event {
+            Event::Scrolled(to) => {
+                this.scroll_to(*to, window, cx);
+                cx.notify();
+            }
+            Event::Follow(link) => cx.emit(Event::Follow(link.clone())),
+        })
+        .detach();
+        self.preview = Some(preview);
+        self.scrolled = true;
+    }
+
+    /// What is at the top of the view: a place in the document, and a part of a line.
+    fn scrolled_to(&self) -> f32 {
+        let item = &self.items[self.top];
+        let part = f32::from(self.into) / f32::from(item.height).max(1.);
+        item.src.start as f32 + part.min(1.) * (item.src.len() + 1) as f32
+    }
+
+    fn scroll_to(&mut self, to: f32, window: &Window, cx: &App) {
+        self.sync(cx);
+        self.top = self.item_of(to.max(0.) as usize);
+        let src = self.items[self.top].src.clone();
+        let height = self.lay(self.top, window, cx).height;
+        let part = (to - src.start as f32) / (src.len() + 1) as f32;
+        self.into = height * part;
+        if to < 0. {
+            self.into = -ABOVE;
+        }
+        self.settle(window, cx);
+    }
+
+    /// Goes to a heading by the name links have for it.
+    pub fn go_to_heading(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let document = self.document.read(cx);
+        let at = document.markdown.heading(document.buffer.text(), name);
+        if let Some(at) = at {
+            self.jump(at, window, cx);
+        }
+    }
+
+    /// Puts the cursor somewhere, and that place near the top of the view.
+    pub fn jump(&mut self, to: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync(cx);
+        self.go(to, false, window, cx);
+        self.show_cursor = false;
+        self.top = self.item_of(to);
+        self.into = -LINE * 2.;
+        self.scrolled = true;
+        self.settle(window, cx);
+        cx.notify();
+    }
+
+    /// The least room beside the text.
+    fn margin(&self) -> Pixels {
+        px(if self.beside || self.preview.is_some() {
+            32.
+        } else {
+            48.
+        })
     }
 
     /// How wide the text is in a view this wide.
@@ -320,7 +404,7 @@ impl Editor {
         } else {
             PAGE
         };
-        (width - BESIDE * 2.).min(most).max(px(120.))
+        (width - self.margin() * 2.).min(most).max(px(120.))
     }
 
     fn lay(&mut self, index: usize, window: &Window, cx: &App) -> Rc<Laid> {
@@ -379,6 +463,7 @@ impl Editor {
 
     pub fn scroll_by(&mut self, by: Pixels, window: &Window, cx: &App) {
         self.into += by;
+        self.scrolled = true;
         self.settle(window, cx);
     }
 
@@ -424,6 +509,7 @@ impl Editor {
 
     /// Scrolls no more than it takes to see the cursor.
     fn reveal(&mut self, window: &Window, cx: &App) {
+        self.scrolled = true;
         let view = self.bounds.size.height;
         if view <= px(0.) {
             return;
@@ -759,20 +845,7 @@ impl Editor {
                 changes.push((line.start..line.start, "    ".to_owned()));
             }
         }
-        // The same letters stay selected.
-        let carry = |offset: usize| {
-            let mut to = offset;
-            for (range, new) in &changes {
-                if range.start <= offset {
-                    to = to - (range.end.min(offset) - range.start) + new.len();
-                }
-            }
-            to
-        };
-        let after = Selection {
-            anchor: carry(self.selection.anchor),
-            head: carry(self.selection.head),
-        };
+        let after = carried(&changes, self.selection);
         self.edit(changes, after, false, window, cx);
     }
 
@@ -906,26 +979,116 @@ impl Editor {
                 }
                 return true;
             }
-            Live => {
-                self.set_mode(Mode::Live, window, cx);
-                return true;
-            }
-            Source => {
-                self.set_mode(Mode::Source, window, cx);
-                return true;
-            }
-            NextMode => {
-                self.next_mode(window, cx);
-                return true;
-            }
             // Nothing here changes the document.
             Undo | Redo | Cut | Paste | DeleteLine | Newline | LineBreak | Indent | Outdent
-            | Backspace | Delete | BackspaceWord | DeleteWord | Tick => return true,
+            | Backspace | Delete | BackspaceWord | DeleteWord | Tick | Bold | Italic | Code
+            | Strike | Link | Paragraph | Heading1 | Heading2 | Heading3 | Heading4 | Heading5
+            | Heading6 => return true,
             _ => return false,
         };
         self.scroll_by(by, window, cx);
         cx.notify();
         true
+    }
+
+    /// Puts marks around the selection, or the word the cursor is in, or takes them away.
+    fn surround(&mut self, mark: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.document.read(cx).buffer.text();
+        let mut range = self.selection.range();
+        if range.is_empty() {
+            let word = self.unit(Unit::Word, range.start, cx);
+            if text[word.clone()].contains(char::is_alphanumeric) {
+                range = word;
+            }
+        }
+        let chosen = &text[range.clone()];
+        let start = range.start + chosen.len() - chosen.trim_start().len();
+        let range = start..start + chosen.trim().len();
+        let chosen = &text[range.clone()];
+        let sign = mark.as_bytes()[0] as char;
+        // Three stars are bold and italic at once, so how many there are matters.
+        let has = |count: usize| match mark {
+            "*" => count % 2 == 1,
+            _ => count >= mark.len(),
+        };
+        let count = |s: &str, end: bool| match end {
+            true => s.len() - s.trim_end_matches(sign).len(),
+            false => s.len() - s.trim_start_matches(sign).len(),
+        };
+        let outside =
+            has(count(&text[..range.start], true)) && has(count(&text[range.end..], false));
+        let inside =
+            chosen.len() > mark.len() * 2 && has(count(chosen, false)) && has(count(chosen, true));
+        let len = mark.len();
+        let (changes, from, to) = if outside {
+            let before = range.start - len..range.start;
+            let after = range.end..range.end + len;
+            let changes = vec![(before, String::new()), (after, String::new())];
+            (changes, range.start - len, range.end - len)
+        } else if inside {
+            let before = range.start..range.start + len;
+            let after = range.end - len..range.end;
+            let changes = vec![(before, String::new()), (after, String::new())];
+            (changes, range.start, range.end - len * 2)
+        } else if range.is_empty() {
+            let at = range.start;
+            (vec![(at..at, mark.repeat(2))], at + len, at + len)
+        } else {
+            let before = (range.start..range.start, mark.to_owned());
+            let after = (range.end..range.end, mark.to_owned());
+            (vec![before, after], range.start + len, range.end + len)
+        };
+        let after = match self.selection.is_empty() && from != to {
+            // The cursor stays in its word.
+            true => Selection::at(
+                (self.selection.head + from)
+                    .saturating_sub(range.start)
+                    .clamp(from, to),
+            ),
+            false => Selection {
+                anchor: from,
+                head: to,
+            },
+        };
+        self.edit(changes, after, false, window, cx);
+    }
+
+    /// Makes the selection a link, with the cursor where what is missing goes.
+    fn link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut range = self.selection.range();
+        let chosen = &self.document.read(cx).buffer.text()[range.clone()];
+        range.start += chosen.len() - chosen.trim_start().len();
+        let chosen = chosen.trim();
+        range.end = range.start + chosen.len();
+        let (new, at) = match chosen.contains("://") && !chosen.contains(char::is_whitespace) {
+            true => (format!("[]({chosen})"), 1),
+            false => (format!("[{chosen}]()"), chosen.len() + 3),
+        };
+        let at = if range.is_empty() { 1 } else { at };
+        let after = Selection::at(range.start + at);
+        self.edit(vec![(range, new)], after, false, window, cx);
+    }
+
+    /// Makes the selected lines headings, or plain again if that is what they are.
+    fn heading(&mut self, level: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let buffer = &self.document.read(cx).buffer;
+        let mut changes: Vec<(Range<usize>, String)> = Vec::new();
+        for line in self.lines(cx) {
+            let line = buffer.line(line);
+            let text = &buffer.text()[line.clone()];
+            let from = md::marks(text).text;
+            let signs = text[from..].bytes().take_while(|b| *b == b'#').count();
+            let space = text[from + signs..].starts_with(' ') as usize;
+            let old = if signs > 0 && space > 0 { signs + 1 } else { 0 };
+            let new = match level == 0 || old == level + 1 {
+                true => String::new(),
+                false => "#".repeat(level) + " ",
+            };
+            let start = line.start + from;
+            changes.push((start..start + old, new));
+        }
+        let after = carried(&changes, self.selection);
+        self.edit(changes, after, false, window, cx);
     }
 
     /// The item under a point in the window, and the point from its top left.
@@ -964,7 +1127,10 @@ impl Editor {
             let web = ["http://", "https://", "mailto:"];
             match web.iter().any(|w| url.starts_with(w)) {
                 true => cx.open_url(url),
-                false => cx.emit(Event::Follow(url.to_owned())),
+                false => match url.strip_prefix('#') {
+                    Some(heading) => self.go_to_heading(heading, window, cx),
+                    None => cx.emit(Event::Follow(url.to_owned())),
+                },
             }
             return true;
         }
@@ -1023,6 +1189,21 @@ impl Editor {
     pub fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) -> bool {
         use Command::*;
         self.sync(cx);
+        let modes = [Live, Preview, Source, Reading, NextMode];
+        if modes.contains(&command) {
+            // A preview's way of showing things is that of the view it is beside.
+            if self.beside {
+                return false;
+            }
+            match command {
+                Live => self.set_mode(Mode::Live, window, cx),
+                Preview => self.show_preview(window, cx),
+                Source => self.set_mode(Mode::Source, window, cx),
+                Reading => self.set_mode(Mode::Reading, window, cx),
+                _ => self.next_mode(window, cx),
+            }
+            return true;
+        }
         if self.mode == Mode::Reading {
             return self.read_on(command, window, cx);
         }
@@ -1165,10 +1346,18 @@ impl Editor {
             LineBreak => self.line_break(window, cx),
             Tick => return self.tick(None, window, cx),
             Indent | Outdent => self.indent(command == Outdent, window, cx),
-            Live => self.set_mode(Mode::Live, window, cx),
-            Source => self.set_mode(Mode::Source, window, cx),
-            Reading => self.set_mode(Mode::Reading, window, cx),
-            NextMode => self.next_mode(window, cx),
+            Bold => self.surround("**", window, cx),
+            Italic => self.surround("*", window, cx),
+            Code => self.surround("`", window, cx),
+            Strike => self.surround("~~", window, cx),
+            Link => self.link(window, cx),
+            Paragraph => self.heading(0, window, cx),
+            Heading1 => self.heading(1, window, cx),
+            Heading2 => self.heading(2, window, cx),
+            Heading3 => self.heading(3, window, cx),
+            Heading4 => self.heading(4, window, cx),
+            Heading5 => self.heading(5, window, cx),
+            Heading6 => self.heading(6, window, cx),
             Wrap => {
                 self.wrap = !self.wrap;
                 self.aside = px(0.);
@@ -1254,6 +1443,7 @@ impl Editor {
                     self.top += 1;
                 }
                 self.into = left;
+                self.scrolled = true;
                 self.settle(window, cx);
                 cx.notify();
             }
@@ -1354,6 +1544,21 @@ impl Editor {
             point(self.left() + at.x - aside, y + at.y),
             size(px(2.), tall),
         ))
+    }
+}
+
+/// A selection of the same letters after some changes, which are in order.
+fn carried(changes: &[(Range<usize>, String)], selection: Selection) -> Selection {
+    let carry = |offset: usize| {
+        let mut to = offset;
+        for (range, new) in changes.iter().filter(|(range, _)| range.start <= offset) {
+            to = to - (range.end.min(offset) - range.start) + new.len();
+        }
+        to
+    };
+    Selection {
+        anchor: carry(selection.anchor),
+        head: carry(selection.head),
     }
 }
 
@@ -1517,8 +1722,14 @@ impl Render for Editor {
                     cx.propagate();
                 }
             }))
-            .child(Page {
+            .flex()
+            .child(div().flex_1().min_w_0().h_full().child(Page {
                 editor: cx.entity(),
+            }))
+            .when_some(self.preview.clone(), |d, preview| {
+                let line = cx.global::<Theme>().line;
+                d.child(div().w(px(1.)).h_full().bg(line))
+                    .child(div().flex_1().min_w_0().h_full().child(preview))
             })
     }
 }
@@ -1602,6 +1813,17 @@ impl Element for Page {
                     editor.scroll_by(past * 0.25, window, cx);
                     editor.drag_to(mouse, window, cx);
                     window.request_animation_frame();
+                }
+            }
+            if std::mem::take(&mut editor.scrolled) {
+                let to = editor.scrolled_to();
+                if editor.beside {
+                    cx.emit(Event::Scrolled(to));
+                } else if let Some(preview) = &editor.preview {
+                    preview.update(cx, |preview, cx| {
+                        preview.scroll_to(to, window, cx);
+                        cx.notify();
+                    });
                 }
             }
             let mut items = Vec::new();

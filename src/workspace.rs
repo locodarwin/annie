@@ -108,6 +108,7 @@ impl Workspace {
             window,
             |this, editor, event, window, cx| match event {
                 Event::Follow(link) => this.follow(editor, link, window, cx),
+                Event::Scrolled(_) => {}
             },
         )
         .detach();
@@ -122,10 +123,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (file, _) = link.split_once('#').unwrap_or((link, ""));
-        if file.is_empty() {
-            return;
-        }
+        let (file, heading) = link.split_once('#').unwrap_or((link, ""));
         let path = from.read(cx).document.read(cx).path.clone();
         let folder = path
             .as_deref()
@@ -134,7 +132,12 @@ impl Workspace {
         let path = folder.join(crate::file::from_link(file));
         let note = path.with_added_extension("md");
         match [path, note].into_iter().find(|p| p.is_file()) {
-            Some(path) => self.open(path, window, cx),
+            Some(path) => {
+                self.open(path, window, cx);
+                self.editor().clone().update(cx, |editor, cx| {
+                    editor.go_to_heading(heading, window, cx);
+                });
+            }
             None => self.tell(format!("There is no file {file} beside this one"), cx),
         }
     }
