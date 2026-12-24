@@ -1,6 +1,7 @@
 //! What everything is painted with. A theme is a small palette, in the format Omarchy's
 //! themes use: one `name = "#rrggbb"` a line. Everything drawn takes its color from here.
 
+use crate::code::Tone;
 use gpui::{Font, FontFeatures, Global, Hsla, SharedString, WindowAppearance, rgb};
 
 pub struct Theme {
@@ -18,10 +19,8 @@ pub struct Theme {
     pub selection: Hsla,
     /// A little apart from the page: menus, dialogs, code.
     pub panel: Hsla,
-    #[allow(dead_code)] // code will use it
     pub red: Hsla,
     pub orange: Hsla,
-    #[allow(dead_code)] // code will use it
     pub yellow: Hsla,
     pub green: Hsla,
     pub cyan: Hsla,
@@ -37,6 +36,22 @@ pub fn mono() -> Font {
     let mut font = gpui::font("JetBrains Mono");
     font.features = FontFeatures::disable_ligatures();
     font
+}
+
+impl Theme {
+    /// The color of a part of some code.
+    pub fn tone(&self, tone: Tone) -> Hsla {
+        match tone {
+            Tone::Comment => self.muted,
+            Tone::Quoted | Tone::Added => self.green,
+            Tone::Number => self.orange,
+            Tone::Word => self.magenta,
+            Tone::Type => self.yellow,
+            Tone::Name | Tone::Key => self.blue,
+            Tone::Meta => self.cyan,
+            Tone::Removed => self.red,
+        }
+    }
 }
 
 /// The type for the page.

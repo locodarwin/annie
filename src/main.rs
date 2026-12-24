@@ -2,6 +2,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod buffer;
+mod code;
 #[allow(dead_code)] // the palette and the settings will read all of it
 mod commands;
 mod document;
@@ -34,6 +35,13 @@ struct Assets;
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> gpui::Result<Option<Cow<'static, [u8]>>> {
         let icon: &[u8] = match path {
+            "icons/caution.svg" => include_bytes!("../assets/icons/caution.svg"),
+            "icons/check.svg" => include_bytes!("../assets/icons/check.svg"),
+            "icons/copy.svg" => include_bytes!("../assets/icons/copy.svg"),
+            "icons/important.svg" => include_bytes!("../assets/icons/important.svg"),
+            "icons/note.svg" => include_bytes!("../assets/icons/note.svg"),
+            "icons/tip.svg" => include_bytes!("../assets/icons/tip.svg"),
+            "icons/warning.svg" => include_bytes!("../assets/icons/warning.svg"),
             "icons/close.svg" => include_bytes!("../assets/icons/close.svg"),
             "icons/dot.svg" => include_bytes!("../assets/icons/dot.svg"),
             "icons/maximize.svg" => include_bytes!("../assets/icons/maximize.svg"),

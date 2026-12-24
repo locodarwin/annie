@@ -100,6 +100,7 @@ commands! {
 
     Newline "newline" "New line" ["enter"]
     LineBreak "line-break" "New line in the same paragraph" ["shift-enter"]
+    JumpNote "jump-note" "Go between a footnote and its text" ["alt-n"]
     Tick "tick" "Tick a checkbox" ["ctrl-enter"]
     Indent "indent" "Indent" ["tab"]
     Outdent "outdent" "Outdent" ["shift-tab"]

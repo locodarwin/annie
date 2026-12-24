@@ -2,16 +2,23 @@
 //! code each on the rendered page. Every line of the document belongs to one item, so any
 //! place in it is somewhere on the page.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use gpui::{
-    App, Bounds, ContentMask, Corners, FontStyle, FontWeight, Hsla, Pixels, Point, SharedString,
-    UnderlineStyle, Window, fill, point, px, size,
+    App, Bounds, ContentMask, Corners, FontStyle, FontWeight, Hsla, ImageAssetLoader, Pixels,
+    Point, RenderImage, Resource, SharedString, TransformationMatrix, UnderlineStyle, Window, fill,
+    point, px, size,
 };
 
 use crate::buffer::Edit;
-use crate::md::{Align, Block, Flow, Inline, Kind, Line, Markdown, Span as Mark, cells, inlines};
+use crate::md::{
+    Align, Block, Flow, Inline, Kind, Line, Markdown, Notes, Span as Mark, cells, inlines,
+};
 use crate::text::{Content, Look, Span, TextLayout, shape};
 use crate::theme::{self, Theme};
 
@@ -53,17 +60,80 @@ pub struct Leaf {
     base: isize,
     indent: f32,
     /// Where the bars of quotes are, and whether each begins here.
-    bars: Vec<(f32, bool)>,
+    bars: Vec<Bar>,
     markers: Vec<Marker>,
     above: f32,
     quoted: bool,
+}
+
+/// The bar beside a quote, or the box around a callout, which is a quote too.
+#[derive(Clone, Copy)]
+struct Bar {
+    x: f32,
+    begins: bool,
+    ends: bool,
+    callout: Option<Callout>,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Callout {
+    Note,
+    Tip,
+    Important,
+    Warning,
+    Caution,
+}
+
+impl Callout {
+    /// What `[!NOTE] A title` begins, and how long the part in brackets is.
+    fn of(line: &str) -> Option<(Callout, usize)> {
+        let name = line.strip_prefix("[!")?;
+        let len = name.find(']')?;
+        let callout = match name[..len].to_lowercase().as_str() {
+            "tip" | "hint" | "success" | "check" | "done" => Callout::Tip,
+            "important" | "example" | "abstract" | "summary" => Callout::Important,
+            "warning" | "attention" | "question" | "help" | "faq" => Callout::Warning,
+            "caution" | "danger" | "error" | "bug" | "fail" | "failure" => Callout::Caution,
+            name if name.chars().all(|c| c.is_alphanumeric() || c == '-') && len > 0 => {
+                Callout::Note
+            }
+            _ => return None,
+        };
+        // Whether it folds, elsewhere.
+        let sign = name[len + 1..].starts_with(['+', '-']) as usize;
+        Some((callout, len + 3 + sign))
+    }
+
+    fn color(self, theme: &Theme) -> Hsla {
+        match self {
+            Callout::Note => theme.blue,
+            Callout::Tip => theme.green,
+            Callout::Important => theme.magenta,
+            Callout::Warning => theme.yellow,
+            Callout::Caution => theme.red,
+        }
+    }
+
+    fn icon(self) -> &'static str {
+        match self {
+            Callout::Note => "icons/note.svg",
+            Callout::Tip => "icons/tip.svg",
+            Callout::Important => "icons/important.svg",
+            Callout::Warning => "icons/warning.svg",
+            Callout::Caution => "icons/caution.svg",
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum LeafKind {
     Blank,
     Flow,
+    /// The first line of a callout.
+    Title(Callout),
     Rule,
+    /// The line above the footnotes at the end.
+    Notes,
     Fence,
     FenceEnd,
     /// A line of code: which one, and whether it is the first or the last with no fence.
@@ -107,6 +177,10 @@ pub enum Hot {
         ticked: bool,
     },
     FrontMatter,
+    /// Copies the code under it.
+    Copy,
+    /// Goes back to where a footnote is used.
+    Back(String),
 }
 
 pub struct Part {
@@ -132,6 +206,8 @@ pub struct Laid {
     pub over: Pixels,
     parts: Vec<Part>,
     quads: Vec<Quad>,
+    icons: Vec<(Bounds<Pixels>, &'static str, Hsla)>,
+    pictures: Vec<(Bounds<Pixels>, Arc<RenderImage>)>,
     pub hot: Vec<(Bounds<Pixels>, Hot)>,
     pub links: Vec<(Range<usize>, String)>,
     /// It scrolls sideways within this area, together with what has the same number.
@@ -213,7 +289,7 @@ impl Laid {
         boxes
     }
 
-    pub fn paint_under(&self, origin: Point<Pixels>, window: &mut Window) {
+    pub fn paint_under(&self, origin: Point<Pixels>, window: &mut Window, cx: &App) {
         for quad in &self.quads {
             let mut area = quad.area;
             area.origin += origin;
@@ -222,6 +298,16 @@ impl Laid {
                 shape = shape.border_widths(px(1.5)).border_color(color);
             }
             window.paint_quad(shape);
+        }
+        for (area, icon, color) in &self.icons {
+            let area = Bounds::new(area.origin + origin, area.size);
+            let still = TransformationMatrix::unit();
+            let _ = window.paint_svg(area, (*icon).into(), None, still, *color, cx);
+        }
+        for (area, picture) in &self.pictures {
+            let area = Bounds::new(area.origin + origin, area.size);
+            let round = Corners::all(px(6.));
+            let _ = window.paint_image(area, area, round, picture.clone(), 0, false);
         }
     }
 
@@ -251,12 +337,68 @@ impl Laid {
     }
 }
 
+/// The pictures a view shows, read from files as they come up. One on the web is never
+/// fetched.
+#[derive(Default)]
+pub struct Pictures {
+    /// The folder that paths are from.
+    pub folder: Option<PathBuf>,
+    ready: HashMap<String, Arc<RenderImage>>,
+    wanted: RefCell<Vec<String>>,
+}
+
+impl Pictures {
+    fn get(&self, url: &str) -> Option<Arc<RenderImage>> {
+        if let Some(picture) = self.ready.get(url) {
+            return Some(picture.clone());
+        }
+        let known = [
+            ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".tif", ".tiff", ".ico",
+            ".avif",
+        ];
+        let name = url.to_lowercase();
+        let mut wanted = self.wanted.borrow_mut();
+        if !url.contains("://")
+            && known.iter().any(|k| name.ends_with(k))
+            && !wanted.iter().any(|w| w == url)
+        {
+            wanted.push(url.to_owned());
+        }
+        None
+    }
+
+    fn path(&self, url: &str) -> PathBuf {
+        let path = crate::file::from_link(url);
+        self.folder.as_deref().unwrap_or(Path::new("")).join(path)
+    }
+
+    /// Reads what laying out asked for, away from the window's thread. True once more is
+    /// there to show.
+    pub fn read(&mut self, window: &mut Window, cx: &mut App) -> bool {
+        let mut wanted = std::mem::take(self.wanted.get_mut());
+        let before = self.ready.len();
+        wanted.retain(|url| {
+            let file = Resource::Path(self.path(url).into());
+            match window.use_asset::<ImageAssetLoader>(&file, cx) {
+                Some(Ok(picture)) => {
+                    self.ready.insert(url.clone(), picture);
+                    false
+                }
+                // One that can't be read stays on the list, and isn't tried again.
+                _ => true,
+            }
+        });
+        *self.wanted.get_mut() = wanted;
+        self.ready.len() > before
+    }
+}
+
 // ---- from blocks to items
 
 struct Frame {
     src: Range<usize>,
     indent: f32,
-    bar: Option<f32>,
+    bar: Option<(f32, Option<Callout>)>,
 }
 
 struct Flatten<'a> {
@@ -268,6 +410,8 @@ struct Flatten<'a> {
     frames: Vec<Frame>,
     markers: Vec<Marker>,
     reading: bool,
+    /// These are the footnotes, at the document's end.
+    notes: bool,
     front: bool,
     column: f32,
 }
@@ -290,6 +434,7 @@ pub fn items(
         frames: Vec::new(),
         markers: Vec::new(),
         reading: mode == Mode::Reading,
+        notes: false,
         front,
         column: column.into(),
     };
@@ -307,6 +452,38 @@ pub fn items(
         flatten.blank();
     }
     flatten.out
+}
+
+/// The footnotes, in the order they come up, to go after a page that is only read.
+pub fn notes(text: &str, markdown: &Markdown, notes: &Notes, column: Pixels) -> Vec<Item> {
+    let mut order: Vec<_> = notes.iter().collect();
+    order.sort_by_key(|(_, (number, _))| *number);
+    let mut out = Vec::new();
+    for (label, _) in order {
+        let Some((base, block)) = markdown.note(text, label) else {
+            continue;
+        };
+        let start = base + block.src.start;
+        let mut flatten = Flatten {
+            text,
+            out: Vec::new(),
+            at: text[..start].rfind('\n').map_or(0, |i| i + 1),
+            base,
+            frames: Vec::new(),
+            markers: Vec::new(),
+            reading: true,
+            notes: true,
+            front: false,
+            column: column.into(),
+        };
+        if out.is_empty() {
+            flatten.item(LeafKind::Notes, None, 0., start);
+            flatten.at = flatten.out[0].src.start;
+        }
+        flatten.block(block, 0., 0);
+        out.append(&mut flatten.out);
+    }
+    out
 }
 
 impl Flatten<'_> {
@@ -331,8 +508,16 @@ impl Flatten<'_> {
             .frames
             .iter()
             .filter(|f| f.src.start <= end && start < f.src.end);
-        let bars: Vec<(f32, bool)> = bars
-            .filter_map(|f| Some((f.bar?, f.src.start >= start)))
+        let bars: Vec<Bar> = bars
+            .filter_map(|f| {
+                let (x, callout) = f.bar?;
+                Some(Bar {
+                    x,
+                    begins: f.src.start >= start,
+                    ends: false,
+                    callout,
+                })
+            })
             .collect();
         let before = self.out.last().and_then(|i| i.leaf.as_ref());
         let apart = before.is_none_or(|l| matches!(l.kind, LeafKind::Blank | LeafKind::Hidden));
@@ -352,7 +537,10 @@ impl Flatten<'_> {
             LeafKind::Flow if after_heading => 6.,
             LeafKind::Flow if !markers.is_empty() => 5.,
             LeafKind::Flow => 9.,
-            LeafKind::Fence | LeafKind::Table | LeafKind::Code { first: true, .. } => 10.,
+            LeafKind::Title(_)
+            | LeafKind::Fence
+            | LeafKind::Table
+            | LeafKind::Code { first: true, .. } => 10.,
             _ => 0.,
         };
         // A run of blank lines is one on the page.
@@ -367,7 +555,7 @@ impl Flatten<'_> {
             block,
             base: self.base as isize - start as isize,
             indent,
-            quoted: !bars.is_empty(),
+            quoted: bars.last().is_some_and(|b| b.callout.is_none()),
             bars,
             markers,
             above,
@@ -398,15 +586,25 @@ impl Flatten<'_> {
         }
     }
 
-    fn frame(&mut self, block: &Block, indent: f32, bar: Option<f32>, depth: usize) {
+    fn frame(
+        &mut self,
+        block: &Block,
+        indent: f32,
+        bar: Option<(f32, Option<Callout>)>,
+        depth: usize,
+    ) {
         let src = self.base + block.src.start..self.base + block.src.end;
         self.frames.push(Frame {
             src: src.clone(),
             indent,
             bar,
         });
-        for child in &block.children {
-            self.block(child, indent, depth);
+        let callout = bar.and_then(|(_, callout)| callout);
+        for (i, child) in block.children.iter().enumerate() {
+            match callout.filter(|_| i == 0) {
+                Some(callout) => self.titled(child, callout, indent),
+                None => self.block(child, indent, depth),
+            }
         }
         // With nothing in it, it is its marks alone.
         self.up_to(src.start);
@@ -414,6 +612,32 @@ impl Flatten<'_> {
             self.blank();
         }
         self.frames.pop();
+        let last = self.out.last_mut().and_then(|i| i.leaf.as_mut());
+        let bars = last.and_then(Rc::get_mut).map(|leaf| &mut leaf.bars);
+        if let Some(last) =
+            bars.and_then(|b| b.get_mut(self.frames.iter().filter(|f| f.bar.is_some()).count()))
+        {
+            last.ends = bar.is_some();
+        }
+    }
+
+    /// A callout's first paragraph: its title is a line of its own.
+    fn titled(&mut self, block: &Block, callout: Callout, indent: f32) {
+        self.up_to(self.base + block.src.start);
+        let (first, rest) = block.lines.split_at(1);
+        let part = |lines: &[Line]| {
+            let mut part = block.clone();
+            part.src = lines[0].src.start..lines[lines.len() - 1].src.end;
+            part.lines = lines.to_vec();
+            Some(Rc::new(part))
+        };
+        let end = |lines: &[Line]| self.base + lines[lines.len() - 1].src.end;
+        let ends = end(first);
+        self.item(LeafKind::Title(callout), part(first), indent, ends);
+        if !rest.is_empty() {
+            let ends = self.base + rest[rest.len() - 1].src.end;
+            self.item(LeafKind::Flow, part(rest), indent, ends);
+        }
     }
 
     fn block(&mut self, block: &Block, indent: f32, depth: usize) {
@@ -474,7 +698,15 @@ impl Flatten<'_> {
                     self.item(kind, None, indent, self.base + line.src.start);
                 }
             }
-            Kind::Quote => self.frame(block, indent + 22., Some(indent), depth),
+            Kind::Quote => {
+                let first = block.children.first().filter(|b| b.kind == Kind::Paragraph);
+                let line = first.map(|b| &b.lines[0].src);
+                let callout = line.and_then(|line| {
+                    Callout::of(&self.text[self.base + line.start..self.base + line.end])
+                });
+                let bar = Some((indent, callout.map(|(callout, _)| callout)));
+                self.frame(block, indent + 22., bar, depth)
+            }
             Kind::List { start, .. } => {
                 for (i, item) in block.children.iter().enumerate() {
                     let Kind::Item { mark, task } = &item.kind else {
@@ -502,6 +734,12 @@ impl Flatten<'_> {
                 }
             }
             Kind::Item { .. } => {}
+            Kind::Footnote { .. } if self.reading && !self.notes => {
+                self.up_to(start);
+                while self.at <= end {
+                    self.item(LeafKind::Hidden, None, indent, self.at);
+                }
+            }
             Kind::Footnote { label } => {
                 let src = self.base + label.start..self.base + label.end;
                 let name = self.text[src.start + 2..src.end - 1].to_owned();
@@ -527,7 +765,9 @@ impl Leaf {
                 LeafKind::Blank if self.markers.is_empty() => BLANK,
                 LeafKind::Blank => PROSE_LINE,
                 LeafKind::Flow => PROSE_LINE * rows(8.2),
+                LeafKind::Title(_) => PROSE_LINE + px(10.),
                 LeafKind::Rule => px(30.),
+                LeafKind::Notes => px(50.),
                 LeafKind::Fence => px(28.),
                 LeafKind::FenceEnd => px(12.),
                 LeafKind::Code { .. } => CODE_LINE,
@@ -553,6 +793,10 @@ pub struct Setting<'a> {
     pub wrap: bool,
     /// Where the cursor is, if markdown shows around it.
     pub open: Option<usize>,
+    pub notes: &'a Notes,
+    /// The item whose code was just copied, by where it starts.
+    pub copied: Option<usize>,
+    pub pictures: &'a Pictures,
     pub window: &'a Window,
 }
 
@@ -582,6 +826,8 @@ impl Setting<'_> {
                 over: px(0.),
                 parts: Vec::new(),
                 quads: Vec::new(),
+                icons: Vec::new(),
+                pictures: Vec::new(),
                 hot: Vec::new(),
                 links: Vec::new(),
                 wide: None,
@@ -710,6 +956,12 @@ impl Layout<'_> {
             LeafKind::Hidden => return,
             LeafKind::Blank => self.blank(leaf, src),
             LeafKind::Flow => self.flow(leaf, base, src),
+            LeafKind::Title(callout) => self.title(leaf, callout, base, src),
+            LeafKind::Notes => {
+                let area = Bounds::new(point(x, px(30.)), size(px(120.), px(1.)));
+                self.quad(area, set.theme.text.opacity(0.2), Corners::default());
+                px(46.)
+            }
             LeafKind::Rule => match self.open {
                 Some(_) => self.raw(src, x, above, PROSE_LINE),
                 None => {
@@ -745,12 +997,38 @@ impl Layout<'_> {
             }
         };
         self.laid.height = above + height;
-        for (bar, begins) in &leaf.bars {
-            let from = if *begins { above } else { px(0.) };
-            let tall = self.laid.height - from;
-            let area = Bounds::new(point(px(*bar), from), size(px(3.), tall));
-            let color = set.theme.accent.opacity(0.45);
-            self.quad(area, color, Corners::default());
+        for bar in &leaf.bars {
+            let from = if bar.begins { above } else { px(0.) };
+            let Some(callout) = bar.callout else {
+                let area = Bounds::new(
+                    point(px(bar.x), from),
+                    size(px(3.), self.laid.height - from),
+                );
+                self.quad(area, set.theme.accent.opacity(0.45), Corners::default());
+                continue;
+            };
+            if bar.ends {
+                self.laid.height += px(11.);
+            }
+            let color = callout.color(set.theme);
+            let round = |on: bool| if on { px(8.) } else { px(0.) };
+            let area = Bounds::new(
+                point(px(bar.x), from),
+                size(set.column - px(bar.x), self.laid.height - from),
+            );
+            // Under whatever the item draws itself.
+            let quad = Quad {
+                area,
+                color: color.opacity(0.09),
+                corners: Corners {
+                    top_left: round(bar.begins),
+                    top_right: round(bar.begins),
+                    bottom_left: round(bar.ends),
+                    bottom_right: round(bar.ends),
+                },
+                border: None,
+            };
+            self.laid.quads.insert(0, quad);
         }
     }
 
@@ -818,7 +1096,12 @@ impl Layout<'_> {
                 }
                 Sign::Note(name) => {
                     let look = self.set.look(theme::prose(), px(12.5), theme.accent);
-                    self.label(name, &look, line, x - px(8.), true, y);
+                    let label = crate::md::fold(name);
+                    let number = self.set.notes.get(&label).map(|(n, _)| format!("{n}."));
+                    let shown = number.as_ref().unwrap_or(name);
+                    self.label(shown, &look, line, x - px(8.), true, y);
+                    let area = Bounds::new(point(x - px(30.), y), size(px(26.), line));
+                    self.laid.hot.push((area, Hot::Back(label)));
                 }
                 Sign::Check { src, ticked } => {
                     let wide = px(16.);
@@ -879,6 +1162,91 @@ impl Layout<'_> {
         self.part(&spans, middle..src.end, &look, line, width, point(x, y))
     }
 
+    /// A callout's first line: its icon, and its title or its kind.
+    fn title(&mut self, leaf: &Leaf, callout: Callout, base: usize, src: Range<usize>) -> Pixels {
+        let set = self.set;
+        let block = leaf.block.as_ref().expect("a title has a block");
+        let line = base + block.lines[0].src.start..base + block.lines[0].src.end;
+        let first = &set.text[line.clone()];
+        let (_, len) = Callout::of(first).expect("it is a callout");
+        let name = first[2..].split(']').next().unwrap_or("");
+        let gap = first[len..].len() - first[len..].trim_start().len();
+        let text = line.start + len + gap;
+        let mut look = set
+            .look(theme::prose(), px(15.), callout.color(set.theme))
+            .bold();
+        look.color = look.color.blend(set.theme.text.opacity(0.15));
+        let (x, y) = (px(leaf.indent + 6.), px(leaf.above) + px(10.));
+        let wide = px(17.);
+        let shown = self.open.is_some();
+        if !shown {
+            let at = point(px(leaf.indent - 6.), y + (PROSE_LINE - wide) / 2.);
+            let icon = (
+                Bounds::new(at, size(wide, wide)),
+                callout.icon(),
+                look.color,
+            );
+            self.laid.icons.push(icon);
+        }
+        let own = Line {
+            src: text.min(line.end) - base..line.end - base,
+            pad: 0,
+        };
+        let flow = Flow::new(set.text, base, &[own]);
+        let mut spans = Vec::new();
+        let from = if shown { line.start } else { text };
+        if shown {
+            let mark = self.mark(&look);
+            self.plain(line.start..text, &mark, &mut spans);
+        } else if text >= line.end {
+            let mut name = name.to_lowercase();
+            if let Some(first) = name.get_mut(..1) {
+                first.make_ascii_uppercase();
+            }
+            self.instead(name, &(line.start..line.end), &look, &mut spans);
+        }
+        self.inlines(&inlines(&flow, &set.markdown.refs), &look, &mut spans);
+        self.plain(line.end..src.end, &look, &mut spans);
+        let from = if text >= line.end { line.start } else { from };
+        let width = Some(set.column - x - px(14.));
+        let x = if shown { px(leaf.indent) } else { x + px(12.) };
+        px(12.) + self.part(&spans, from..src.end, &look, PROSE_LINE, width, point(x, y))
+    }
+
+    /// The pictures of a paragraph that has nothing else in it, one under the other. None
+    /// if it isn't one, or one of them can't be shown.
+    fn pictures(&mut self, nodes: &[Inline], x: Pixels, y: Pixels) -> Option<Pixels> {
+        let mut shown = Vec::new();
+        for node in nodes {
+            match &node.span {
+                Mark::Image(target) => shown.push(self.set.pictures.get(&target.url)?),
+                Mark::Wiki {
+                    target,
+                    embed: true,
+                } => shown.push(self.set.pictures.get(target)?),
+                Mark::Break { .. } => {}
+                Mark::Text if self.set.text[node.src.clone()].trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        let room = self.set.column - x;
+        let mut height = px(0.);
+        for picture in &shown {
+            let own = picture.size(0).map(|side| px(i32::from(side) as f32));
+            let scale = (room / own.width.max(px(1.))).min(1.);
+            let area = size(own.width * scale, own.height * scale);
+            if height > px(0.) {
+                height += px(10.);
+            }
+            let at = point(x, y + height);
+            self.laid
+                .pictures
+                .push((Bounds::new(at, area), picture.clone()));
+            height += area.height;
+        }
+        (!shown.is_empty()).then_some(height)
+    }
+
     fn flow(&mut self, leaf: &Leaf, base: usize, src: Range<usize>) -> Pixels {
         let set = self.set;
         let block = leaf.block.as_ref().expect("text has a block");
@@ -914,7 +1282,32 @@ impl Layout<'_> {
         }
         let flow = Flow::new(set.text, base, lines);
         let mut spans = Vec::new();
-        self.inlines(&inlines(&flow, &set.markdown.refs), &look, &mut spans);
+        let nodes = inlines(&flow, &set.markdown.refs);
+        let source = if self.open.is_some() {
+            line + px(6.)
+        } else {
+            px(0.)
+        };
+        let pictures = self.pictures(&nodes, x, y + source);
+        if let Some(height) = pictures.filter(|_| self.open.is_none()) {
+            // The cursor goes before it or after it.
+            let room = Content::Room(self.set.column.min(px(1.)));
+            spans.push(Span {
+                content: room,
+                src: text - self.start..src.end - self.start,
+                look: look.clone(),
+            });
+            self.part(
+                &spans,
+                text..src.end,
+                &look,
+                height.max(line),
+                None,
+                point(x, y),
+            );
+            return height;
+        }
+        self.inlines(&nodes, &look, &mut spans);
 
         // What is after the text: the space being typed, or a heading's closing marks.
         let end = flow.src(flow.text.len()).max(text);
@@ -946,7 +1339,11 @@ impl Layout<'_> {
             self.plain(under..src.end, &look, &mut spans);
         }
         let width = Some(set.column - x);
-        self.part(&spans, text..src.end, &look, line, width, point(x, y))
+        let height = self.part(&spans, text..src.end, &look, line, width, point(x, y));
+        match pictures {
+            Some(under) => height.max(source) + under,
+            None => height,
+        }
     }
 
     /// How the marks around text look, where they show.
@@ -1047,7 +1444,10 @@ impl Layout<'_> {
                 if !shown {
                     inner.size = look.size * 0.72;
                     inner.raise = look.size * 0.36;
-                    return self.instead(label.clone(), &node.src, &inner, out);
+                    let number = self.set.notes.get(label).map(|(n, _)| n.to_string());
+                    let src = node.src.start - self.start..node.src.end - self.start;
+                    self.laid.links.push((src, format!("[^{label}]")));
+                    return self.instead(number.unwrap_or(label.clone()), &node.src, &inner, out);
                 }
                 return self.plain(node.src.clone(), &inner, out);
             }
@@ -1116,12 +1516,20 @@ impl Layout<'_> {
                         point(inside, y),
                     );
                     px(28.)
-                } else if info.is_empty() {
-                    px(14.)
                 } else {
                     let look = set.look(theme::prose(), px(11.5), set.theme.muted);
                     let name = info.split_whitespace().next().unwrap_or("").to_owned();
                     self.label(&name, &look, px(28.), inside, false, y);
+                    let wide = px(15.);
+                    let at = point(set.column - px(13.) - wide, y + px(8.));
+                    let area = Bounds::new(at, size(wide, wide));
+                    let copied = set.copied == Some(self.start);
+                    let (icon, color) = match copied {
+                        true => ("icons/check.svg", set.theme.green),
+                        false => ("icons/copy.svg", set.theme.text.opacity(0.4)),
+                    };
+                    self.laid.icons.push((area, icon, color));
+                    self.laid.hot.push((area.dilate(px(6.)), Hot::Copy));
                     px(28.)
                 }
             }
@@ -1146,6 +1554,7 @@ impl Layout<'_> {
             }
             LeafKind::Code { line, first, last } => {
                 (top, bottom) = (first, last);
+                let tones = block.tones(set.text, base, line);
                 let line = &block.lines[line];
                 let text = base + line.src.start;
                 let look = set.look(theme::mono(), CODE, set.theme.text);
@@ -1153,7 +1562,19 @@ impl Layout<'_> {
                 if line.pad > 0 {
                     self.instead(" ".repeat(line.pad), &(text..text), &look, &mut spans);
                 }
-                self.plain(text..src.end, &look, &mut spans);
+                let mut from = text;
+                for (range, tone) in tones {
+                    let (start, end) = (text + range.start, text + range.end);
+                    if start < from || end > src.end {
+                        break;
+                    }
+                    self.plain(from..start, &look, &mut spans);
+                    let mut toned = look.clone();
+                    toned.color = set.theme.tone(*tone);
+                    self.plain(start..end, &toned, &mut spans);
+                    from = end;
+                }
+                self.plain(from..src.end, &look, &mut spans);
                 let pad = if first { px(12.) } else { px(0.) };
                 let at = point(inside, y + pad);
                 self.part(&spans, text..src.end, &look, CODE_LINE, None, at);
@@ -1360,8 +1781,18 @@ impl Colors<'_> {
                     let own = block.code();
                     info.is_some() && !own.iter().any(|l| *l == block.lines[i])
                 });
-                let ink = if fence { muted } else { theme.green };
-                self.add(whole, color(ink));
+                if fence || info.is_none() {
+                    let ink = if fence { muted } else { theme.green };
+                    return self.add(whole, color(ink));
+                }
+                let Some(line) = here else { return };
+                let text = base + block.lines[line].src.start;
+                for (range, tone) in block.tones(self.set.text, base, line) {
+                    self.add(
+                        text + range.start..text + range.end,
+                        color(theme.tone(*tone)),
+                    );
+                }
             }
             Kind::Html => self.add(whole, color(theme.cyan)),
             Kind::FrontMatter => self.add(whole, color(muted)),

@@ -2,12 +2,14 @@
 //! only ever points into the text. It is a list of top-level blocks, and an edit has only
 //! the ones it touches parsed again.
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
 use crate::buffer::Edit;
+use crate::code::{Tone, Tones};
 
 /// A stretch of one line, after the marks of the blocks it is in.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,9 +73,46 @@ pub struct Block {
     pub lines: Vec<Line>,
     pub children: Vec<Block>,
     blank_after: bool,
+    /// The colors of its lines, if it is code, once they were asked for.
+    tones: Colored,
+}
+
+#[derive(Clone, Debug, Default)]
+struct Colored(OnceCell<Vec<Tones>>);
+
+impl PartialEq for Colored {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
 }
 
 impl Block {
+    /// The colors of a line of code, from the line's start. `base` is where the block's
+    /// top-level block starts.
+    pub fn tones(&self, text: &str, base: usize, line: usize) -> &[(Range<usize>, Tone)] {
+        // What is this long is no example but data, and is read again at every key.
+        const MOST: usize = 400_000;
+        let Kind::Code {
+            info: Some(info), ..
+        } = &self.kind
+        else {
+            return &[];
+        };
+        let all = self.tones.0.get_or_init(|| {
+            let info = &text[base + info.start..base + info.end];
+            let name = info.split([' ', ',']).next().unwrap_or("");
+            let lines = self.code().iter();
+            let lines = lines.map(|l| &text[base + l.src.start..base + l.src.end]);
+            match self.src.len() < MOST {
+                true => crate::code::tones(name, lines),
+                false => Vec::new(),
+            }
+        });
+        line.checked_sub(1)
+            .and_then(|i| all.get(i))
+            .map_or(&[], |t| t)
+    }
+
     /// A code block's lines, without its fences.
     pub fn code(&self) -> &[Line] {
         match self.kind {
@@ -127,6 +166,34 @@ pub struct Target {
 pub struct Refs {
     links: HashMap<String, Target>,
     notes: HashMap<String, ()>,
+}
+
+/// A document's footnotes: the number of each, by its label, and where it is first used.
+pub type Notes = HashMap<String, (usize, usize)>;
+
+/// Numbers the footnotes as they come up. It only looks for the marks, so it is quick
+/// enough for every key.
+pub fn notes(text: &str, refs: &Refs) -> Notes {
+    let mut notes = Notes::new();
+    if refs.notes.is_empty() {
+        return notes;
+    }
+    for (at, _) in text.match_indices("[^") {
+        let Some(len) = text[at..].bytes().take(200).position(|b| b == b']') else {
+            continue;
+        };
+        let label = fold(&text[at + 2..at + len]);
+        let defines = text[at + len + 1..].starts_with(':')
+            && text[..at]
+                .rsplit('\n')
+                .next()
+                .is_some_and(|l| l.trim().is_empty());
+        if !defines && refs.notes.contains_key(&label) {
+            let number = notes.len() + 1;
+            notes.entry(label).or_insert((number, at));
+        }
+    }
+    notes
 }
 
 impl Refs {
@@ -352,7 +419,7 @@ pub fn anchor(heading: &str) -> String {
 }
 
 /// A label as it is compared: case and the space in it don't matter.
-fn fold(label: &str) -> String {
+pub fn fold(label: &str) -> String {
     let words: Vec<&str> = label.split_whitespace().collect();
     words.join(" ").to_lowercase().replace('ß', "ss")
 }
@@ -478,6 +545,7 @@ fn block(kind: Kind, start: usize) -> Block {
         lines: Vec::new(),
         children: Vec::new(),
         blank_after: false,
+        tones: Colored::default(),
     }
 }
 

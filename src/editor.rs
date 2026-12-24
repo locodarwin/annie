@@ -20,8 +20,8 @@ use gpui::{
 use crate::buffer::Selection;
 use crate::commands::{Command, Run};
 use crate::document::Document;
-use crate::md::{self, Kind};
-use crate::page::{self, Hot, Item, LINE, Laid, Mode, Setting};
+use crate::md::{self, Kind, Notes};
+use crate::page::{self, Hot, Item, LINE, Laid, Mode, Pictures, Setting};
 use crate::theme::Theme;
 use crate::unicode;
 
@@ -70,6 +70,11 @@ pub struct Editor {
     /// What an input method is still composing.
     marked: Option<Range<usize>>,
     items: Vec<Item>,
+    /// How many of them are the footnotes at the end, which are out of order.
+    tail: usize,
+    notes: Notes,
+    copied: Option<usize>,
+    pictures: Pictures,
     /// How many of the document's edits the items show.
     seen: usize,
     top: usize,
@@ -118,6 +123,10 @@ impl Editor {
             goal: None,
             marked: None,
             items: Vec::new(),
+            tail: 0,
+            notes: Notes::new(),
+            copied: None,
+            pictures: Pictures::default(),
             seen: 0,
             top: 0,
             into: -ABOVE,
@@ -147,6 +156,30 @@ impl Editor {
             _ => self.page_items(0..buffer.len(), cx),
         };
         self.seen = buffer.version();
+        self.tail = 0;
+        self.number(cx);
+    }
+
+    /// Numbers the footnotes, and puts them after a page that is read.
+    fn number(&mut self, cx: &App) {
+        let document = self.document.read(cx);
+        let text = document.buffer.text();
+        let notes = md::notes(text, &document.markdown.refs);
+        let numbers = |n: &Notes| n.values().map(|(n, _)| *n).sum::<usize>();
+        let moved = notes.len() != self.notes.len()
+            || numbers(&notes) != numbers(&self.notes)
+            || notes
+                .iter()
+                .any(|(k, (n, _))| self.notes.get(k).is_none_or(|(m, _)| m != n));
+        self.notes = notes;
+        if moved && self.mode != Mode::Source {
+            self.forget_layout();
+        }
+        if self.mode == Mode::Reading {
+            let tail = page::notes(text, &document.markdown, &self.notes, self.column);
+            self.tail = tail.len();
+            self.items.extend(tail);
+        }
     }
 
     fn page_items(&self, region: Range<usize>, cx: &App) -> Vec<Item> {
@@ -188,6 +221,9 @@ impl Editor {
             self.forget_layout();
         }
         self.seen = buffer.version();
+        self.items.truncate(self.items.len() - self.tail);
+        self.tail = 0;
+        self.top = self.top.min(self.items.len() - 1);
         let (range, new) = match self.mode {
             Mode::Source => {
                 let first = self.items.partition_point(|i| i.src.end < edit.at);
@@ -244,6 +280,7 @@ impl Editor {
                 .collect();
         }
         self.marked = None;
+        self.number(cx);
     }
 
     /// Everything has to be laid out again, as when the theme or the width changes.
@@ -419,6 +456,9 @@ impl Editor {
             column: self.column,
             wrap: self.wrap,
             open: self.open,
+            notes: &self.notes,
+            copied: self.copied,
+            pictures: &self.pictures,
             window,
         };
         let item = &mut self.items[index];
@@ -455,7 +495,8 @@ impl Editor {
     }
 
     fn item_of(&self, offset: usize) -> usize {
-        let after = self.items.partition_point(|i| i.src.start <= offset);
+        let body = &self.items[..self.items.len() - self.tail];
+        let after = body.partition_point(|i| i.src.start <= offset);
         after.saturating_sub(1)
     }
 
@@ -983,7 +1024,7 @@ impl Editor {
             Undo | Redo | Cut | Paste | DeleteLine | Newline | LineBreak | Indent | Outdent
             | Backspace | Delete | BackspaceWord | DeleteWord | Tick | Bold | Italic | Code
             | Strike | Link | Paragraph | Heading1 | Heading2 | Heading3 | Heading4 | Heading5
-            | Heading6 => return true,
+            | Heading6 | JumpNote => return true,
             _ => return false,
         };
         self.scroll_by(by, window, cx);
@@ -1127,10 +1168,15 @@ impl Editor {
             let web = ["http://", "https://", "mailto:"];
             match web.iter().any(|w| url.starts_with(w)) {
                 true => cx.open_url(url),
-                false => match url.strip_prefix('#') {
-                    Some(heading) => self.go_to_heading(heading, window, cx),
-                    None => cx.emit(Event::Follow(url.to_owned())),
-                },
+                false => {
+                    if let Some(heading) = url.strip_prefix('#') {
+                        self.go_to_heading(heading, window, cx)
+                    } else if let Some(label) = url.strip_prefix("[^") {
+                        self.go_to_note(label.trim_end_matches(']'), window, cx)
+                    } else {
+                        cx.emit(Event::Follow(url.to_owned()))
+                    }
+                }
             }
             return true;
         }
@@ -1146,7 +1192,100 @@ impl Editor {
                 cx.notify();
                 true
             }
+            Some(Hot::Copy) => {
+                self.copy_code(start, cx);
+                true
+            }
+            Some(Hot::Back(label)) => {
+                if let Some((_, at)) = self.notes.get(label) {
+                    self.jump(*at, window, cx);
+                }
+                true
+            }
             None => false,
+        }
+    }
+
+    /// Copies the code block whose first line is here.
+    fn copy_code(&mut self, start: usize, cx: &mut Context<Self>) {
+        let document = self.document.read(cx);
+        let text = document.buffer.text();
+        let line = document.buffer.line(document.buffer.line_of(start));
+        let Some((base, block)) = document.markdown.leaf_at(line.end) else {
+            return;
+        };
+        let lines = block
+            .code()
+            .iter()
+            .map(|l| " ".repeat(l.pad) + &text[base + l.src.start..base + l.src.end]);
+        let code = lines.collect::<Vec<_>>().join("\n");
+        cx.write_to_clipboard(ClipboardItem::new_string(code));
+        self.line_copied = None;
+        self.show_copied(Some(start), cx);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(1400))
+                .await;
+            let _ = this.update(cx, |this, cx| this.show_copied(None, cx));
+        })
+        .detach();
+    }
+
+    fn show_copied(&mut self, at: Option<usize>, cx: &mut Context<Self>) {
+        for at in [self.copied, at].into_iter().flatten() {
+            let index = self.item_of(at);
+            self.items[index].laid = None;
+        }
+        self.copied = at;
+        cx.notify();
+    }
+
+    /// Goes to a footnote's text.
+    fn go_to_note(&mut self, label: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let document = self.document.read(cx);
+        let text = document.buffer.text();
+        let Some((base, note)) = document.markdown.note(text, label) else {
+            return;
+        };
+        let (at, end) = (base + note.src.start, base + note.src.end);
+        if self.mode != Mode::Reading {
+            let marks = text[at..].find(':').map_or(0, |i| i + 1);
+            let to = (at + marks + text[at + marks..].starts_with(' ') as usize).min(end);
+            return self.jump(to, window, cx);
+        }
+        let first = self.items.len() - self.tail;
+        let note = self.items[first..]
+            .iter()
+            .position(|i| i.leaf.is_some() && i.src.end >= at && i.src.start <= end);
+        self.top = first + note.unwrap_or(0);
+        self.into = -self.bounds.size.height * 0.4;
+        self.settle(window, cx);
+        cx.notify();
+    }
+
+    /// From a footnote's mark to its text, or from its text to its first mark.
+    fn jump_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let head = self.selection.head;
+        let document = self.document.read(cx);
+        let text = document.buffer.text();
+        let line = document.buffer.line(document.buffer.line_of(head));
+        let mark = text[line.clone()].match_indices("[^").find_map(|(i, _)| {
+            let at = line.start + i;
+            let end = at + text[at..line.end].find(']')?;
+            let defines = text[end + 1..].starts_with(':');
+            ((at..=end + 1).contains(&head) && !defines).then(|| md::fold(&text[at + 2..end]))
+        });
+        if let Some(label) = mark {
+            return self.go_to_note(&label, window, cx);
+        }
+        let back = self.notes.iter().find_map(|(label, (_, used))| {
+            let (base, note) = document.markdown.note(text, label)?;
+            (base + note.src.start..=base + note.src.end)
+                .contains(&head)
+                .then_some(*used)
+        });
+        if let Some(at) = back {
+            self.jump(at, window, cx);
         }
     }
 
@@ -1345,6 +1484,7 @@ impl Editor {
             Newline => self.newline(window, cx),
             LineBreak => self.line_break(window, cx),
             Tick => return self.tick(None, window, cx),
+            JumpNote => self.jump_note(window, cx),
             Indent | Outdent => self.indent(command == Outdent, window, cx),
             Bold => self.surround("**", window, cx),
             Italic => self.surround("*", window, cx),
@@ -1798,6 +1938,15 @@ impl Element for Page {
                 editor.forget_layout();
             }
             editor.open_here();
+            let path = editor.document.read(cx).path.as_deref();
+            let folder = path.and_then(std::path::Path::parent).map(Into::into);
+            if folder != editor.pictures.folder {
+                editor.pictures = Pictures::default();
+                editor.pictures.folder = folder;
+            }
+            if editor.pictures.read(window, cx) {
+                editor.forget_layout();
+            }
             if resized {
                 editor.settle(window, cx);
             }
@@ -1843,6 +1992,8 @@ impl Element for Page {
                 y += height;
                 index += 1;
             }
+            // What came up for the first time is read now.
+            editor.pictures.read(window, cx);
             items
         });
         #[cfg(debug_assertions)]
@@ -1891,7 +2042,7 @@ impl Element for Page {
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
             let range = selection.range();
             for item in &painted.items {
-                item.laid.paint_under(point(left, item.y), window);
+                item.laid.paint_under(point(left, item.y), window, cx);
             }
             for Placed {
                 laid,
