@@ -1,0 +1,84 @@
+# Runs on wintermute's shared runner (~/scripts/ci-runner there), never on GitHub's
+# machines: GitHub only starts the jobs and shows the results. No pull_request trigger,
+# so only this repository's own pushes reach the runner.
+#
+# A push to main checks annie and builds it for Linux and Windows. A version tag, such as
+# v0.1.0, does the same and makes a release of them.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: [self-hosted, tools]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check it, build the AppImage and open it
+        run: packaging/in-jammy.sh "$RUNNER_TEMP/linux" packaging/build-linux.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: annie-linux
+          if-no-files-found: error
+          retention-days: 7
+          path: dist/
+
+  # A cross-build. Nothing here can open it: that takes Windows.
+  windows:
+    runs-on: [self-hosted, tools]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the exe
+        run: packaging/build-windows.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: annie-windows
+          if-no-files-found: error
+          retention-days: 7
+          path: dist/
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [linux, windows]
+    runs-on: [self-hosted, tools]
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -nE 's/^version = "(.*)"$/\1/p' Cargo.toml | head -1)
+          [ "$TAG" = "v$version" ] || { echo "::error::The tag is $TAG, but Cargo.toml says $version."; exit 1; }
+          cp LICENSE dist/LICENSE.txt
+          cd dist
+          chmod 0755 annie-x86_64.AppImage
+          sha256sum annie-x86_64.AppImage annie.exe > SHA256SUMS
+          gh release create "$TAG" --verify-tag --title "annie $version" --generate-notes \
+            annie-x86_64.AppImage annie.exe LICENSE.txt THIRD-PARTY-linux.txt THIRD-PARTY-windows.txt SHA256SUMS

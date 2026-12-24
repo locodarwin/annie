@@ -1,0 +1,1 @@
+These are the themes that come with [Omarchy](https://github.com/basecamp/omarchy), each one's `colors.toml` under the theme's name, unchanged, from commit `c4cb0b7`. They are under Omarchy's own MIT license, in `LICENSE` here.

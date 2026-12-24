@@ -1,0 +1,132 @@
+//! What everything is painted with. A theme is a small palette, in the format Omarchy's
+//! themes use: one `name = "#rrggbb"` a line. Everything drawn takes its color from here.
+
+use gpui::{Global, Hsla, WindowAppearance, rgb};
+
+pub struct Theme {
+    /// The page, and the title bar over it.
+    pub background: Hsla,
+    /// Lines between parts of the window.
+    pub line: Hsla,
+    /// Under the pointer.
+    pub hover: Hsla,
+    pub text: Hsla,
+    /// Text that stands back, such as the title.
+    pub muted: Hsla,
+}
+
+impl Global for Theme {}
+
+macro_rules! omarchy {
+    ($($name:literal),* $(,)?) => {
+        &[$(($name, include_str!(concat!("../themes/omarchy/", $name, ".toml")))),*]
+    };
+}
+
+/// The themes in the program: annie's own two, then Omarchy's.
+const OWN: &[(&str, &str)] = &[
+    ("annie-light", include_str!("../themes/annie-light.toml")),
+    ("annie-dark", include_str!("../themes/annie-dark.toml")),
+];
+const OMARCHY: &[(&str, &str)] = omarchy![
+    "afterglow",
+    "anduril-bluechip",
+    "catppuccin",
+    "catppuccin-latte",
+    "ethereal",
+    "everforest",
+    "flexoki-light",
+    "gruvbox",
+    "hackerman",
+    "jade-horse",
+    "kanagawa",
+    "last-horizon",
+    "lumon",
+    "lupine",
+    "matte-black",
+    "miasma",
+    "nord",
+    "ristretto",
+    "rose-pine",
+    "solitude",
+    "starship",
+    "tokyo-night",
+    "vantablack",
+    "white",
+];
+
+pub fn names() -> impl Iterator<Item = &'static str> {
+    OWN.iter().chain(OMARCHY).map(|(name, _)| *name)
+}
+
+impl Theme {
+    pub fn named(name: &str) -> Option<Theme> {
+        let (_, text) = OWN.iter().chain(OMARCHY).find(|(n, _)| *n == name)?;
+        Theme::parse(text)
+    }
+
+    /// The desktop's own theme on Omarchy, and elsewhere annie's light or dark one, as
+    /// the system is set.
+    pub fn for_system(appearance: WindowAppearance) -> Theme {
+        if let Some(theme) = omarchy_current() {
+            return theme;
+        }
+        let name = match appearance {
+            WindowAppearance::Dark | WindowAppearance::VibrantDark => "annie-dark",
+            WindowAppearance::Light | WindowAppearance::VibrantLight => "annie-light",
+        };
+        Theme::named(name).expect("annie's own themes are whole")
+    }
+
+    /// None if a color everything needs is missing or isn't one.
+    pub fn parse(text: &str) -> Option<Theme> {
+        let value = |key: &str| {
+            text.lines().find_map(|line| {
+                let (k, v) = line.split_once('=')?;
+                (k.trim() == key).then(|| v.trim().trim_matches('"'))
+            })
+        };
+        let color = |key: &str| hex(value(key)?);
+        let background = color("background")?;
+        let text_color = color("foreground")?;
+        Some(Theme {
+            background,
+            line: text_color.opacity(0.1),
+            hover: text_color.opacity(0.08),
+            text: text_color,
+            // Mixed here, not taken from the palette: some of Omarchy's muted colors
+            // are for borders, and too faint to read.
+            muted: text_color.opacity(0.62),
+        })
+    }
+}
+
+/// The theme the Omarchy desktop has on now, if this is one.
+fn omarchy_current() -> Option<Theme> {
+    let state = match std::env::var_os("XDG_STATE_HOME") {
+        Some(dir) if !dir.is_empty() => dir.into(),
+        _ => std::env::home_dir()?.join(".local/state"),
+    };
+    let text = std::fs::read_to_string(state.join("omarchy/current/theme/colors.toml")).ok()?;
+    Theme::parse(&text)
+}
+
+fn hex(value: &str) -> Option<Hsla> {
+    let digits = value.strip_prefix('#')?;
+    if digits.len() != 6 {
+        return None;
+    }
+    Some(rgb(u32::from_str_radix(digits, 16).ok()?).into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_theme_in_the_program_is_whole() {
+        for name in names() {
+            assert!(Theme::named(name).is_some(), "{name}");
+        }
+    }
+}

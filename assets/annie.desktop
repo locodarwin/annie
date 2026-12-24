@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=annie
+GenericName=Markdown Editor
+Comment=Read and write markdown
+Exec=annie %F
+Icon=annie
+Terminal=false
+StartupWMClass=annie
+Categories=Office;TextEditor;Utility;
+MimeType=text/markdown;text/x-markdown;
+Keywords=markdown;md;text;notes;writing;

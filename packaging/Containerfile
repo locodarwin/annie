@@ -1,0 +1,59 @@
+# What annie is built in, for both systems: `make linux` and `make windows` run these
+# here, and the CI runner's image holds the same tools.
+ARG RUST_VERSION=1.100.0
+ARG RUSTUP_VERSION=1.29.4
+ARG RUSTUP_SHA256=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
+ARG XWIN_VERSION=0.25.0
+ARG XWIN_SHA256=0f09f9df77889309550cf868f38172b3adc103f6509078c1130c145fc3016a85
+
+FROM docker.io/library/ubuntu:24.04 AS tools
+ARG RUSTUP_VERSION RUSTUP_SHA256 XWIN_VERSION XWIN_SHA256
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates \
+ && mkdir -p /tools \
+ && curl -fsSL -o /tools/rustup-init "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init" \
+ && echo "${RUSTUP_SHA256}  /tools/rustup-init" | sha256sum -c - \
+ && curl -fsSL -o /tmp/xwin.tar.gz "https://github.com/rust-cross/cargo-xwin/releases/download/v${XWIN_VERSION}/cargo-xwin-v${XWIN_VERSION}.x86_64-unknown-linux-musl.tar.gz" \
+ && echo "${XWIN_SHA256}  /tmp/xwin.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/xwin.tar.gz -C /tools --no-same-owner cargo-xwin \
+ && chmod 0755 /tools/*
+
+# Linux: Ubuntu 22.04, for its older glibc. The app is also tried in here, with no screen.
+FROM docker.io/library/ubuntu:22.04 AS linux
+ARG RUST_VERSION
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+    curl ca-certificates build-essential pkg-config file git python3 squashfs-tools \
+    libfontconfig-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev \
+    libegl1 libegl-mesa0 libgl1-mesa-dri xvfb x11-utils imagemagick fonts-dejavu-core \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=tools /tools/rustup-init /usr/local/bin/
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RUN rustup-init -y -q --profile minimal -c rustfmt,clippy --default-toolchain ${RUST_VERSION} --no-modify-path && chmod -R a+rwX /opt/cargo /opt/rustup
+ENV CARGO_HOME=/cache/cargo CARGO_TARGET_DIR=/cache/target
+WORKDIR /app
+
+# Windows, cross-built: cargo-xwin fetches Microsoft's C runtime and SDK, and clang and
+# lld build with them.
+FROM docker.io/library/ubuntu:24.04 AS windows
+ARG RUST_VERSION
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+    curl ca-certificates build-essential clang lld llvm file git python3 \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=tools /tools/ /usr/local/bin/
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RUN rustup-init -y -q --profile minimal -c rustfmt,clippy --default-toolchain ${RUST_VERSION} -t x86_64-pc-windows-msvc --no-modify-path && chmod -R a+rwX /opt/cargo /opt/rustup
+ENV CARGO_HOME=/cache/cargo CARGO_TARGET_DIR=/cache/target XWIN_CACHE_DIR=/cache/xwin XWIN_ARCH=x86_64 XWIN_ACCEPT_LICENSE=1
+WORKDIR /app
+
+# Only for packaging/shaders.sh: Microsoft's shader compiler runs in Wine.
+FROM docker.io/library/ubuntu:24.04 AS shaders
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+    wine64 wine python3 ca-certificates msitools \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+
+# Only for packaging/shot.sh: two Wayland desktops with no screen.
+FROM docker.io/library/ubuntu:26.04 AS desktops
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+    labwc sway grim libxkbcommon-x11-0 libvulkan1 mesa-vulkan-drivers fontconfig fonts-dejavu-core \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app

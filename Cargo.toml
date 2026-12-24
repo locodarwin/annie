@@ -1,0 +1,27 @@
+[package]
+name = "annie"
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+description = "A fast, good-looking markdown viewer and editor"
+repository = "https://github.com/locodarwin/annie"
+publish = false
+
+# GPUI is the only library, pinned to an exact version, with the companion crate
+# from the same repository that picks the backend for each system.
+[dependencies]
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[profile.dev]
+debug = "line-tables-only"
+
+# GPUI is slow to draw unoptimized, so its half of a debug build is optimized.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
