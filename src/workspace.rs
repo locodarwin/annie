@@ -85,6 +85,8 @@ pub struct Workspace {
     complaining: bool,
     /// Answered already: the window may close.
     leaving: bool,
+    /// Only the page is shown. Whether the files and the headings were, before.
+    bare: Option<(bool, bool)>,
 }
 
 /// Somewhere in a document.
@@ -174,6 +176,7 @@ impl Workspace {
             notice: None,
             complaining: false,
             leaving: false,
+            bare: None,
         };
         match start {
             Start::Files(files) => {
@@ -1438,6 +1441,77 @@ impl Workspace {
         self.show_menu(at, &items, window, cx);
     }
 
+    /// Only the page, over the whole screen; or everything again as it was.
+    fn full_screen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.bare.take() {
+            Some((files, outline)) => {
+                (self.files_shown, self.outline_shown) = (files, outline);
+                self.notice = None;
+                if window.is_fullscreen() {
+                    window.toggle_fullscreen();
+                }
+            }
+            None => {
+                self.bare = Some((self.files_shown, self.outline_shown));
+                (self.files_shown, self.outline_shown) = (false, false);
+                if !window.is_fullscreen() {
+                    window.toggle_fullscreen();
+                }
+                let key = settings::key(Command::FullScreen, cx);
+                self.tell(format!("{key} brings the rest of annie back"), cx);
+                self.show_again(window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    fn status_bar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.global::<Theme>();
+        let (muted, text) = (theme.muted, theme.text);
+        let editor = self.editor().read(cx);
+        let document = editor.document.read(cx);
+        let buffer = &document.buffer;
+        let head = editor.selection.head;
+        let line = buffer.line_of(head);
+        let column = buffer.text()[buffer.line(line).start..head].chars().count();
+        let shown = match document.language() {
+            Some(language) => language.to_owned(),
+            None => commands::info(editor.place().0).title.to_owned(),
+        };
+        let place = format!("Line {}, column {}", line + 1, column + 1);
+        let ends = if buffer.eol == "\r\n" { "CRLF" } else { "LF" };
+        let part = |words: String, command: Option<Command>| {
+            div()
+                .id(SharedString::from(words.clone()))
+                .child(words)
+                .when_some(command, |d, command| {
+                    d.hover(move |d| d.text_color(text)).on_click(cx.listener(
+                        move |this, _, window, cx| {
+                            window.focus(&this.editor().focus_handle(cx), cx);
+                            window.dispatch_action(Box::new(Run(command)), cx);
+                        },
+                    ))
+                })
+        };
+        div()
+            .flex_none()
+            .h(px(26.))
+            .px(px(14.))
+            .flex()
+            .items_center()
+            .gap(px(20.))
+            .border_t_1()
+            .border_color(theme.line)
+            .text_size(px(12.))
+            .text_color(muted)
+            .child(part(shown, Some(Command::NextMode)))
+            .child(div().flex_1())
+            .child(part(place, Some(Command::GoTo)))
+            .child(part(ends.into(), None))
+            .child(part(editor.words(), Some(Command::Statistics)))
+            .into_any_element()
+    }
+
     /// Says something at the foot of the window for a while.
     fn tell(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
         let hide = cx.spawn(async move |this, cx| {
@@ -1881,16 +1955,23 @@ impl Workspace {
                     false => self.ask_search(command == ReplaceOpen, window, cx),
                 }
             }
-            Map => {
-                let on = !cx.global::<settings::Settings>().map;
-                self.set("map", if on { "true" } else { "false" }, cx);
+            Map | SwapPanels | LineNumbers | FocusMode | Typewriter | WordCount | StatusBar => {
+                let settings = cx.global::<settings::Settings>();
+                let on = match command {
+                    Map => settings.map,
+                    SwapPanels => settings.swap_panels,
+                    LineNumbers => settings.line_numbers,
+                    FocusMode => settings.focus,
+                    Typewriter => settings.typewriter,
+                    WordCount => settings.word_count,
+                    _ => settings.status_bar,
+                };
+                let to = if on { "false" } else { "true" };
+                self.set(commands::name(command), to, cx);
             }
+            FullScreen => self.full_screen(window, cx),
             GoTo => self.go_to(window, cx),
             Headings => self.toggle_outline(window, cx),
-            SwapPanels => {
-                let on = !cx.global::<settings::Settings>().swap_panels;
-                self.set("swap-panels", if on { "true" } else { "false" }, cx);
-            }
             NextHeading | PreviousHeading => {
                 let editor = self.editor().clone();
                 let forward = command == NextHeading;
@@ -1975,7 +2056,7 @@ impl Workspace {
             NextTheme => self.change_theme(1, cx),
             PreviousTheme => self.change_theme(-1, cx),
             // Asked for from a panel.
-            Live | Preview | Source | Reading | NextMode => {
+            Live | Preview | Source | Reading | NextMode | Fold | FoldAll | Statistics => {
                 let editor = self.editor().clone();
                 editor.update(cx, |editor, cx| editor.run(command, window, cx));
             }
@@ -2578,11 +2659,16 @@ impl Render for Workspace {
         if let (Some(panel), sizing) = right {
             row = row.child(self.divider(true, sizing, line, cx)).child(panel);
         }
+        let bar = cx.global::<settings::Settings>().status_bar && self.bare.is_none();
+        let bar = bar.then(|| self.status_bar(cx));
         let page = div()
             .size_full()
             .relative()
+            .flex()
+            .flex_col()
             .track_focus(&self.focus)
-            .child(row)
+            .child(div().flex_1().min_h_0().w_full().child(row))
+            .children(bar)
             .when_some(self.picker.as_ref(), |d, (picker, what)| {
                 d.child(
                     div()
@@ -2668,6 +2754,7 @@ impl Render for Workspace {
                 left,
                 title,
                 self.tabs_above(),
+                self.bare.is_some(),
                 page,
                 window,
                 cx,

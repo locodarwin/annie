@@ -5,6 +5,7 @@ mod buffer;
 mod code;
 mod commands;
 mod contents;
+mod count;
 mod document;
 mod editor;
 mod emoji;

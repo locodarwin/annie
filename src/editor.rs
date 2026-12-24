@@ -4,6 +4,8 @@
 //! view. An item that was never laid out has a guess for its height; the scroll position
 //! is kept as an item and a way into it, so a wrong guess never moves what is on screen.
 
+mod count;
+mod fold;
 mod grid;
 mod media;
 mod suggest;
@@ -143,6 +145,10 @@ pub struct Editor {
     /// Whether the bar over the selection shows, and the wait until it does.
     tools: bool,
     tooling: Option<Task<()>>,
+    folds: fold::Folds,
+    tally: count::Tally,
+    /// The digits of the last line's number, where the lines have numbers.
+    digits: usize,
     /// A place and what comes before it in UTF-16, to count from.
     counted: std::cell::Cell<(usize, usize, usize)>,
 }
@@ -199,6 +205,9 @@ impl Editor {
             blink: true,
             blinking: None,
             line_copied: None,
+            folds: Default::default(),
+            tally: Default::default(),
+            digits: 0,
             counted: Default::default(),
         };
         editor.rebuild(cx);
@@ -217,6 +226,9 @@ impl Editor {
         self.seen = buffer.version();
         self.tail = 0;
         self.number(cx);
+        if !self.folds.is_empty() {
+            self.refold(cx);
+        }
     }
 
     /// Numbers the footnotes, and puts them after a page that is read.
@@ -330,6 +342,7 @@ impl Editor {
             self.top = self.item_of(top);
         }
         self.selection = self.selection.after(edit);
+        self.folds.carry(edit);
         for hit in &mut self.hits {
             *hit = edit.carry(hit.start)..edit.carry(hit.end);
         }
@@ -618,6 +631,9 @@ impl Editor {
 
     /// The least room beside the text.
     fn margin(&self) -> Pixels {
+        if self.digits > 0 {
+            return px(44.) + theme::px(7.6) * self.digits as f32;
+        }
         px(if self.beside || self.preview.is_some() {
             32.
         } else {
@@ -628,12 +644,23 @@ impl Editor {
     /// How wide the text is in a view this wide.
     fn fitting(&self, width: Pixels) -> Pixels {
         let most = theme::column(self.mode == Mode::Source);
-        (width - self.margin() * 2.).min(most).max(px(120.))
+        let other = if self.digits > 0 {
+            px(32.)
+        } else {
+            self.margin()
+        };
+        (width - self.margin() - other).min(most).max(px(120.))
     }
 
     fn lay(&mut self, index: usize, window: &Window, cx: &App) -> Rc<Laid> {
         if let Some(laid) = &self.items[index].laid {
             return laid.clone();
+        }
+        if self.folds.hides(self.items[index].src.start) {
+            let laid = Rc::new(Laid::nothing());
+            self.items[index].height = px(0.);
+            self.items[index].laid = Some(laid.clone());
+            return laid;
         }
         let document = self.document.read(cx);
         let tones = document.tones().filter(|_| self.mode == Mode::Source);
@@ -738,7 +765,8 @@ impl Editor {
         }
     }
 
-    /// Scrolls no more than it takes to see the cursor.
+    /// Scrolls no more than it takes to see the cursor, or in typewriter mode so that its
+    /// line stays at one height.
     fn reveal(&mut self, window: &Window, cx: &App) {
         self.scrolled = true;
         let view = self.bounds.size.height;
@@ -758,7 +786,9 @@ impl Editor {
                 break;
             }
         }
-        if y < margin {
+        if cx.global::<Settings>().typewriter && !self.beside {
+            (self.top, self.into) = (index, at.y + tall / 2. - view * 0.45);
+        } else if y < margin {
             (self.top, self.into) = (index, at.y - margin);
         } else if y + tall > view - margin {
             (self.top, self.into) = (index, at.y + tall + margin - view);
@@ -810,7 +840,12 @@ impl Editor {
 
     fn left(&self) -> Pixels {
         let room = self.bounds.size.width - self.column;
-        self.bounds.left() + (room / 2.).max(px(16.)) - self.aside
+        let least = if self.digits > 0 {
+            self.margin()
+        } else {
+            px(16.)
+        };
+        self.bounds.left() + (room / 2.).max(least) - self.aside
     }
 
     /// The place in the document nearest to a point in the window.
@@ -826,7 +861,7 @@ impl Editor {
             if y < laid.height || index + 1 == self.items.len() {
                 let start = self.items[index].src.start;
                 let x = at.x - self.left() + self.aside_of(&laid, start);
-                return start + laid.hit(point(x, y));
+                return self.out_of_fold(start + laid.hit(point(x, y)), false);
             }
             y -= laid.height;
             index += 1;
@@ -846,6 +881,10 @@ impl Editor {
 
     fn after_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.touched = true;
+        let all = self.selection.range().len() == self.document.read(cx).buffer.len();
+        if !all || self.selection.is_empty() {
+            self.unfold_at(self.selection.head, cx);
+        }
         self.suggest = None;
         self.show_tools(320, cx);
         self.show_cursor = true;
@@ -909,7 +948,7 @@ impl Editor {
             let laid = self.lay(index, window, cx);
             if y >= laid.height {
                 if index + 1 == self.items.len() {
-                    break self.items[index].src.end;
+                    break self.out_of_fold(self.items[index].src.end, false);
                 }
                 y -= laid.height;
                 index += 1;
@@ -930,6 +969,7 @@ impl Editor {
 
     /// The next place, one way or the other, that the cursor shows at.
     fn visible(&mut self, to: usize, forward: bool, window: &Window, cx: &App) -> usize {
+        let to = self.out_of_fold(to, forward);
         if self.mode == Mode::Source {
             return to;
         }
@@ -1374,9 +1414,10 @@ impl Editor {
 
     /// Whether a click here follows a link or works something, and doesn't move the cursor.
     fn works_at(&self, at: Point<Pixels>, follow: bool) -> bool {
-        self.under(at).is_some_and(|(_, laid, at)| {
-            laid.hot_at(at).is_some() || follow && laid.link_at(at).is_some()
-        })
+        self.folds.sign_at(at).is_some()
+            || self.under(at).is_some_and(|(_, laid, at)| {
+                laid.hot_at(at).is_some() || follow && laid.link_at(at).is_some()
+            })
     }
 
     fn work(
@@ -1579,6 +1620,22 @@ impl Editor {
             }
             return true;
         }
+        match command {
+            Fold => {
+                self.fold_here(window, cx);
+                return true;
+            }
+            FoldAll => {
+                self.fold_all(window, cx);
+                return true;
+            }
+            Statistics => {
+                self.tally.open = !self.tally.open;
+                cx.notify();
+                return true;
+            }
+            _ => {}
+        }
         if self.mode == Mode::Reading {
             return self.read_on(command, window, cx);
         }
@@ -1650,7 +1707,7 @@ impl Editor {
             }
             Top | SelectTop => self.go(0, command == SelectTop, window, cx),
             Bottom | SelectBottom => {
-                let to = text(cx, &|t| t.len());
+                let to = self.out_of_fold(text(cx, &|t| t.len()), false);
                 self.go(to, command == SelectBottom, window, cx)
             }
             ScrollUp | ScrollDown => {
@@ -1794,6 +1851,9 @@ impl Editor {
             self.drag = Some(Drag::Bar { grip });
             return self.drag_to(event.position, window, cx);
         }
+        if let Some(line) = self.folds.sign_at(event.position) {
+            return self.toggle_fold(line, window, cx);
+        }
         if self.work(
             event.position,
             self.follows(&event.modifiers, cx),
@@ -1837,6 +1897,8 @@ impl Editor {
 
     /// The pointer is here now.
     fn point_at(&mut self, at: Option<Point<Pixels>>, cx: &mut Context<Self>) {
+        let line = at.and_then(|at| Some(self.items[self.under(at)?.0].src.start));
+        self.point_at_line(line, cx);
         let found = at.filter(|_| self.drag.is_none()).and_then(|at| {
             let (_, laid, at) = self.under(at)?;
             Some((laid.link_at(at)?.to_owned(), at, laid))
@@ -1924,6 +1986,57 @@ impl Editor {
             point(self.bounds.right() - px(10.), self.bounds.top() + y),
             size(px(6.), tall),
         ))
+    }
+
+    /// What focus mode doesn't dim: the paragraph the cursor is in, or all that the
+    /// selection touches.
+    fn lit(&self, cx: &App) -> Range<usize> {
+        let document = self.document.read(cx);
+        let range = self.selection.range();
+        let block = document.markdown.leaf_at(range.end);
+        match block.filter(|_| document.language().is_none()) {
+            Some((base, block)) => {
+                let (start, end) = (base + block.src.start, base + block.src.end);
+                start.min(range.start)..end.max(range.end)
+            }
+            None => range,
+        }
+    }
+
+    /// The numbers of the lines in view, and where they go.
+    fn numbers(
+        &self,
+        items: &[Placed],
+        window: &Window,
+        cx: &App,
+    ) -> Vec<(Point<Pixels>, Pixels, gpui::ShapedLine)> {
+        if self.digits == 0 {
+            return Vec::new();
+        }
+        let theme = cx.global::<Theme>();
+        let buffer = &self.document.read(cx).buffer;
+        let here = buffer.line_of(self.selection.head);
+        let first = items.first().map_or(0, |i| buffer.line_of(i.src.start));
+        let right = self.left() + self.aside - px(27.);
+        let lines = (first..).zip(items).filter(|(_, i)| i.laid.height > px(0.));
+        let lines = lines.map(|(n, item)| {
+            let look = crate::text::Look {
+                font: theme::mono(),
+                size: theme::px(12.),
+                color: match n == here {
+                    true => theme.text.opacity(0.8),
+                    false => theme.muted.opacity(0.6),
+                },
+                back: None,
+                underline: None,
+                strike: false,
+                raise: px(0.),
+            };
+            let shaped = crate::text::shape((n + 1).to_string().into(), &look, window);
+            let (at, tall) = item.laid.caret(0);
+            (point(right - shaped.width(), item.y + at.y), tall, shaped)
+        });
+        lines.collect()
     }
 
     // ---- UTF-16, which input methods count in
@@ -2374,8 +2487,13 @@ impl Render for Editor {
                 }
             }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" && (this.no_suggest(cx) || this.tools) {
+                if event.keystroke.key != "escape" {
+                    return;
+                }
+                let card = std::mem::take(&mut this.tally.open);
+                if this.no_suggest(cx) || this.tools || card {
                     this.tools = false;
+                    cx.notify();
                     cx.stop_propagation();
                 }
             }))
@@ -2397,6 +2515,7 @@ impl Render for Editor {
                 let paths = paths.paths().iter().cloned();
                 this.take(paths.map(media::Taken::File).collect(), window, cx);
             }))
+            .relative()
             .flex()
             .child(div().flex_1().min_w_0().h_full().child(Page {
                 editor: cx.entity(),
@@ -2409,6 +2528,7 @@ impl Render for Editor {
                 d.child(div().w(px(1.)).h_full().bg(line))
                     .child(div().flex_1().min_w_0().h_full().child(preview))
             })
+            .children(self.corner(cx))
     }
 }
 
@@ -2426,6 +2546,8 @@ struct Placed {
 
 struct Painted {
     items: Vec<Placed>,
+    /// In focus mode, the stretch that isn't dimmed.
+    lit: Option<Range<usize>>,
     /// What stands over the page beside the cursor.
     over: Option<gpui::AnyElement>,
     hitbox: Hitbox,
@@ -2468,8 +2590,16 @@ impl Element for Page {
         let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
         #[cfg(debug_assertions)]
         let started = std::time::Instant::now();
-        let (items, mut over) = self.editor.update(cx, |editor, cx| {
+        let (items, mut over, lit) = self.editor.update(cx, |editor, cx| {
             editor.sync(cx);
+            let settings = cx.global::<Settings>();
+            let numbers = settings.line_numbers && editor.mode == Mode::Source;
+            editor.digits = match numbers {
+                true => editor.items.len().to_string().len().max(2),
+                false => 0,
+            };
+            let lit = (settings.focus && !editor.beside && editor.mode != Mode::Reading)
+                .then(|| editor.lit(cx));
             let column = editor.fitting(bounds.size.width);
             let resized = editor.bounds.size != bounds.size;
             editor.bounds = bounds;
@@ -2537,6 +2667,7 @@ impl Element for Page {
                 y += height;
                 index += 1;
             }
+            editor.place_signs(&items, cx);
             // What came up for the first time is read now.
             editor.pictures.read(window, cx);
             if std::mem::take(&mut editor.renew) {
@@ -2547,7 +2678,7 @@ impl Element for Page {
                 true => editor.suggestions(cx).or_else(|| editor.toolbar(cx)),
                 false => None,
             };
-            (items, over)
+            (items, over, lit)
         });
         if let Some(over) = &mut over {
             over.prepaint_as_root(bounds.origin, bounds.size.into(), window, cx);
@@ -2559,6 +2690,7 @@ impl Element for Page {
         Painted {
             items,
             over,
+            lit,
             hitbox,
         }
     }
@@ -2577,6 +2709,8 @@ impl Element for Page {
         let focus = editor.focus.clone();
         let (left, selection) = (editor.left(), editor.selection);
         let marked = editor.marked.clone();
+        let numbered = editor.digits > 0;
+        let numbers = editor.numbers(&painted.items, window, cx);
         let reading = editor.mode == Mode::Reading;
         let follows = editor.follows(&window.modifiers(), cx);
         let works = editor.works_at(window.mouse_position(), follows);
@@ -2620,7 +2754,8 @@ impl Element for Page {
                 {
                     let (at, tall) = item.laid.caret(*line - item.src.start);
                     let flag = size(px(4.), (tall * 0.6).round());
-                    let at = point(left - px(18.), item.y + at.y + (tall - flag.height) / 2.);
+                    let aside = if numbered { px(8.) } else { px(18.) };
+                    let at = point(left - aside, item.y + at.y + (tall - flag.height) / 2.);
                     window.paint_quad(fill(Bounds::new(at, flag), accent).corner_radii(px(2.)));
                 }
             }
@@ -2676,6 +2811,20 @@ impl Element for Page {
                 let at = point(left, item.y);
                 item.laid.paint(at, item.aside, bounds, window, cx);
             }
+            for (at, tall, number) in &numbers {
+                let _ = number.paint(*at, *tall, gpui::TextAlign::Left, None, window, cx);
+            }
+            if let Some(lit) = &painted.lit {
+                let dim = cx.global::<Theme>().background.opacity(0.68);
+                for item in &painted.items {
+                    if item.src.start > lit.end || item.src.end < lit.start {
+                        let at = point(bounds.left(), item.y);
+                        let area = size(bounds.size.width, item.laid.height);
+                        window.paint_quad(fill(Bounds::new(at, area), dim));
+                    }
+                }
+            }
+            self.editor.read(cx).paint_signs(window, cx);
             if let Some(mut at) = cursor {
                 let tall = at.size.height * 0.84;
                 at.origin.y += (at.size.height - tall) / 2.;

@@ -241,6 +241,46 @@ impl Markdown {
         refs
     }
 
+    /// What stands under the heading or the list item whose line starts here: from the
+    /// start of a line to the end of the last that isn't blank. None if there is nothing.
+    pub fn under(&self, text: &str, line: usize) -> Option<Range<usize>> {
+        let end = line + text[line..].find('\n').unwrap_or(text.len() - line);
+        let begins = |at: usize| (line..=end).contains(&at);
+        let mut at = self.tops.partition_point(|t| t.start < line);
+        let before = at.checked_sub(1).map(|i| &self.tops[i]);
+        if before.is_some_and(|t| t.start + t.block.src.end > line) {
+            at -= 1;
+        }
+        let top = self.tops.get(at)?;
+        let base = top.start;
+        let (first, last) = if let Kind::Heading { level, .. } = top.block.kind {
+            if !begins(base + top.block.src.start) {
+                return None;
+            }
+            let next = self.tops[at + 1..].iter().find(
+                |t| matches!(t.block.kind, Kind::Heading { level: other, .. } if other <= level),
+            );
+            let next = next.map_or(text.len(), |t| t.start + t.block.src.start);
+            (base + top.block.src.end, next)
+        } else {
+            let mut block = &*top.block;
+            loop {
+                let of = |b: &&Block| base + b.src.start <= end && base + b.src.end >= line;
+                block = block.children.iter().find(of)?;
+                if matches!(block.kind, Kind::Item { .. }) && begins(base + block.src.start) {
+                    break;
+                }
+            }
+            let own = block.children.first().filter(|b| b.kind == Kind::Paragraph);
+            let own = own.map_or(end, |b| base + b.src.end);
+            (own, base + block.src.end)
+        };
+        let from = first.max(line);
+        let from = from + text[from..].find('\n')? + 1;
+        let last = from + text.get(from..last)?.trim_end().len();
+        (last > from).then_some(from..last)
+    }
+
     /// Whether what is here isn't in a quote or a list.
     pub fn is_top(&self, at: usize) -> bool {
         let top = self.tops.get(self.top_at(at));
@@ -2725,6 +2765,24 @@ mod tests {
                 assert!(markdown.refs == whole.refs);
             }
         }
+    }
+
+    #[test]
+    fn what_folds_is_what_stands_under_it() {
+        let text = "# A\n\none\n\n## B\n\n- x\n  y\n  - in\n    - deep\n- z\n\n# C\n\n> # D\n> e\n";
+        let markdown = Markdown::new(text);
+        let under = |line: &str| {
+            let at = text.find(line).unwrap();
+            markdown.under(text, at).map(|r| &text[r])
+        };
+        assert_eq!(under("## B"), Some("\n- x\n  y\n  - in\n    - deep\n- z"));
+        assert!(under("# A").unwrap().ends_with("- z"));
+        assert_eq!(under("- x"), Some("  - in\n    - deep"));
+        assert_eq!(under("  - in"), Some("    - deep"));
+        assert_eq!(under("- z"), None);
+        assert_eq!(under("  y"), None);
+        assert_eq!(under("# C"), Some("\n> # D\n> e"));
+        assert_eq!(under("> # D"), None);
     }
 
     /// The examples of a specification, prepared outside: `ANNIE_SPEC` names the file.

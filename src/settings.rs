@@ -43,6 +43,16 @@ pub struct Settings {
     pub map: bool,
     /// The bar over a selection.
     pub toolbar: bool,
+    /// The lines of source have numbers.
+    pub line_numbers: bool,
+    /// The count of words in the corner.
+    pub word_count: bool,
+    /// A bar at the foot of the window: how the document is shown, where the cursor is, words.
+    pub status_bar: bool,
+    /// Dims all but the paragraph the cursor is in.
+    pub focus: bool,
+    /// Keeps the line that is typed on at one height.
+    pub typewriter: bool,
     /// Where pasted pictures go, from the document's folder.
     pub pictures: String,
     pub kind: Type,
@@ -61,6 +71,11 @@ impl Default for Settings {
             swap_panels: false,
             map: false,
             toolbar: true,
+            line_numbers: true,
+            word_count: true,
+            status_bar: false,
+            focus: false,
+            typewriter: false,
             pictures: String::new(),
             kind: Type::default(),
             keys: Vec::new(),
@@ -206,6 +221,11 @@ impl Settings {
             "swap-panels" => self.swap_panels = yes()?,
             "map" => self.map = yes()?,
             "toolbar" => self.toolbar = yes()?,
+            "line-numbers" => self.line_numbers = yes()?,
+            "word-count" => self.word_count = yes()?,
+            "status-bar" => self.status_bar = yes()?,
+            "focus-mode" => self.focus = yes()?,
+            "typewriter" => self.typewriter = yes()?,
             "pictures" => self.pictures = value.to_owned(),
             _ => return Err(format!("there is no setting {key}")),
         }

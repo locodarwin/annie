@@ -122,6 +122,15 @@ commands! {
         SwapPanels "swap-panels" "Swap the sides of the panels" []
         Map "map" "Map of the document" ["alt-m"]
         Wrap "wrap" "Wrap long lines" ["alt-z"]
+        LineNumbers "line-numbers" "Line numbers in source" []
+        Fold "fold" "Fold or unfold what is here" ["ctrl-shift-[", "ctrl-{"]
+        FoldAll "fold-all" "Fold or unfold everything" ["ctrl-shift-]", "ctrl-}"]
+        FocusMode "focus-mode" "Focus on the paragraph" ["f9"]
+        Typewriter "typewriter" "Keep the cursor's line at one height" ["shift-f9"]
+        FullScreen "full-screen" "Full screen, with only the page" ["f11"]
+        WordCount "word-count" "Word count" []
+        Statistics "statistics" "Statistics" ["ctrl-alt-w"]
+        StatusBar "status-bar" "Status bar" []
         ZoomIn "zoom-in" "Larger" ["ctrl-=", "ctrl-+", "ctrl-shift-="]
         ZoomOut "zoom-out" "Smaller" ["ctrl--"]
         ZoomReset "zoom-reset" "Usual size" ["ctrl-alt-0"]
@@ -204,8 +213,8 @@ pub const BEGINS: &[Command] = {
     use Command::*;
     &[
         Save, Close, Settings, Quit, Cut, Find, SelectAll, Link, Paragraph, BulletList, Rule, Tick,
-        RowAbove, ColumnLeft, AlignLeft, TidyTable, Files, ZoomIn, Themes, Links, Bookmark, Back,
-        Top, ScrollUp, NextTab, SplitRight, SelectLeft,
+        RowAbove, ColumnLeft, AlignLeft, TidyTable, Files, Fold, FocusMode, WordCount, ZoomIn,
+        Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab, SplitRight, SelectLeft,
     ]
 };
 

@@ -16,11 +16,13 @@ const TITLE_BAR: Pixels = px(38.);
 const EDGE: Pixels = px(12.);
 const CORNER: Pixels = px(10.);
 
-/// `tabs` is whether the title is needed even under a title bar of the desktop's own.
+/// `tabs` is whether the title is needed even under a title bar of the desktop's own, and
+/// `bare` whether there is only the page.
 pub fn shell(
     left: AnyElement,
     title: AnyElement,
     tabs: bool,
+    bare: bool,
     page: AnyElement,
     window: &mut Window,
     cx: &App,
@@ -39,6 +41,10 @@ pub fn shell(
             .when(corners[2], |d| d.rounded_bl(CORNER))
             .when(corners[3], |d| d.rounded_br(CORNER))
     };
+    if bare {
+        window.set_client_inset(px(0.));
+        return framed([false; 4]).child(page).into_any_element();
+    }
     let tiling = match window.window_decorations() {
         Decorations::Server => {
             window.set_client_inset(px(0.));

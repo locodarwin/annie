@@ -221,6 +221,28 @@ pub struct Laid {
 }
 
 impl Laid {
+    /// One that isn't shown.
+    pub fn nothing() -> Self {
+        Laid {
+            height: px(0.),
+            width: px(0.),
+            over: px(0.),
+            parts: Vec::new(),
+            quads: Vec::new(),
+            icons: Vec::new(),
+            pictures: Vec::new(),
+            hot: Vec::new(),
+            links: Vec::new(),
+            wide: None,
+        }
+    }
+
+    /// How far left its text begins.
+    pub fn edge(&self) -> Pixels {
+        let lefts = self.own().map(|p| p.at.x);
+        lefts.reduce(Pixels::min).unwrap_or(px(0.))
+    }
+
     /// Where the wide block it is of starts, for an item that starts here.
     pub fn block(&self, start: usize) -> usize {
         self.wide
@@ -799,6 +821,12 @@ pub enum Sort {
 }
 
 impl Item {
+    /// About how tall it will be on the page.
+    pub fn guess(&self, column: Pixels) -> Pixels {
+        let leaf = self.leaf.as_ref();
+        leaf.map_or(px(0.), |leaf| leaf.guess(self.src.len(), column.into()))
+    }
+
     pub fn sort(&self, text: &str) -> Sort {
         let src = &text[self.src.clone()];
         match &self.leaf {
@@ -885,18 +913,7 @@ impl Setting<'_> {
             open: self
                 .open
                 .filter(|o| (item.src.start..=item.src.end).contains(o)),
-            laid: Laid {
-                height: px(0.),
-                width: px(0.),
-                over: px(0.),
-                parts: Vec::new(),
-                quads: Vec::new(),
-                icons: Vec::new(),
-                pictures: Vec::new(),
-                hot: Vec::new(),
-                links: Vec::new(),
-                wide: None,
-            },
+            laid: Laid::nothing(),
         };
         match &item.leaf {
             None => page.source(item.src.clone()),

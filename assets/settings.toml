@@ -36,6 +36,21 @@
 # Buttons for bold and the like over what is selected.
 # toolbar = true
 
+# The lines of source have numbers.
+# line-numbers = true
+
+# The count of words in the corner.
+# word-count = true
+
+# A bar at the foot of the window: how the document is shown, where the cursor is, words.
+# status-bar = false
+
+# Dims all but the paragraph the cursor is in.
+# focus-mode = false
+
+# Keeps the line that is typed on at one height.
+# typewriter = false
+
 # Where pasted and dropped pictures go: a folder beside the document, such as "pictures".
 # Without one they go right beside it.
 # pictures = ""
