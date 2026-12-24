@@ -1,0 +1,375 @@
+//! What the standard library leaves to each system: the trash, the local time, and a word
+//! from one annie to another.
+
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::task::{Poll, Waker};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Time {
+    pub year: i32,
+    pub month: u32,
+    pub day: u32,
+    pub hour: u32,
+    pub minute: u32,
+    pub second: u32,
+}
+
+/// Paths sent by other annies, for the window's thread to wait for.
+#[derive(Clone, Default)]
+pub struct Mailbox(Arc<Mutex<(VecDeque<Vec<PathBuf>>, Option<Waker>)>>);
+
+impl Mailbox {
+    fn put(&self, message: &[u8]) {
+        let paths = message.split(|b| *b == 0).filter(|p| !p.is_empty());
+        let paths = paths.map(|p| PathBuf::from(String::from_utf8_lossy(p).into_owned()));
+        let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        inner.0.push_back(paths.collect());
+        if let Some(waker) = inner.1.take() {
+            waker.wake();
+        }
+    }
+
+    pub async fn next(&self) -> Vec<PathBuf> {
+        std::future::poll_fn(|cx| {
+            let mut inner = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            match inner.0.pop_front() {
+                Some(paths) => Poll::Ready(paths),
+                None => {
+                    inner.1 = Some(cx.waker().clone());
+                    Poll::Pending
+                }
+            }
+        })
+        .await
+    }
+}
+
+/// Hands the paths to an annie that already runs. False if there is none.
+pub fn send(paths: &[PathBuf]) -> bool {
+    let message: Vec<String> = paths
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    system::send(message.join("\0").as_bytes())
+}
+
+/// Takes what others send from now on.
+pub fn listen() -> Mailbox {
+    let mailbox = Mailbox::default();
+    let to = mailbox.clone();
+    std::thread::spawn(move || system::listen(|message| to.put(message)));
+    mailbox
+}
+
+#[allow(dead_code)] // templates will use it
+pub fn now() -> Time {
+    system::now()
+}
+
+pub fn trash(path: &Path) -> Result<(), String> {
+    system::trash(path).map_err(|e| format!("{} can't go to the trash: {e}", path.display()))
+}
+
+#[cfg(unix)]
+mod system {
+    use super::*;
+    use std::ffi::{c_char, c_int, c_long};
+    use std::fs;
+    use std::io::{self, Read, Write};
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::time::Duration;
+
+    fn socket() -> Option<PathBuf> {
+        let run = std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty());
+        let folder = run.map(PathBuf::from).or_else(crate::state::folder)?;
+        Some(folder.join("annie.sock"))
+    }
+
+    pub fn send(message: &[u8]) -> bool {
+        let stream = socket().and_then(|path| UnixStream::connect(path).ok());
+        stream.is_some_and(|mut stream| stream.write_all(message).is_ok())
+    }
+
+    pub fn listen(put: impl Fn(&[u8])) {
+        let Some(path) = socket() else { return };
+        // Nobody answered at it, so it is what a crash left.
+        let _ = fs::remove_file(&path);
+        let Ok(listener) = UnixListener::bind(&path) else {
+            return;
+        };
+        for mut stream in listener.incoming().flatten() {
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let mut message = Vec::new();
+            if stream.read_to_end(&mut message).is_ok() {
+                put(&message);
+            }
+        }
+    }
+
+    #[repr(C)]
+    struct Tm {
+        sec: c_int,
+        min: c_int,
+        hour: c_int,
+        mday: c_int,
+        mon: c_int,
+        year: c_int,
+        wday: c_int,
+        yday: c_int,
+        isdst: c_int,
+        gmtoff: c_long,
+        zone: *const c_char,
+    }
+
+    unsafe extern "C" {
+        fn time(to: *mut i64) -> i64;
+        fn localtime_r(time: *const i64, to: *mut Tm) -> *mut Tm;
+    }
+
+    pub fn now() -> Time {
+        // SAFETY: both only write to what they are given, which is as the C library has it
+        // on 64-bit Linux, the only one annie is built for.
+        let tm = unsafe {
+            let mut tm: Tm = std::mem::zeroed();
+            let now = time(std::ptr::null_mut());
+            localtime_r(&now, &mut tm);
+            tm
+        };
+        Time {
+            year: tm.year + 1900,
+            month: tm.mon as u32 + 1,
+            day: tm.mday as u32,
+            hour: tm.hour as u32,
+            minute: tm.min as u32,
+            second: tm.sec as u32,
+        }
+    }
+
+    /// As the desktops agreed on: https://specifications.freedesktop.org/trash-spec
+    pub fn trash(path: &Path) -> io::Result<()> {
+        let from = fs::symlink_metadata(path)?;
+        let home = std::env::home_dir().ok_or(io::ErrorKind::NotFound)?;
+        let data = std::env::var_os("XDG_DATA_HOME").filter(|d| !d.is_empty());
+        let data = data.map_or_else(|| home.join(".local/share"), PathBuf::from);
+        let make = |folder: &Path| {
+            let mut builder = fs::DirBuilder::new();
+            builder.recursive(true).mode(0o700).create(folder)
+        };
+        make(&data)?;
+        let mut trash = data.join("Trash");
+        let mut inside = path.to_owned();
+        if fs::metadata(&data)?.dev() != from.dev() {
+            // On another disk it goes to that disk's own trash.
+            let same = |p: &&Path| fs::metadata(p).is_ok_and(|m| m.dev() == from.dev());
+            let folder = path.parent().unwrap_or(path);
+            let top = folder.ancestors().take_while(same).last();
+            let top = top.ok_or(io::ErrorKind::NotFound)?;
+            trash = top.join(format!(".Trash-{}", fs::metadata(&home)?.uid()));
+            inside = path.strip_prefix(top).unwrap_or(path).to_owned();
+        }
+        make(&trash.join("files"))?;
+        make(&trash.join("info"))?;
+
+        let mut place = String::new();
+        for byte in inside.as_os_str().as_encoded_bytes() {
+            match byte {
+                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'.' | b'-' | b'_' | b'~' => {
+                    place.push(*byte as char)
+                }
+                _ => place.push_str(&format!("%{byte:02X}")),
+            }
+        }
+        let t = now();
+        let (y, mo, d, h, mi, s) = (t.year, t.month, t.day, t.hour, t.minute, t.second);
+        let info = format!(
+            "[Trash Info]\nPath={place}\nDeletionDate={y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}\n"
+        );
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        for number in 1.. {
+            let name = match number {
+                1 => name.to_string(),
+                _ => format!("{name}.{number}"),
+            };
+            // Making the note first is what claims the name.
+            let note = trash.join("info").join(format!("{name}.trashinfo"));
+            let made = fs::File::options().write(true).create_new(true).open(&note);
+            let mut file = match made {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                made => made?,
+            };
+            let to = trash.join("files").join(&name);
+            if to.exists() {
+                fs::remove_file(&note)?;
+                continue;
+            }
+            let moved = file
+                .write_all(info.as_bytes())
+                .and_then(|()| fs::rename(path, &to));
+            if moved.is_err() {
+                let _ = fs::remove_file(&note);
+            }
+            return moved;
+        }
+        unreachable!()
+    }
+}
+
+#[cfg(windows)]
+mod system {
+    use super::*;
+    use std::ffi::c_void;
+    use std::fs::File;
+    use std::io::{self, Read, Write};
+    use std::mem::ManuallyDrop;
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::io::FromRawHandle;
+    use std::ptr::{null, null_mut};
+
+    type Handle = *mut c_void;
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct SystemTime {
+        year: u16,
+        month: u16,
+        weekday: u16,
+        day: u16,
+        hour: u16,
+        minute: u16,
+        second: u16,
+        milliseconds: u16,
+    }
+
+    /// `SHFILEOPSTRUCTW`, as it is on 64-bit Windows.
+    #[repr(C)]
+    struct FileOperation {
+        window: Handle,
+        what: u32,
+        from: *const u16,
+        to: *const u16,
+        flags: u16,
+        aborted: i32,
+        names: *mut c_void,
+        title: *const u16,
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetLocalTime(to: *mut SystemTime);
+        fn CreateNamedPipeW(
+            name: *const u16,
+            open: u32,
+            mode: u32,
+            instances: u32,
+            out_size: u32,
+            in_size: u32,
+            timeout: u32,
+            security: *const c_void,
+        ) -> Handle;
+        fn ConnectNamedPipe(pipe: Handle, overlapped: *mut c_void) -> i32;
+        fn DisconnectNamedPipe(pipe: Handle) -> i32;
+    }
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn AllowSetForegroundWindow(process: u32) -> i32;
+    }
+
+    #[link(name = "shell32")]
+    unsafe extern "system" {
+        fn SHFileOperationW(operation: *mut FileOperation) -> i32;
+    }
+
+    fn pipe() -> String {
+        let user = std::env::var("USERNAME").unwrap_or_default();
+        format!(r"\\.\pipe\annie-{user}")
+    }
+
+    pub fn send(message: &[u8]) -> bool {
+        for _ in 0..20 {
+            match File::options().write(true).open(pipe()) {
+                Ok(mut file) => {
+                    // The other annie may come to the front.
+                    // SAFETY: it takes a number, and this one means any process.
+                    unsafe { AllowSetForegroundWindow(u32::MAX) };
+                    return file.write_all(message).is_ok();
+                }
+                // It is busy with someone else for a moment.
+                Err(e) if e.raw_os_error() == Some(231) => {
+                    std::thread::sleep(std::time::Duration::from_millis(25))
+                }
+                Err(_) => return false,
+            }
+        }
+        false
+    }
+
+    pub fn listen(put: impl Fn(&[u8])) {
+        const INBOUND: u32 = 1;
+        const FIRST: u32 = 0x80000;
+        const LOCAL_ONLY: u32 = 8;
+        let name: Vec<u16> = pipe().encode_utf16().chain([0]).collect();
+        // SAFETY: the name ends in a zero and outlives the call.
+        let handle = unsafe {
+            let (open, mode) = (INBOUND | FIRST, LOCAL_ONLY);
+            CreateNamedPipeW(name.as_ptr(), open, mode, 1, 0, 65536, 0, null())
+        };
+        if handle.is_null() || handle as isize == -1 {
+            return;
+        }
+        // SAFETY: the pipe is this thread's, and is never closed.
+        let mut file = ManuallyDrop::new(unsafe { File::from_raw_handle(handle) });
+        loop {
+            // SAFETY: as above. A message that was sent before this still arrives.
+            unsafe { ConnectNamedPipe(handle, null_mut()) };
+            let mut message = Vec::new();
+            if file.read_to_end(&mut message).is_ok() {
+                put(&message);
+            }
+            // SAFETY: as above.
+            unsafe { DisconnectNamedPipe(handle) };
+        }
+    }
+
+    pub fn now() -> Time {
+        let mut t = SystemTime::default();
+        // SAFETY: it only writes to what it is given.
+        unsafe { GetLocalTime(&mut t) };
+        Time {
+            year: t.year as i32,
+            month: t.month as u32,
+            day: t.day as u32,
+            hour: t.hour as u32,
+            minute: t.minute as u32,
+            second: t.second as u32,
+        }
+    }
+
+    pub fn trash(path: &Path) -> io::Result<()> {
+        const DELETE: u32 = 3;
+        // Undoable, and without any window of its own. It asks before it deletes something
+        // for good, as on a disk that has no trash.
+        const FLAGS: u16 = 0x40 | 0x10 | 0x4 | 0x4000;
+        // A list of names, each ended by a zero, ended by another.
+        let from: Vec<u16> = path.as_os_str().encode_wide().chain([0, 0]).collect();
+        let mut operation = FileOperation {
+            window: null_mut(),
+            what: DELETE,
+            from: from.as_ptr(),
+            to: null(),
+            flags: FLAGS,
+            aborted: 0,
+            names: null_mut(),
+            title: null(),
+        };
+        // SAFETY: every pointer in it is null or outlives the call.
+        match unsafe { SHFileOperationW(&mut operation) } {
+            0 if operation.aborted == 0 => Ok(()),
+            0 => Err(io::Error::other("it was cancelled")),
+            code => Err(io::Error::from_raw_os_error(code)),
+        }
+    }
+}

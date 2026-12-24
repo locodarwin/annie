@@ -75,6 +75,8 @@ pub struct Editor {
     notes: Notes,
     copied: Option<usize>,
     pictures: Pictures,
+    /// Where to be scrolled to, once it is known how wide the page is.
+    start: Option<f32>,
     /// How many of the document's edits the items show.
     seen: usize,
     top: usize,
@@ -127,6 +129,7 @@ impl Editor {
             notes: Notes::new(),
             copied: None,
             pictures: Pictures::default(),
+            start: None,
             seen: 0,
             top: 0,
             into: -ABOVE,
@@ -402,6 +405,30 @@ impl Editor {
             self.into = -ABOVE;
         }
         self.settle(window, cx);
+    }
+
+    /// The way it shows the document, as its command, what is selected, and what is at the
+    /// top: enough to be the same again with `start_at`.
+    pub fn place(&self) -> (Command, Selection, f32) {
+        let mode = match self.mode {
+            Mode::Live => Command::Live,
+            Mode::Source if self.preview.is_some() => Command::Preview,
+            Mode::Source => Command::Source,
+            Mode::Reading => Command::Reading,
+        };
+        let top = self.start.unwrap_or_else(|| self.scrolled_to());
+        (mode, self.selection, top)
+    }
+
+    pub fn start_at(&mut self, selection: Selection, top: f32, cx: &mut Context<Self>) {
+        let text = self.document.read(cx).buffer.text();
+        let within = |at: usize| text.floor_char_boundary(at);
+        self.selection = Selection {
+            anchor: within(selection.anchor),
+            head: within(selection.head),
+        };
+        self.start = Some(top);
+        cx.notify();
     }
 
     /// Goes to a heading by the name links have for it.
@@ -1949,6 +1976,11 @@ impl Element for Page {
             }
             if resized {
                 editor.settle(window, cx);
+            }
+            if let Some(top) = editor.start.take() {
+                editor.scroll_to(top, window, cx);
+                editor.scrolled = true;
+                editor.show_cursor = false;
             }
             if std::mem::take(&mut editor.show_cursor) {
                 editor.reveal(window, cx);

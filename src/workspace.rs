@@ -1,37 +1,83 @@
-//! What a window holds: the open files, one of them in view, and what asks or tells the
+//! What a window holds: panes of open files, the Files panel, and what asks or tells the
 //! user something over them.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-
-use gpui::{
-    Animation, AnimationExt, AnyElement, App, Context, Entity, FocusHandle, Focusable, MouseButton,
-    PathPromptOptions, SharedString, Task, Window, black, div, ease_out_quint, prelude::*, px, svg,
-};
+use std::rc::Rc;
 use std::time::Duration;
 
-use crate::commands::{Command, Run};
-use crate::document::Document;
+use gpui::{
+    Animation, AnimationExt, AnyElement, App, Bounds, ClipboardItem, Context, Entity, EntityId,
+    ExternalPaths, FocusHandle, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, PathPromptOptions, Pixels, SharedString, Subscription, Task, Window,
+    WindowBounds, black, canvas, div, ease_out_quint, prelude::*, px, relative, svg,
+};
+
+use crate::commands::{self, Command, Run};
+use crate::document::{self, Document, Told};
 use crate::editor::{Editor, Event};
+use crate::files::{self, Files, Ghost};
+use crate::menu::{self, Items, Menu};
+use crate::panes::Node;
+use crate::picker::{self, Choice, Picker};
+use crate::settings::Settings;
 use crate::shell;
+use crate::state::{self, Layout};
 use crate::theme::{self, Theme};
+use crate::windows;
+
+struct Tab {
+    editor: Entity<Editor>,
+    pinned: bool,
+    _watch: Vec<Subscription>,
+}
+
+#[derive(Default)]
+struct Pane {
+    tabs: Vec<Tab>,
+    active: usize,
+}
 
 pub struct Workspace {
     focus: FocusHandle,
-    tabs: Vec<Entity<Editor>>,
-    active: usize,
+    panes: HashMap<usize, Pane>,
+    layout: Node,
+    /// The pane that has the cursor, or had it last.
+    focused: usize,
+    next_pane: usize,
+    files: Option<Entity<Files>>,
+    files_shown: bool,
+    files_width: Pixels,
+    /// Tabs that were closed, the last of them last.
+    closed: Vec<state::Tab>,
+    /// The line between two parts of the window that is being dragged.
+    sizing: Option<Sizing>,
+    /// Where the splits are, by the way to each.
+    splits: Rc<RefCell<HashMap<Vec<usize>, Bounds<Pixels>>>>,
     /// How many untitled files there were.
     untitled: usize,
     dialog: Option<Dialog>,
+    menu: Option<Entity<Menu>>,
+    picker: Option<(Entity<Picker>, Pick)>,
     notice: Option<(SharedString, Task<()>)>,
     /// Answered already: the window may close.
     leaving: bool,
 }
 
+#[derive(Clone, PartialEq)]
+enum Sizing {
+    Files,
+    /// The way to the split, and the part before the line.
+    Split(Vec<usize>, usize),
+}
+
 /// What is closed once the question about unsaved files is answered.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 enum Leave {
-    Tab,
+    Tabs(Vec<EntityId>),
     Window,
+    Annie,
 }
 
 struct Dialog {
@@ -40,79 +86,230 @@ struct Dialog {
     leave: Leave,
 }
 
+/// What a list is there to choose.
+enum Pick {
+    Recent(Vec<PathBuf>),
+}
+
+struct DraggedTab(EntityId);
+
+/// What a window starts with.
+pub enum Start {
+    Files(Vec<PathBuf>),
+    Session(state::Window),
+}
+
 impl Workspace {
-    pub fn new(files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(start: Start, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut workspace = Workspace {
             focus: cx.focus_handle(),
-            tabs: Vec::new(),
-            active: 0,
+            panes: HashMap::from([(0, Pane::default())]),
+            layout: Node::Pane(0),
+            focused: 0,
+            next_pane: 1,
+            files: None,
+            files_shown: false,
+            files_width: px(230.),
+            closed: Vec::new(),
+            sizing: None,
+            splits: Default::default(),
             untitled: 0,
             dialog: None,
+            menu: None,
+            picker: None,
             notice: None,
             leaving: false,
         };
-        for file in files {
-            workspace.open(file, window, cx);
+        match start {
+            Start::Files(files) => {
+                for file in files {
+                    workspace.open(file, window, cx);
+                }
+            }
+            Start::Session(session) => workspace.restore(session, window, cx),
         }
-        if workspace.tabs.is_empty() {
+        if workspace.pane().tabs.is_empty() {
             workspace.new_file(window, cx);
         }
-        workspace.show(0, window, cx);
         let this = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
             this.update(cx, |this, cx| this.may_close(window, cx))
                 .unwrap_or(true)
         });
+        cx.observe_window_activation(window, |this, window, cx| {
+            let autosave = cx.global::<Settings>().autosave;
+            for document in this.documents(cx) {
+                document.update(cx, |document, cx| match window.is_window_active() {
+                    true => document.check(cx),
+                    false if autosave => document.save_alone(cx),
+                    false => {}
+                });
+            }
+        })
+        .detach();
         workspace
     }
 
+    // ---- tabs and panes
+
+    fn pane(&self) -> &Pane {
+        &self.panes[&self.focused]
+    }
+
+    fn pane_mut(&mut self, id: usize) -> &mut Pane {
+        self.panes
+            .get_mut(&id)
+            .expect("the layout has only panes there are")
+    }
+
     fn editor(&self) -> &Entity<Editor> {
-        &self.tabs[self.active]
+        let pane = self.pane();
+        &pane.tabs[pane.active].editor
     }
 
     fn document(&self, cx: &App) -> Entity<Document> {
         self.editor().read(cx).document.clone()
     }
 
-    fn show(&mut self, tab: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.active = tab.min(self.tabs.len() - 1);
+    fn editors(&self) -> impl Iterator<Item = &Entity<Editor>> {
+        self.panes
+            .values()
+            .flat_map(|p| p.tabs.iter().map(|t| &t.editor))
+    }
+
+    pub fn documents(&self, cx: &App) -> Vec<Entity<Document>> {
+        let mut documents: Vec<Entity<Document>> = Vec::new();
+        for editor in self.editors() {
+            let document = &editor.read(cx).document;
+            if !documents.contains(document) {
+                documents.push(document.clone());
+            }
+        }
+        documents
+    }
+
+    /// The pane and the place in it of a tab.
+    fn find(&self, editor: EntityId) -> Option<(usize, usize)> {
+        self.panes.iter().find_map(|(id, pane)| {
+            let at = pane
+                .tabs
+                .iter()
+                .position(|t| t.editor.entity_id() == editor);
+            Some((*id, at?))
+        })
+    }
+
+    fn show(&mut self, pane: usize, tab: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.focused = pane;
+        let tabs = self.pane_mut(pane);
+        tabs.active = tab.min(tabs.tabs.len() - 1);
         window.focus(&self.editor().focus_handle(cx), cx);
-        let name = self.document(cx).read(cx).name();
-        window.set_window_title(&format!("{name} - annie"));
+        self.shown(window, cx);
+    }
+
+    /// Another document is in front, or has another name.
+    fn shown(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let document = self.document(cx);
+        let document = document.read(cx);
+        window.set_window_title(&format!("{} - annie", document.name()));
+        if let (Some(files), Some(path)) = (&self.files, document.path.clone()) {
+            files.update(cx, |files, cx| files.show(&path, cx));
+        }
         cx.notify();
     }
 
-    fn add(&mut self, document: Document, window: &mut Window, cx: &mut Context<Self>) {
-        let document = cx.new(|_| document);
-        let editor = self.view(document, window, cx);
-        // A window that was opened with nothing in it doesn't keep the nothing.
-        let blank = self.tabs.len() == 1 && self.document(cx).read(cx).is_blank();
-        match blank {
-            true => self.tabs[0] = editor,
-            false => self.tabs.push(editor),
-        }
-        self.show(self.tabs.len() - 1, window, cx);
+    fn show_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.show(self.focused, self.pane().active, window, cx);
     }
 
-    /// A view of a document, which can ask for others.
-    fn view(
-        &self,
+    /// Puts a view of a document in a pane, after the tab in front.
+    fn add(
+        &mut self,
+        pane: usize,
         document: Entity<Document>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<Editor> {
-        cx.observe(&document, |_, _, cx| cx.notify()).detach();
-        let editor = cx.new(|cx| Editor::new(document, cx));
-        cx.subscribe_in(
-            &editor,
-            window,
-            |this, editor, event, window, cx| match event {
-                Event::Follow(link) => this.follow(editor, link, window, cx),
-                Event::Scrolled(_) => {}
-            },
-        )
-        .detach();
+        let editor = cx.new(|cx| Editor::new(document.clone(), cx));
+        let focus = editor.focus_handle(cx);
+        let id = editor.entity_id();
+        let watch = vec![
+            cx.observe(&document, |_, _, cx| cx.notify()),
+            cx.subscribe(&document, |this, _, Told(what): &Told, cx| {
+                this.tell(what.clone(), cx)
+            }),
+            cx.subscribe_in(
+                &editor,
+                window,
+                |this, editor, event, window, cx| match event {
+                    Event::Follow(link) => this.follow(editor, link, window, cx),
+                    Event::Scrolled(_) => {}
+                },
+            ),
+            cx.on_focus_in(&focus, window, move |this, window, cx| {
+                if let Some((pane, _)) = this.find(id).filter(|(p, _)| *p != this.focused) {
+                    this.focused = pane;
+                    this.shown(window, cx);
+                }
+            }),
+        ];
+        let tab = Tab {
+            editor: editor.clone(),
+            pinned: false,
+            _watch: watch,
+        };
+        // A window that was opened with nothing in it doesn't keep the nothing.
+        let blank = |tab: &Tab| tab.editor.read(cx).document.read(cx).is_blank();
+        let only = self.panes.len() == 1 && matches!(&self.pane().tabs[..], [t] if blank(t));
+        let pane = self.pane_mut(pane);
+        if only && !document.read(cx).is_blank() {
+            pane.tabs.clear();
+        }
+        let pinned = pane.tabs.iter().filter(|t| t.pinned).count();
+        let at = (pane.active + 1).max(pinned).min(pane.tabs.len());
+        pane.tabs.insert(at, tab);
+        pane.active = at;
         editor
+    }
+
+    fn new_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.untitled += 1;
+        let number = self.untitled;
+        let document = cx.new(|cx| Document::untitled(number, cx));
+        self.add(self.focused, document, window, cx);
+        self.show_again(window, cx);
+    }
+
+    pub fn open(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let path = std::path::absolute(&path).unwrap_or(path);
+        if path.is_dir() {
+            self.open_folder(path, window, cx);
+            return true;
+        }
+        let document = match Document::open(path, cx) {
+            Ok(document) => document,
+            Err(error) => {
+                self.tell(error, cx);
+                return false;
+            }
+        };
+        if let Some(path) = document.read(cx).path.clone().filter(|p| p.exists()) {
+            state::opened(&path);
+        }
+        // In the pane that has the cursor, if it is there, or else in another.
+        let mut panes = self.layout.panes();
+        panes.sort_by_key(|p| *p != self.focused);
+        for pane in panes {
+            let tabs = &self.panes[&pane].tabs;
+            let same = |t: &Tab| t.editor.read(cx).document == document;
+            if let Some(tab) = tabs.iter().position(same) {
+                self.show(pane, tab, window, cx);
+                return true;
+            }
+        }
+        self.add(self.focused, document, window, cx);
+        self.show_again(window, cx);
+        true
     }
 
     /// Opens the file that a link in a document leads to.
@@ -133,34 +330,482 @@ impl Workspace {
         let note = path.with_added_extension("md");
         match [path, note].into_iter().find(|p| p.is_file()) {
             Some(path) => {
-                self.open(path, window, cx);
-                self.editor().clone().update(cx, |editor, cx| {
-                    editor.go_to_heading(heading, window, cx);
-                });
+                if self.open(path, window, cx) {
+                    self.editor().clone().update(cx, |editor, cx| {
+                        editor.go_to_heading(heading, window, cx);
+                    });
+                }
             }
             None => self.tell(format!("There is no file {file} beside this one"), cx),
         }
     }
 
-    fn new_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.untitled += 1;
-        let document = cx.new(|_| Document::untitled(self.untitled));
-        let editor = self.view(document, window, cx);
-        self.tabs.push(editor);
-        self.show(self.tabs.len() - 1, window, cx);
+    /// Another view of the document in front, in a pane of its own.
+    fn split(&mut self, across: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let from = self.editor().clone();
+        let document = from.read(cx).document.clone();
+        let pane = self.new_pane(across);
+        let editor = self.add(pane, document, window, cx);
+        let (mode, selection, top) = from.read(cx).place();
+        editor.update(cx, |editor, cx| {
+            editor.run(mode, window, cx);
+            editor.start_at(selection, top, cx);
+        });
+        self.show(pane, 0, window, cx);
     }
 
-    fn open(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let path = std::path::absolute(&path).unwrap_or(path);
-        let is_open =
-            |tab: &Entity<Editor>| tab.read(cx).document.read(cx).path.as_deref() == Some(&path);
-        if let Some(tab) = self.tabs.iter().position(is_open) {
-            return self.show(tab, window, cx);
+    fn new_pane(&mut self, across: bool) -> usize {
+        let pane = self.next_pane;
+        self.next_pane += 1;
+        self.panes.insert(pane, Pane::default());
+        self.layout.split(self.focused, across, pane);
+        pane
+    }
+
+    fn next_pane(&mut self, by: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let panes = self.layout.panes();
+        let at = panes.iter().position(|p| *p == self.focused).unwrap_or(0);
+        self.focused = panes[(at + by) % panes.len()];
+        self.show_again(window, cx);
+    }
+
+    /// Moves every tab into the pane that has the cursor.
+    fn only_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for id in self.layout.panes() {
+            if id == self.focused {
+                continue;
+            }
+            let pane = self.panes.remove(&id).unwrap_or_default();
+            for tab in pane.tabs {
+                let document = tab.editor.read(cx).document.clone();
+                let tabs = &self.pane().tabs;
+                if !tabs.iter().any(|t| t.editor.read(cx).document == document) {
+                    self.pane_mut(self.focused).tabs.push(tab);
+                }
+            }
         }
-        match Document::open(path) {
-            Ok(document) => self.add(document, window, cx),
-            Err(error) => self.tell(error, cx),
+        self.layout = Node::Pane(self.focused);
+        self.show_again(window, cx);
+    }
+
+    fn move_tab(
+        &mut self,
+        editor: EntityId,
+        pane: usize,
+        at: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((from, was)) = self.find(editor) else {
+            return;
+        };
+        let tab = self.pane_mut(from).tabs.remove(was);
+        let at = at - (from == pane && was < at) as usize;
+        let to = self.pane_mut(pane);
+        to.tabs.insert(at.min(to.tabs.len()), tab);
+        to.tabs.sort_by_key(|t| !t.pinned);
+        self.drop_empty(from);
+        if let Some((pane, at)) = self.find(editor) {
+            self.show(pane, at, window, cx);
         }
+    }
+
+    fn drop_empty(&mut self, id: usize) {
+        let pane = self.pane_mut(id);
+        pane.active = pane.active.min(pane.tabs.len().saturating_sub(1));
+        if pane.tabs.is_empty() && self.panes.len() > 1 {
+            self.panes.remove(&id);
+            self.layout.remove(id);
+            if self.focused == id {
+                self.focused = self.layout.panes()[0];
+            }
+        }
+    }
+
+    fn pin(&mut self, editor: EntityId, cx: &mut Context<Self>) {
+        let Some((pane, at)) = self.find(editor) else {
+            return;
+        };
+        let pane = self.pane_mut(pane);
+        let front = pane.tabs[pane.active].editor.entity_id();
+        pane.tabs[at].pinned ^= true;
+        pane.tabs.sort_by_key(|t| !t.pinned);
+        let front = pane.tabs.iter().position(|t| t.editor.entity_id() == front);
+        pane.active = front.unwrap_or(0);
+        cx.notify();
+    }
+
+    fn reopen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        while let Some(tab) = self.closed.pop() {
+            if tab.path.exists() && self.open(tab.path.clone(), window, cx) {
+                self.put_back(&tab, window, cx);
+                return;
+            }
+        }
+    }
+
+    // ---- the session
+
+    fn tab_state(&self, tab: &Tab, cx: &App) -> Option<state::Tab> {
+        let editor = tab.editor.read(cx);
+        let (mode, selection, top) = editor.place();
+        Some(state::Tab {
+            path: editor.document.read(cx).path.clone()?,
+            mode: commands::name(mode).into(),
+            pinned: tab.pinned,
+            anchor: selection.anchor,
+            head: selection.head,
+            top,
+        })
+    }
+
+    pub fn state(&self, window: &Window, cx: &App) -> state::Window {
+        fn layout(this: &Workspace, node: &Node, cx: &App) -> Layout {
+            match node {
+                Node::Pane(id) => {
+                    let pane = &this.panes[id];
+                    let tab = |t| this.tab_state(t, cx);
+                    let before = pane.tabs[..pane.active].iter().filter_map(tab).count();
+                    Layout::Pane {
+                        active: before,
+                        tabs: pane.tabs.iter().filter_map(tab).collect(),
+                    }
+                }
+                Node::Split { across, parts } => Layout::Split {
+                    across: *across,
+                    parts: parts
+                        .iter()
+                        .map(|(s, n)| (*s, layout(this, n, cx)))
+                        .collect(),
+                },
+            }
+        }
+        let bounds = window.window_bounds();
+        let area = bounds.get_bounds();
+        let (at, size) = (area.origin, area.size);
+        let panes = self.layout.panes();
+        state::Window {
+            bounds: [at.x, at.y, size.width, size.height].map(f32::from),
+            maximized: matches!(bounds, WindowBounds::Maximized(_)),
+            files: self.files.as_ref().map(|files| {
+                let folder = files.read(cx).folder.clone();
+                (folder, self.files_width.into(), self.files_shown)
+            }),
+            focused: panes.iter().position(|p| *p == self.focused).unwrap_or(0),
+            layout: layout(self, &self.layout, cx),
+        }
+    }
+
+    fn restore(&mut self, from: state::Window, window: &mut Window, cx: &mut Context<Self>) {
+        self.panes.clear();
+        self.layout = self.restore_layout(from.layout, window, cx);
+        // A pane whose files are all gone goes too.
+        for id in self.layout.panes() {
+            self.drop_empty(id);
+        }
+        let panes = self.layout.panes();
+        self.focused = panes[from.focused.min(panes.len() - 1)];
+        if let Some((folder, width, shown)) = from.files.filter(|(f, ..)| f.is_dir()) {
+            self.files_width = px(width.clamp(140., 600.));
+            self.set_folder(folder, window, cx);
+            self.files_shown = shown;
+        }
+        if !self.pane().tabs.is_empty() {
+            self.show_again(window, cx);
+        }
+    }
+
+    fn restore_layout(
+        &mut self,
+        layout: Layout,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Node {
+        match layout {
+            Layout::Pane { active, tabs } => {
+                let id = self.next_pane;
+                self.next_pane += 1;
+                self.panes.insert(id, Pane::default());
+                self.focused = id;
+                let mut front = None;
+                for (at, tab) in tabs.into_iter().enumerate() {
+                    // A file that is gone isn't begun anew.
+                    let document = tab
+                        .path
+                        .is_file()
+                        .then(|| Document::open(tab.path.clone(), cx));
+                    let Some(Ok(document)) = document else {
+                        continue;
+                    };
+                    let editor = self.add(id, document, window, cx).entity_id();
+                    self.put_back(&tab, window, cx);
+                    if at == active {
+                        front = Some(editor);
+                    }
+                }
+                let front = front.and_then(|f| self.find(f));
+                self.pane_mut(id).active = front.map_or(0, |(_, at)| at);
+                Node::Pane(id)
+            }
+            Layout::Split { across, parts } => Node::Split {
+                across,
+                parts: parts
+                    .into_iter()
+                    .map(|(share, part)| (share, self.restore_layout(part, window, cx)))
+                    .collect(),
+            },
+        }
+    }
+
+    /// Puts the tab in front back to how it was.
+    fn put_back(&mut self, tab: &state::Tab, window: &mut Window, cx: &mut Context<Self>) {
+        let pane = self.pane_mut(self.focused);
+        let active = pane.active;
+        pane.tabs[active].pinned = tab.pinned;
+        let selection = crate::buffer::Selection {
+            anchor: tab.anchor,
+            head: tab.head,
+        };
+        self.editor().clone().update(cx, |editor, cx| {
+            if let Some(mode) = commands::named(&tab.mode) {
+                editor.run(mode, window, cx);
+            }
+            editor.start_at(selection, tab.top, cx);
+        });
+    }
+
+    /// Brings back what wasn't saved when annie last ended all at once.
+    pub fn recover(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut names = Vec::new();
+        for (at, path, text) in state::recovered() {
+            match path {
+                Some(path) if !self.open(path.clone(), window, cx) => continue,
+                Some(_) => {}
+                None => self.new_file(window, cx),
+            }
+            let document = self.document(cx);
+            document.update(cx, |document, cx| document.recover(&text, at, cx));
+            let document = document.read(cx);
+            if document.buffer.is_dirty() {
+                names.push(document.name());
+            }
+        }
+        if !names.is_empty() {
+            let names = names.join(", ");
+            self.tell(format!("Brought back what wasn't saved: {names}"), cx);
+        }
+    }
+
+    // ---- the Files panel
+
+    fn set_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.files_shown = true;
+        if let Some(files) = &self.files {
+            return files.update(cx, |files, cx| files.set_folder(folder, cx));
+        }
+        let files = cx.new(|cx| Files::new(folder, cx));
+        cx.subscribe_in(&files, window, |this, _, event, window, cx| {
+            use files::Event::*;
+            match event {
+                Open(path) => {
+                    this.open(path.clone(), window, cx);
+                }
+                OpenBeside(path) => {
+                    let pane = this.new_pane(true);
+                    let document = Document::open(path.clone(), cx);
+                    match document {
+                        Ok(document) => {
+                            this.add(pane, document, window, cx);
+                            this.show(pane, 0, window, cx);
+                        }
+                        Err(error) => {
+                            this.drop_empty(pane);
+                            this.tell(error, cx);
+                        }
+                    }
+                }
+                Moved(from, to) => {
+                    for document in document::all(cx) {
+                        let path = document.read(cx).path.clone();
+                        let Some(rest) = path.as_ref().and_then(|p| p.strip_prefix(from).ok())
+                        else {
+                            continue;
+                        };
+                        let to = match rest.as_os_str().is_empty() {
+                            true => to.clone(),
+                            false => to.join(rest),
+                        };
+                        document.update(cx, |document, cx| document.moved(to, cx));
+                    }
+                    this.shown(window, cx);
+                }
+                Tell(what) => this.tell(what.clone(), cx),
+                Menu(at, items) => this.show_menu(*at, items, window, cx),
+                Leave => this.show_again(window, cx),
+            }
+        })
+        .detach();
+        self.files = Some(files);
+    }
+
+    fn open_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_folder(folder, window, cx);
+        if !self.pane().tabs.is_empty() {
+            self.shown(window, cx);
+        }
+    }
+
+    fn toggle_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.files_shown {
+            self.files_shown = false;
+            return self.show_again(window, cx);
+        }
+        self.files_shown = true;
+        if self.files.is_none() {
+            let path = self.document(cx).read(cx).path.clone();
+            let folder = path.as_deref().and_then(Path::parent).map(Path::to_owned);
+            let folder = folder.or_else(std::env::home_dir).unwrap_or_default();
+            self.open_folder(folder, window, cx);
+        }
+        if let Some(files) = &self.files {
+            window.focus(&files.focus_handle(cx), cx);
+        }
+        cx.notify();
+    }
+
+    // ---- lists and menus
+
+    fn pick(
+        &mut self,
+        picker: Entity<Picker>,
+        what: Pick,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.subscribe_in(&picker, window, |this, _, event, window, cx| match event {
+            picker::Event::Over(_) => {}
+            picker::Event::Cancelled => {
+                this.picker = None;
+                this.show_again(window, cx);
+            }
+            picker::Event::Chosen(at) => {
+                let Some((_, what)) = this.picker.take() else {
+                    return;
+                };
+                this.show_again(window, cx);
+                match what {
+                    Pick::Recent(paths) => {
+                        this.open(paths[*at].clone(), window, cx);
+                    }
+                }
+            }
+        })
+        .detach();
+        window.focus(&picker.focus_handle(cx), cx);
+        self.picker = Some((picker, what));
+        cx.notify();
+    }
+
+    fn pick_recent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let front = self.document(cx).read(cx).path.clone();
+        let mut paths = state::recent();
+        paths.retain(|p| Some(p) != front.as_ref() && p.is_file());
+        let choices = paths.iter().map(|path| Choice {
+            title: path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into(),
+            detail: short(path.parent().unwrap_or(path)),
+            keys: String::new(),
+        });
+        let choices = choices.collect();
+        let picker = cx.new(|cx| {
+            let none = "No other file was open lately";
+            Picker::new("Open a recent file", none, choices, 0, cx)
+        });
+        self.pick(picker, Pick::Recent(paths), window, cx);
+    }
+
+    fn show_menu(
+        &mut self,
+        at: gpui::Point<Pixels>,
+        items: &Items,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let items = items.iter().map(|item| {
+            item.as_ref().map(|item| menu::Item {
+                label: item.label.clone(),
+                keys: item.keys.clone(),
+                act: item.act.clone(),
+            })
+        });
+        let items = items.collect();
+        let menu = cx.new(|cx| Menu::new(at, items, cx));
+        let before = window.focused(cx);
+        cx.subscribe_in(
+            &menu,
+            window,
+            move |this, _, _: &menu::Closed, window, cx| {
+                this.menu = None;
+                match &before {
+                    Some(before) => window.focus(before, cx),
+                    None => this.show_again(window, cx),
+                }
+                cx.notify();
+            },
+        )
+        .detach();
+        window.focus(&menu.focus_handle(cx), cx);
+        self.menu = Some(menu);
+        cx.notify();
+    }
+
+    fn tab_menu(
+        &mut self,
+        editor: EntityId,
+        at: gpui::Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((pane, tab)) = self.find(editor) else {
+            return;
+        };
+        self.show(pane, tab, window, cx);
+        let command = |c: Command| {
+            let info = commands::info(c);
+            let act = move |w: &mut Window, cx: &mut App| w.dispatch_action(Box::new(Run(c)), cx);
+            let mut item = menu::item(info.title, act);
+            if let Some(item) = &mut item {
+                item.keys = commands::keys(c).into();
+            }
+            item
+        };
+        let mut pin = command(Command::PinTab);
+        if self.panes[&pane].tabs[tab].pinned
+            && let Some(pin) = &mut pin
+        {
+            pin.label = "Unpin tab".into();
+        }
+        let mut items = vec![
+            command(Command::Close),
+            command(Command::CloseOthers),
+            command(Command::Reopen),
+            None,
+            pin,
+            command(Command::SplitRight),
+            command(Command::SplitDown),
+        ];
+        let path = self.document(cx).read(cx).path.clone();
+        if let Some(path) = path {
+            let path = path.to_string_lossy().into_owned();
+            items.push(None);
+            items.push(menu::item("Copy path", move |_, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(path.clone()))
+            }));
+        }
+        self.show_menu(at, &items, window, cx);
     }
 
     /// Says something at the foot of the window for a while.
@@ -176,17 +821,21 @@ impl Workspace {
         cx.notify();
     }
 
-    fn ask_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn ask_open(&mut self, folder: bool, window: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: true,
+            files: !folder,
+            directories: folder,
+            multiple: !folder,
             prompt: None,
         });
         cx.spawn_in(window, async move |this, cx| {
             let answer = paths.await;
             let _ = this.update_in(cx, |this, window, cx| match answer {
-                Ok(Ok(Some(paths))) => paths.into_iter().for_each(|p| this.open(p, window, cx)),
+                Ok(Ok(Some(paths))) => {
+                    for path in paths {
+                        this.open(path, window, cx);
+                    }
+                }
                 Ok(Err(error)) => this.tell(format!("Files can't be chosen: {error}"), cx),
                 _ => {}
             });
@@ -194,26 +843,26 @@ impl Workspace {
         .detach();
     }
 
-    /// Saves a tab, asking for a name if it has none or `anew`. True once it is saved.
+    /// Saves a document, asking for a name if it has none or `anew`. True once it is saved.
     fn save(
         &mut self,
-        tab: Entity<Editor>,
+        document: Entity<Document>,
         anew: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Task<bool> {
-        let document = tab.read(cx).document.clone();
         let path = document.read(cx).path.clone();
         let ask = match (&path, anew) {
             (Some(_), false) => None,
             _ => {
                 let folder = path.as_deref().and_then(Path::parent).map(Path::to_owned);
-                let folder = folder.or_else(std::env::home_dir).unwrap_or_default();
+                let panel = self.files.as_ref().map(|f| f.read(cx).folder.clone());
+                let folder = folder.or(panel).or_else(std::env::home_dir);
                 let mut name = document.read(cx).name();
                 if path.is_none() {
                     name.push_str(".md");
                 }
-                Some(cx.prompt_for_new_path(&folder, Some(&name)))
+                Some(cx.prompt_for_new_path(&folder.unwrap_or_default(), Some(&name)))
             }
         };
         cx.spawn_in(window, async move |this, cx| {
@@ -230,37 +879,62 @@ impl Workspace {
                 },
             };
             let Some(path) = path else { return false };
-            let saved = document
-                .update(cx, |document, cx| document.save(path, cx))
-                .await;
+            let to = path.clone();
+            let saving = cx.update(|_, cx| {
+                let other = document::find(&path, cx).filter(|other| *other != document);
+                match other {
+                    Some(other) => {
+                        let name = other.read(cx).name();
+                        let why = "is open already. Close it to write over it";
+                        Task::ready(Err(format!("{name} {why}")))
+                    }
+                    None => document.update(cx, |document, cx| document.save(path, cx)),
+                }
+            });
+            let Ok(saving) = saving else { return false };
+            let saved = saving.await;
             let _ = this.update_in(cx, |this, window, cx| match &saved {
-                Ok(()) => this.show(this.active, window, cx),
+                Ok(()) => {
+                    state::opened(&to);
+                    this.shown(window, cx)
+                }
                 Err(error) => this.tell(error.clone(), cx),
             });
             saved.is_ok()
         })
     }
 
-    /// The tabs whose file nothing else shows and has changes that aren't saved.
-    fn unsaved(&self, leave: Leave, cx: &App) -> Vec<Entity<Editor>> {
-        let tabs = match leave {
-            Leave::Tab => &self.tabs[self.active..=self.active],
-            Leave::Window => &self.tabs[..],
+    /// The documents with changes that aren't saved, and that nothing will show any more.
+    fn unsaved(&self, leave: &Leave, cx: &mut Context<Self>) -> Vec<Entity<Document>> {
+        let mut going = match leave {
+            Leave::Annie => document::all(cx),
+            Leave::Window => self.documents(cx),
+            Leave::Tabs(tabs) => {
+                let (go, stay): (Vec<_>, Vec<_>) =
+                    self.editors().partition(|e| tabs.contains(&e.entity_id()));
+                let shown = |document: &Entity<Document>| {
+                    stay.iter().any(|e| e.read(cx).document == *document)
+                };
+                let mut going: Vec<_> = go.iter().map(|e| e.read(cx).document.clone()).collect();
+                going.retain(|d| !shown(d));
+                going
+            }
         };
-        let dirty = |tab: &&Entity<Editor>| tab.read(cx).document.read(cx).buffer.is_dirty();
-        tabs.iter().filter(dirty).cloned().collect()
+        if *leave != Leave::Annie {
+            let elsewhere = windows::shown_beside(cx.entity_id(), cx);
+            going.retain(|d| !elsewhere.contains(d));
+        }
+        going.retain(|d| d.read(cx).buffer.is_dirty());
+        going
     }
 
     /// Leaves, or asks first if that would lose something.
     fn leave(&mut self, leave: Leave, window: &mut Window, cx: &mut Context<Self>) {
-        let unsaved = self.unsaved(leave, cx);
+        let unsaved = self.unsaved(&leave, cx);
         if unsaved.is_empty() {
             return self.left(leave, window, cx);
         }
-        let names: Vec<String> = unsaved
-            .iter()
-            .map(|tab| tab.read(cx).document.read(cx).name())
-            .collect();
+        let names: Vec<String> = unsaved.iter().map(|d| d.read(cx).name()).collect();
         let title = match &names[..] {
             [name] => format!("Save {name}?"),
             _ => format!("Save {} files?", names.len()),
@@ -282,44 +956,82 @@ impl Workspace {
     }
 
     fn left(&mut self, leave: Leave, window: &mut Window, cx: &mut Context<Self>) {
-        if leave == Leave::Tab && self.tabs.len() > 1 {
-            self.tabs.remove(self.active);
-            return self.show(self.active, window, cx);
+        // What isn't saved by now was given up.
+        for document in self.unsaved(&leave, cx) {
+            document.update(cx, |document, _| document.forget());
         }
-        self.leaving = true;
-        window.remove_window();
+        let tabs = match leave {
+            Leave::Tabs(tabs) => tabs,
+            Leave::Window => {
+                self.leaving = true;
+                windows::closing(self.state(window, cx), cx.entity_id(), cx);
+                return window.remove_window();
+            }
+            Leave::Annie => return cx.defer(windows::quit),
+        };
+        for tab in tabs {
+            let Some((id, at)) = self.find(tab) else {
+                continue;
+            };
+            let state = self.tab_state(&self.panes[&id].tabs[at], cx);
+            self.closed.extend(state);
+            let pane = self.pane_mut(id);
+            pane.tabs.remove(at);
+            pane.active -= (at < pane.active) as usize;
+            self.drop_empty(id);
+        }
+        match self.pane().tabs.is_empty() {
+            true => {
+                self.untitled = 0;
+                self.new_file(window, cx)
+            }
+            false => self.show_again(window, cx),
+        }
+    }
+
+    /// Closes a tab; the last one leaves an empty page, and an empty page closes the window.
+    fn close(&mut self, editor: EntityId, window: &mut Window, cx: &mut Context<Self>) {
+        let last = self.editors().count() == 1 && self.document(cx).read(cx).is_blank();
+        match last {
+            true => self.leave(Leave::Window, window, cx),
+            false => self.leave(Leave::Tabs(vec![editor]), window, cx),
+        }
     }
 
     fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.leaving || self.unsaved(Leave::Window, cx).is_empty() {
-            return true;
+        if !self.leaving && !self.unsaved(&Leave::Window, cx).is_empty() {
+            self.leave(Leave::Window, window, cx);
+            return false;
         }
-        self.leave(Leave::Window, window, cx);
-        false
+        if !self.leaving {
+            self.leaving = true;
+            windows::closing(self.state(window, cx), cx.entity_id(), cx);
+        }
+        true
     }
 
     /// Yes saves, no doesn't, and None stays.
     fn answer(&mut self, save: Option<bool>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(dialog) = self.dialog.take() else {
+        let Some(Dialog { leave, .. }) = self.dialog.take() else {
             return;
         };
-        self.show(self.active, window, cx);
+        self.show_again(window, cx);
         match save {
             None => {}
-            Some(false) => self.left(dialog.leave, window, cx),
+            Some(false) => self.left(leave, window, cx),
             Some(true) => {
-                let unsaved = self.unsaved(dialog.leave, cx);
+                let unsaved = self.unsaved(&leave, cx);
                 cx.spawn_in(window, async move |this, cx| {
-                    for tab in unsaved {
-                        let save = this
-                            .update_in(cx, |this, window, cx| this.save(tab, false, window, cx));
+                    for document in unsaved {
+                        let save = this.update_in(cx, |this, window, cx| {
+                            this.save(document, false, window, cx)
+                        });
                         let Ok(save) = save else { return };
                         if !save.await {
                             return;
                         }
                     }
-                    let _ =
-                        this.update_in(cx, |this, window, cx| this.left(dialog.leave, window, cx));
+                    let _ = this.update_in(cx, |this, window, cx| this.left(leave, window, cx));
                 })
                 .detach();
             }
@@ -340,9 +1052,9 @@ impl Workspace {
     }
 
     pub fn themed(&mut self, cx: &mut Context<Self>) {
-        for tab in &self.tabs {
-            tab.update(cx, |tab, cx| {
-                tab.forget_layout();
+        for editor in self.editors() {
+            editor.update(cx, |editor, cx| {
+                editor.forget_layout();
                 cx.notify();
             });
         }
@@ -358,23 +1070,67 @@ impl Workspace {
             }
             return;
         }
+        if self.picker.take().is_some() | self.menu.take().is_some() {
+            self.show_again(window, cx);
+        }
+        let front = self.editor().entity_id();
+        let (pane, at) = (self.focused, self.pane().active);
+        let count = self.pane().tabs.len();
         match command {
             New => self.new_file(window, cx),
-            Open => self.ask_open(window, cx),
+            NewWindow => cx.defer(windows::new),
+            Open => self.ask_open(false, window, cx),
+            OpenFolder => self.ask_open(true, window, cx),
+            Recent => self.pick_recent(window, cx),
             Save | SaveAs => self
-                .save(self.editor().clone(), command == SaveAs, window, cx)
+                .save(self.document(cx), command == SaveAs, window, cx)
                 .detach(),
             SaveAll => {
-                for tab in self.unsaved(Leave::Window, cx) {
-                    self.save(tab, false, window, cx).detach();
+                for document in self.unsaved(&Leave::Annie, cx) {
+                    self.save(document, false, window, cx).detach();
                 }
             }
-            Close => self.leave(Leave::Tab, window, cx),
-            Quit => self.leave(Leave::Window, window, cx),
-            NextTab => self.show((self.active + 1) % self.tabs.len(), window, cx),
-            PreviousTab => {
-                let count = self.tabs.len();
-                self.show((self.active + count - 1) % count, window, cx)
+            Close => self.close(front, window, cx),
+            CloseOthers => {
+                let others = self.pane().tabs.iter().filter(|t| !t.pinned);
+                let others = others.map(|t| t.editor.entity_id());
+                let others = others.filter(|id| *id != front).collect();
+                self.leave(Leave::Tabs(others), window, cx)
+            }
+            Reopen => self.reopen(window, cx),
+            CloseWindow => self.leave(Leave::Window, window, cx),
+            Quit => self.leave(Leave::Annie, window, cx),
+            NextTab => self.show(pane, (at + 1) % count, window, cx),
+            PreviousTab => self.show(pane, (at + count - 1) % count, window, cx),
+            TabLeft => self.move_tab(front, pane, at.saturating_sub(1), window, cx),
+            TabRight => self.move_tab(front, pane, (at + 2).min(count), window, cx),
+            PinTab => self.pin(front, cx),
+            SplitRight => self.split(true, window, cx),
+            SplitDown => self.split(false, window, cx),
+            NextPane => self.next_pane(1, window, cx),
+            PreviousPane => self.next_pane(self.panes.len() - 1, window, cx),
+            EvenPanes => {
+                self.layout.even();
+                cx.notify();
+            }
+            OnlyPane => self.only_pane(window, cx),
+            Files => self.toggle_files(window, cx),
+            Autosave => {
+                let settings = cx.global_mut::<Settings>();
+                settings.autosave ^= true;
+                let on = settings.autosave;
+                self.tell(
+                    if on {
+                        "Autosave is on"
+                    } else {
+                        "Autosave is off"
+                    },
+                    cx,
+                );
+            }
+            ForgetSession => {
+                windows::forget_session(cx);
+                self.tell("annie starts empty the next time", cx);
             }
             NextTheme => self.change_theme(1, cx),
             PreviousTheme => self.change_theme(-1, cx),
@@ -384,14 +1140,26 @@ impl Workspace {
 
     // ---- what is drawn
 
-    fn tab(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn tab(&self, id: usize, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.global::<Theme>();
         let (text, muted, hover) = (theme.text, theme.muted, theme.hover);
-        let document = self.tabs[index].read(cx).document.read(cx);
+        let accent = theme.accent;
+        let pane = &self.panes[&id];
+        let tab = &pane.tabs[index];
+        let editor = tab.editor.entity_id();
+        let document = tab.editor.read(cx).document.read(cx);
         let (name, dirty) = (document.name(), document.buffer.is_dirty());
-        let active = index == self.active;
+        let active = index == pane.active;
+        let bright = active && id == self.focused;
+        let ghost = SharedString::from(name.clone());
+        let icon = match (dirty, tab.pinned) {
+            (true, _) => "icons/dot.svg",
+            (_, true) => "icons/pin.svg",
+            _ => "icons/close.svg",
+        };
+        let pinned = tab.pinned;
         div()
-            .id(("tab", index))
+            .id(("tab", editor))
             .group("tab")
             .occlude()
             .flex()
@@ -404,13 +1172,13 @@ impl Workspace {
             .min_w(px(0.))
             .rounded(px(7.))
             .text_size(px(12.5))
-            .text_color(if active { text } else { muted })
+            .text_color(if bright { text } else { muted })
             .when(active, |d| d.bg(hover))
             .when(!active, |d| d.hover(move |d| d.text_color(text)))
             .child(div().truncate().child(name))
             .child(
                 div()
-                    .id(("close", index))
+                    .id(("close", editor))
                     .flex_none()
                     .size(px(18.))
                     .rounded(px(5.))
@@ -420,48 +1188,71 @@ impl Workspace {
                     .hover(move |d| d.bg(hover))
                     .child(
                         svg()
-                            .path(if dirty {
-                                "icons/dot.svg"
-                            } else {
-                                "icons/close.svg"
-                            })
-                            .size(px(13.))
-                            .text_color(if active || dirty {
-                                muted
-                            } else {
-                                muted.opacity(0.)
+                            .path(icon)
+                            .size(px(12.5))
+                            .text_color(match active || dirty || pinned {
+                                true => muted,
+                                false => muted.opacity(0.),
                             })
                             .group_hover("tab", move |s| s.text_color(muted)),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
-                        this.show(index, window, cx);
-                        this.leave(Leave::Tab, window, cx);
+                        match pinned {
+                            true => this.pin(editor, cx),
+                            false => this.close(editor, window, cx),
+                        }
                     })),
             )
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, _, window, cx| this.show(index, window, cx)),
+                cx.listener(move |this, _, window, cx| this.show(id, index, window, cx)),
             )
             .on_mouse_down(
                 MouseButton::Middle,
-                cx.listener(move |this, _, window, cx| {
-                    this.show(index, window, cx);
-                    this.leave(Leave::Tab, window, cx);
+                cx.listener(move |this, _, window, cx| this.close(editor, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    this.tab_menu(editor, event.position, window, cx)
+                }),
+            )
+            .on_drag(DraggedTab(editor), move |_, _, _, cx| {
+                let name = ghost.clone();
+                cx.new(|_| Ghost(name))
+            })
+            .drag_over::<DraggedTab>(move |d, _, _, _| d.bg(accent.opacity(0.18)))
+            .on_drop(
+                cx.listener(move |this, DraggedTab(tab): &DraggedTab, window, cx| {
+                    cx.stop_propagation();
+                    // To the left of this one from the right, and to its right from the left.
+                    let after = this.find(*tab).is_some_and(|(p, at)| p == id && at < index);
+                    this.move_tab(*tab, id, index + after as usize, window, cx);
                 }),
             )
             .into_any_element()
     }
 
+    fn tabs(&self, id: usize, cx: &mut Context<Self>) -> gpui::Div {
+        let count = self.panes[&id].tabs.len();
+        div()
+            .flex()
+            .min_w(px(0.))
+            .gap(px(2.))
+            .children((0..count).map(|i| self.tab(id, i, cx)))
+    }
+
+    /// Whether the tabs are in the title bar. With several panes each has its own.
+    fn tabs_above(&self) -> bool {
+        self.panes.len() == 1 && self.pane().tabs.len() > 1
+    }
+
     /// What is in the middle of the title bar: the file's name, or a tab for each.
     fn title(&self, cx: &mut Context<Self>) -> AnyElement {
-        if self.tabs.len() > 1 {
-            return div()
-                .flex()
-                .min_w(px(0.))
-                .gap(px(2.))
-                .children((0..self.tabs.len()).map(|i| self.tab(i, cx)))
-                .into_any_element();
+        if self.tabs_above() {
+            return self.tabs(self.focused, cx).into_any_element();
         }
         let document = self.document(cx);
         let document = document.read(cx);
@@ -478,10 +1269,239 @@ impl Workspace {
                 d.child(
                     svg()
                         .path("icons/dot.svg")
-                        .size(px(13.))
+                        .size(px(12.5))
                         .text_color(theme.accent),
                 )
             })
+            .into_any_element()
+    }
+
+    /// Asks which stays, when another program changed a file that has changes here too.
+    fn conflict(&self, document: &Entity<Document>, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.global::<Theme>();
+        let (hover, line, accent) = (theme.hover, theme.line, theme.accent);
+        let button = |label: &'static str, theirs: bool, cx: &mut Context<Self>| {
+            let document = document.clone();
+            div()
+                .id(label)
+                .flex_none()
+                .px(px(10.))
+                .py(px(4.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .hover(move |d| d.bg(hover))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .child(label)
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    document.update(cx, |document, cx| document.choose(theirs, cx))
+                }))
+        };
+        let name = document.read(cx).name();
+        div()
+            .flex_none()
+            .px(px(16.))
+            .py(px(6.))
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .bg(accent.opacity(0.1))
+            .border_b_1()
+            .border_color(line)
+            .text_size(px(12.5))
+            .child(div().flex_1().min_w_0().child(format!(
+                "{name} was changed by another program, and here too."
+            )))
+            .child(button("Keep mine", false, cx))
+            .child(button("Take theirs", true, cx))
+            .into_any_element()
+    }
+
+    fn node(&self, node: &Node, way: &[usize], cx: &mut Context<Self>) -> AnyElement {
+        let (across, parts) = match node {
+            Node::Pane(id) => return self.pane_view(*id, cx),
+            Node::Split { across, parts } => (*across, parts),
+        };
+        let line = cx.global::<Theme>().line;
+        let whole: f32 = parts.iter().map(|(share, _)| share).sum();
+        let mut children = Vec::new();
+        for (at, (share, part)) in parts.iter().enumerate() {
+            if at > 0 {
+                let sizing = Sizing::Split(way.to_owned(), at - 1);
+                children.push(self.divider(across, sizing, line, cx));
+            }
+            let way = [way, &[at]].concat();
+            let part = div()
+                .flex_basis(relative(share / whole))
+                .flex_grow(1.)
+                .flex_shrink(1.)
+                .min_w_0()
+                .min_h_0()
+                .overflow_hidden()
+                .child(self.node(part, &way, cx));
+            children.push(part.into_any_element());
+        }
+        let (splits, way) = (self.splits.clone(), way.to_owned());
+        div()
+            .size_full()
+            .relative()
+            .flex()
+            .when(!across, |d| d.flex_col())
+            .child(
+                canvas(
+                    move |bounds, _, _| {
+                        splits.borrow_mut().insert(way.clone(), bounds);
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
+            .children(children)
+            .into_any_element()
+    }
+
+    /// A thin line, with more room around it to take hold of.
+    fn divider(
+        &self,
+        across: bool,
+        sizing: Sizing,
+        line: gpui::Hsla,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let held = self.sizing.as_ref() == Some(&sizing);
+        let accent = cx.global::<Theme>().accent;
+        let grip = div()
+            .id("grip")
+            .absolute()
+            .occlude()
+            .map(|d| match across {
+                true => d
+                    .top_0()
+                    .left(px(-4.))
+                    .w(px(9.))
+                    .h_full()
+                    .cursor_col_resize(),
+                false => d
+                    .left_0()
+                    .top(px(-4.))
+                    .h(px(9.))
+                    .w_full()
+                    .cursor_row_resize(),
+            })
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| {
+                    this.sizing = Some(sizing.clone());
+                    cx.notify();
+                }),
+            );
+        div()
+            .relative()
+            .flex_none()
+            .map(|d| match across {
+                true => d.w(px(1.)).h_full(),
+                false => d.h(px(1.)).w_full(),
+            })
+            .bg(if held { accent } else { line })
+            .child(gpui::deferred(grip))
+            .into_any_element()
+    }
+
+    fn size_to(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        if event.pressed_button != Some(MouseButton::Left) {
+            self.sizing = None;
+            return cx.notify();
+        }
+        let splits = self.splits.borrow();
+        match self.sizing.clone() {
+            Some(Sizing::Files) => {
+                let left = splits.get(&vec![usize::MAX]).map_or(px(0.), |b| b.left());
+                self.files_width = (event.position.x - left).clamp(px(140.), px(600.));
+            }
+            Some(Sizing::Split(way, at)) => {
+                let Some(bounds) = splits.get(&way).copied() else {
+                    return;
+                };
+                let across = way.iter().try_fold(&self.layout, |node, at| match node {
+                    Node::Split { parts, .. } => parts.get(*at).map(|(_, n)| n),
+                    Node::Pane(_) => None,
+                });
+                let across = matches!(across, Some(Node::Split { across: true, .. }));
+                let Some(parts) = self.layout.at(&way).filter(|p| at + 1 < p.len()) else {
+                    return;
+                };
+                let (from, whole) = match across {
+                    true => (event.position.x - bounds.left(), bounds.size.width),
+                    false => (event.position.y - bounds.top(), bounds.size.height),
+                };
+                let sum: f32 = parts.iter().map(|(s, _)| s).sum();
+                let before: f32 = parts[..at].iter().map(|(s, _)| s).sum();
+                let both = parts[at].0 + parts[at + 1].0;
+                let least = (120. / f32::from(whole) * sum).min(both / 2.);
+                let share = f32::from(from) / f32::from(whole) * sum - before;
+                parts[at].0 = share.clamp(least, both - least);
+                parts[at + 1].0 = both - parts[at].0;
+            }
+            None => return,
+        }
+        cx.notify();
+    }
+
+    fn pane_view(&self, id: usize, cx: &mut Context<Self>) -> AnyElement {
+        let pane = &self.panes[&id];
+        let Some(tab) = pane.tabs.get(pane.active) else {
+            return div().into_any_element();
+        };
+        let document = tab.editor.read(cx).document.clone();
+        let strip = (self.panes.len() > 1).then(|| {
+            div()
+                .flex_none()
+                .h(px(34.))
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .overflow_hidden()
+                .child(self.tabs(id, cx))
+                .on_drop(
+                    cx.listener(move |this, DraggedTab(tab): &DraggedTab, window, cx| {
+                        this.move_tab(*tab, id, usize::MAX / 2, window, cx)
+                    }),
+                )
+        });
+        let conflict = document.read(cx).theirs.is_some();
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .children(strip)
+            .when(conflict, |d| d.child(self.conflict(&document, cx)))
+            .child(div().flex_1().min_h_0().child(tab.editor.clone()))
+            .into_any_element()
+    }
+
+    fn files_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.global::<Theme>();
+        let (hover, text, muted) = (theme.hover, theme.text, theme.muted);
+        let shown = self.files_shown;
+        div()
+            .id("files-button")
+            .group("files-button")
+            .occlude()
+            .ml(px(6.))
+            .size(px(30.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(6.))
+            .hover(move |d| d.bg(hover))
+            .child(
+                svg()
+                    .path("icons/files.svg")
+                    .size(px(16.))
+                    .text_color(if shown { text } else { muted })
+                    .group_hover("files-button", move |s| s.text_color(text)),
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.toggle_files(window, cx)))
             .into_any_element()
     }
 
@@ -539,7 +1559,7 @@ impl Workspace {
                     )
                     .child(
                         div()
-                            .text_size(px(13.))
+                            .text_size(px(12.5))
                             .line_height(px(20.))
                             .text_color(theme.muted)
                             .child(dialog.detail.clone()),
@@ -550,7 +1570,7 @@ impl Workspace {
                             .justify_end()
                             .gap(px(6.))
                             .mt(px(12.))
-                            .text_size(px(13.))
+                            .text_size(px(12.5))
                             .child(button("Cancel", false, None, cx))
                             .child(button("Don't save", false, Some(false), cx))
                             .child(button("Save", true, Some(true), cx)),
@@ -583,7 +1603,7 @@ impl Workspace {
                     .border_1()
                     .border_color(theme.line)
                     .shadow_md()
-                    .text_size(px(13.))
+                    .text_size(px(12.5))
                     .child(text),
             )
             .with_animation(
@@ -595,6 +1615,16 @@ impl Workspace {
     }
 }
 
+/// A path, from the home folder if it is in there.
+fn short(path: &Path) -> String {
+    let home = std::env::home_dir();
+    match home.and_then(|home| path.strip_prefix(home).ok().map(Path::to_owned)) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
+        Some(rest) => Path::new("~").join(rest).display().to_string(),
+        None => path.display().to_string(),
+    }
+}
+
 impl Focusable for Workspace {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
         self.editor().focus_handle(cx)
@@ -603,19 +1633,73 @@ impl Focusable for Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let line = cx.global::<Theme>().line;
+        let layout = self.layout.clone();
+        let mut row = div().size_full().flex();
+        if let Some(files) = self.files.as_ref().filter(|_| self.files_shown) {
+            let splits = self.splits.clone();
+            let place = canvas(
+                move |bounds, _, _| {
+                    splits.borrow_mut().insert(vec![usize::MAX], bounds);
+                },
+                |_, _, _, _| {},
+            );
+            row = row
+                .child(
+                    div()
+                        .relative()
+                        .w(self.files_width)
+                        .h_full()
+                        .flex_none()
+                        .child(place.absolute().size_full())
+                        .child(files.clone()),
+                )
+                .child(self.divider(true, Sizing::Files, line, cx));
+        }
         let page = div()
             .size_full()
             .relative()
             .track_focus(&self.focus)
-            .child(self.editor().clone())
+            .child(
+                row.child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .child(self.node(&layout, &[], cx)),
+                ),
+            )
+            .when_some(self.picker.as_ref(), |d, (picker, _)| {
+                d.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .px(px(24.))
+                        .pt(px(46.))
+                        .flex()
+                        .items_start()
+                        .justify_center()
+                        .child(picker.clone())
+                        .with_animation(
+                            "picker",
+                            Animation::new(Duration::from_millis(110))
+                                .with_easing(ease_out_quint()),
+                            |d, t| d.opacity(t),
+                        ),
+                )
+            })
             .when_some(self.notice.as_ref().map(|n| n.0.clone()), |d, text| {
                 d.child(self.notice(text, cx))
             })
             .when_some(self.dialog.as_ref(), |d, dialog| {
                 d.child(self.dialog(dialog, cx))
             })
+            .children(self.menu.clone())
             .into_any_element();
         let title = self.title(cx);
+        let left = self.files_button(cx);
         div()
             .size_full()
             .key_context("Annie")
@@ -628,6 +1712,39 @@ impl Render for Workspace {
                     this.answer(None, window, cx);
                 }
             }))
-            .child(shell::shell(title, self.tabs.len() > 1, page, window, cx))
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
+                for path in paths.paths() {
+                    this.open(path.clone(), window, cx);
+                }
+            }))
+            .when(self.sizing.is_some(), |d| {
+                let this = cx.entity();
+                // Heard from the window itself, wherever the pointer goes.
+                let follow = move |_, _, window: &mut Window, _: &mut App| {
+                    let (moved, released) = (this.clone(), this.clone());
+                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                        if phase.capture() {
+                            moved.update(cx, |this, cx| this.size_to(event, cx));
+                        }
+                    });
+                    window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
+                        if phase.capture() {
+                            released.update(cx, |this, cx| {
+                                this.sizing = None;
+                                cx.notify();
+                            });
+                        }
+                    });
+                };
+                d.child(canvas(|_, _, _| (), follow).absolute())
+            })
+            .child(shell::shell(
+                left,
+                title,
+                self.tabs_above(),
+                page,
+                window,
+                cx,
+            ))
     }
 }

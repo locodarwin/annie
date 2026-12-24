@@ -31,14 +31,34 @@ macro_rules! commands {
 
 commands! {
     New "new" "New file" ["ctrl-n", "ctrl-t"]
+    NewWindow "new-window" "New window" ["ctrl-shift-n"]
     Open "open" "Open…" ["ctrl-o"]
+    OpenFolder "open-folder" "Open folder…" ["ctrl-shift-o"]
+    Recent "recent" "Open recent…" ["ctrl-r"]
     Save "save" "Save" ["ctrl-s"]
     SaveAs "save-as" "Save as…" ["ctrl-shift-s"]
     SaveAll "save-all" "Save all" ["ctrl-alt-s"]
+    Autosave "autosave" "Save by itself" []
     Close "close" "Close" ["ctrl-w"]
+    CloseOthers "close-others" "Close others" []
+    Reopen "reopen" "Reopen closed file" ["ctrl-shift-t"]
+    CloseWindow "close-window" "Close window" []
+    Quit "quit" "Quit" ["ctrl-q"]
+    ForgetSession "forget-session" "Forget the session" []
+
     NextTab "next-tab" "Next tab" ["ctrl-tab", "ctrl-pagedown"]
     PreviousTab "previous-tab" "Previous tab" ["ctrl-shift-tab", "ctrl-pageup"]
-    Quit "quit" "Quit" ["ctrl-q"]
+    TabLeft "tab-left" "Move tab left" ["ctrl-shift-pageup"]
+    TabRight "tab-right" "Move tab right" ["ctrl-shift-pagedown"]
+    PinTab "pin-tab" "Pin tab" []
+    SplitRight "split-right" "Split right" ["ctrl-\\"]
+    SplitDown "split-down" "Split down" ["ctrl-shift-\\", "ctrl-|"]
+    NextPane "next-pane" "Next pane" ["f6"]
+    PreviousPane "previous-pane" "Previous pane" ["shift-f6"]
+    EvenPanes "even-panes" "Make panes even" []
+    OnlyPane "only-pane" "Keep one pane" []
+    Files "files" "Files panel" ["ctrl-shift-e"]
+    Rename "rename" "Rename" ["f2"]
 
     Undo "undo" "Undo" ["ctrl-z"]
     Redo "redo" "Redo" ["ctrl-shift-z", "ctrl-y"]
@@ -108,6 +128,46 @@ commands! {
     Delete "delete" "Delete" ["delete"]
     BackspaceWord "backspace-word" "Delete a word back" ["ctrl-backspace"]
     DeleteWord "delete-word" "Delete a word" ["ctrl-delete"]
+}
+
+pub fn info(command: Command) -> &'static Info {
+    let info = ALL.iter().find(|info| info.command == command);
+    info.expect("every command is in the table")
+}
+
+pub fn name(command: Command) -> &'static str {
+    info(command).name
+}
+
+pub fn named(name: &str) -> Option<Command> {
+    let info = ALL.iter().find(|info| info.name == name);
+    info.map(|info| info.command)
+}
+
+/// A command's first key, as people write it: `Ctrl+Shift+S`.
+pub fn keys(command: Command) -> String {
+    let Some(keys) = info(command).keys.first() else {
+        return String::new();
+    };
+    let mut out = String::new();
+    let mut rest = *keys;
+    while let Some((held, after)) = rest.split_once('-').filter(|(_, after)| !after.is_empty()) {
+        let held = match held {
+            "ctrl" => "Ctrl",
+            "shift" => "Shift",
+            "alt" => "Alt",
+            other => other,
+        };
+        out += held;
+        out.push('+');
+        rest = after;
+    }
+    let key = match rest {
+        "pageup" => "Page Up".into(),
+        "pagedown" => "Page Down".into(),
+        key => key[..1].to_uppercase() + &key[1..],
+    };
+    out + &key
 }
 
 pub fn bind(cx: &mut App) {

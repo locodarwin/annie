@@ -4,7 +4,7 @@
 # DESKTOP=sway shows it where the desktop draws the window's frame, as on Omarchy;
 # otherwise annie draws its own. SETTLE is how long to wait, in seconds. DO is what to do
 # first, as shell commands: type <text>, key [ctrl|shift|alt...] <key>, at <x> <y>, click,
-# press, release, scroll <lines>, shot <name>, and annie's window is at 112,0.
+# drag <x> <y> <x> <y>..., scroll <lines>, shot <name>, and annie's window is at 112,0.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ "${1:-}" != inside ]; then
@@ -40,6 +40,7 @@ key() {
 }
 at() { wlrctl pointer move -9000 -9000; wlrctl pointer move "$1" "$2"; sleep 0.05; }
 click() { wlrctl pointer click "${1:-left}"; sleep 0.08; }
+drag() { python3 packaging/drag.py "$@"; }
 scroll() { wlrctl pointer scroll "$(($1 * 15))" 0; sleep 0.1; }
 shot() { sleep 0.25; grim "dist/$1.png"; }
 eval "${DO:-}"

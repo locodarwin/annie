@@ -2,12 +2,15 @@
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use gpui::Context;
+use gpui::{App, AppContext, Context, Entity, EventEmitter, Global, Task, WeakEntity};
 
 use crate::buffer::{Buffer, Edit, Selection};
-use crate::file;
+use crate::file::{self, Stamp};
 use crate::md::Markdown;
+use crate::settings::Settings;
+use crate::state;
 
 pub struct Document {
     /// Changed only through the document, so that the parse keeps up.
@@ -21,25 +24,89 @@ pub struct Document {
     /// The file began with a byte order mark, and gets it back.
     mark: bool,
     untitled: usize,
+    /// The file as it was last read or written here.
+    stamp: Stamp,
+    /// What another program put in the file while there were changes here too.
+    pub theirs: Option<Theirs>,
+    /// The last version that was looked at for the two below.
+    noticed: usize,
+    /// Where the unsaved text is kept in case annie ends all at once, once it is.
+    recovery: Option<PathBuf>,
+    keeping: Option<Task<()>>,
+    autosave: Option<Task<()>>,
+}
+
+pub struct Theirs {
+    pub text: String,
+    mark: bool,
+    stamp: Stamp,
+}
+
+/// Something the user should hear about.
+pub struct Told(pub String);
+
+impl EventEmitter<Told> for Document {}
+
+/// Every document that is open, in any window.
+#[derive(Default)]
+struct Open(Vec<WeakEntity<Document>>);
+
+impl Global for Open {}
+
+pub fn all(cx: &mut App) -> Vec<Entity<Document>> {
+    let open = &mut cx.default_global::<Open>().0;
+    open.retain(|d| d.upgrade().is_some());
+    open.iter().filter_map(WeakEntity::upgrade).collect()
+}
+
+pub fn find(path: &Path, cx: &mut App) -> Option<Entity<Document>> {
+    let real = std::fs::canonicalize(path).ok();
+    all(cx).into_iter().find(|document| {
+        let Some(other) = &document.read(cx).path else {
+            return false;
+        };
+        other == path || real.is_some() && std::fs::canonicalize(other).ok() == real
+    })
 }
 
 impl Document {
-    pub fn untitled(number: usize) -> Self {
+    fn new(text: String, path: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
+        let this = cx.weak_entity();
+        cx.default_global::<Open>().0.push(this);
+        cx.observe_self(Self::changed).detach();
+        cx.on_release(|this, _| this.forget()).detach();
         Document {
-            buffer: Buffer::new(String::new()),
-            markdown: Markdown::new(""),
+            markdown: Markdown::new(&text),
+            buffer: Buffer::new(text),
             parsed: Vec::new(),
             refs_moved: 0,
-            path: None,
+            path,
             mark: false,
-            untitled: number,
+            untitled: 0,
+            stamp: None,
+            theirs: None,
+            noticed: 0,
+            recovery: None,
+            keeping: None,
+            autosave: None,
         }
     }
 
-    /// A file, or a new one under its name if there is none yet.
-    pub fn open(path: PathBuf) -> Result<Self, String> {
+    pub fn untitled(number: usize, cx: &mut Context<Self>) -> Self {
+        let mut document = Self::new(String::new(), None, cx);
+        document.untitled = number;
+        document
+    }
+
+    /// A file, or a new one under its name if there is none yet. One that is open already
+    /// is that one.
+    pub fn open(path: PathBuf, cx: &mut App) -> Result<Entity<Self>, String> {
         let path = std::path::absolute(&path).unwrap_or(path);
-        let (text, mark) = match path.exists() {
+        if let Some(document) = find(&path, cx) {
+            return Ok(document);
+        }
+        let stamp = file::stamp(&path);
+        let (text, mark) = match stamp.is_some() {
             true => file::read(&path)?,
             false => match path.parent().is_none_or(Path::is_dir) {
                 true => Default::default(),
@@ -51,15 +118,12 @@ impl Document {
                 }
             },
         };
-        Ok(Document {
-            markdown: Markdown::new(&text),
-            buffer: Buffer::new(text),
-            parsed: Vec::new(),
-            refs_moved: 0,
-            path: Some(path),
-            mark,
-            untitled: 0,
-        })
+        Ok(cx.new(|cx| {
+            let mut document = Self::new(text, Some(path), cx);
+            document.mark = mark;
+            document.stamp = stamp;
+            document
+        }))
     }
 
     pub fn edit(
@@ -72,6 +136,29 @@ impl Document {
         let from = self.buffer.version();
         self.buffer.edit(changes, before, after, typed);
         self.parse(from);
+    }
+
+    /// Makes the text another, changing only what differs, as one step.
+    pub fn become_text(&mut self, new: &str, cx: &mut Context<Self>) {
+        let old = self.buffer.text();
+        let same = |a: &u8, b: &u8| a == b;
+        let pairs = old.bytes().zip(new.bytes());
+        let mut front = pairs.take_while(|(a, b)| same(a, b)).count();
+        while !old.is_char_boundary(front) || !new.is_char_boundary(front) {
+            front -= 1;
+        }
+        let pairs = old[front..].bytes().rev().zip(new[front..].bytes().rev());
+        let mut back = pairs.take_while(|(a, b)| same(a, b)).count();
+        while !old.is_char_boundary(old.len() - back) || !new.is_char_boundary(new.len() - back) {
+            back -= 1;
+        }
+        let change = (
+            front..old.len() - back,
+            new[front..new.len() - back].to_owned(),
+        );
+        let at = Selection::at(front);
+        self.edit(vec![change], at, at, false);
+        cx.notify();
     }
 
     pub fn undo(&mut self) -> Option<Selection> {
@@ -125,29 +212,231 @@ impl Document {
         self.path.is_none() && self.buffer.len() == 0 && !self.buffer.is_dirty()
     }
 
+    /// Its file is another now, as after a move.
+    pub fn moved(&mut self, to: PathBuf, cx: &mut Context<Self>) {
+        self.path = Some(to);
+        cx.notify();
+    }
+
+    // ---- the disk
+
     /// Saves to `path`, away from the window's thread. Edits made meanwhile stay unsaved.
-    pub fn save(
-        &mut self,
-        path: PathBuf,
-        cx: &mut Context<Self>,
-    ) -> gpui::Task<Result<(), String>> {
+    /// It doesn't replace what another program wrote since the file was read, unless that
+    /// was seen and turned down.
+    pub fn save(&mut self, path: PathBuf, cx: &mut Context<Self>) -> Task<Result<(), String>> {
+        if self.theirs.is_some() && self.path.as_ref() == Some(&path) {
+            let name = self.name();
+            return Task::ready(Err(format!(
+                "{name} was changed by another program too: choose which to keep first"
+            )));
+        }
         let (text, mark) = (self.buffer.text().to_owned(), self.mark);
         let version = self.buffer.version();
         self.buffer.end_step();
+        self.autosave = None;
         let to = path.clone();
-        let write = cx
-            .background_executor()
-            .spawn(async move { file::save(&to, &text, mark) });
+        let known = (self.path.as_ref() == Some(&path)).then_some(self.stamp);
+        let write = cx.background_executor().spawn(async move {
+            let now = file::stamp(&to);
+            if now.is_some() && known.is_some_and(|known| known != now) {
+                let (theirs, mark) = file::read(&to)?;
+                let stamp = now;
+                return Ok(Err(Theirs {
+                    text: theirs,
+                    mark,
+                    stamp,
+                }));
+            }
+            file::save(&to, &text, mark)?;
+            Ok::<_, String>(Ok(file::stamp(&to)))
+        });
         cx.spawn(async move |this, cx| {
-            write.await?;
+            let done = write.await?;
+            let done = this.update(cx, |this, cx| {
+                cx.notify();
+                match done {
+                    Ok(stamp) => {
+                        this.path = Some(path);
+                        this.stamp = stamp;
+                        this.theirs = None;
+                        if this.buffer.version() == version {
+                            this.buffer.mark_saved();
+                        }
+                        Ok(())
+                    }
+                    Err(theirs) => {
+                        this.met(theirs, cx);
+                        match this.theirs {
+                            Some(_) => {
+                                Err(format!("{} was changed by another program", this.name()))
+                            }
+                            None => Ok(()),
+                        }
+                    }
+                }
+            });
+            done.unwrap_or(Ok(()))
+        })
+    }
+
+    /// Looks whether the file is still as it was read or written here.
+    pub fn check(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.path.clone() else {
+            return;
+        };
+        let known = match &self.theirs {
+            Some(theirs) => theirs.stamp,
+            None => self.stamp,
+        };
+        let look = cx.background_executor().spawn(async move {
+            let stamp = file::stamp(&path);
+            if stamp == known {
+                return None;
+            }
+            // What can't be read now is looked at again the next time.
+            let read = stamp.map(|_| file::read(&path));
+            Some((stamp, read.transpose().ok()?))
+        });
+        cx.spawn(async move |this, cx| {
+            let Some((stamp, read)) = look.await else {
+                return;
+            };
             let _ = this.update(cx, |this, cx| {
-                this.path = Some(path);
-                if this.buffer.version() == version {
-                    this.buffer.mark_saved();
+                let now = this.theirs.as_ref().map_or(this.stamp, |t| t.stamp);
+                // It was saved here while that went on.
+                if now != known {
+                    return;
+                }
+                match read {
+                    Some((text, mark)) => this.met(Theirs { text, mark, stamp }, cx),
+                    None => {
+                        this.stamp = None;
+                        this.theirs = None;
+                        this.buffer.mark_unsaved();
+                        let name = this.name();
+                        let what = "is gone from its folder. Saving puts it back";
+                        cx.emit(Told(format!("{name} {what}")));
+                    }
                 }
                 cx.notify();
             });
-            Ok(())
         })
+        .detach();
+    }
+
+    /// The file is another than the one that was read.
+    fn met(&mut self, theirs: Theirs, cx: &mut Context<Self>) {
+        if theirs.text == self.buffer.text() {
+            self.stamp = theirs.stamp;
+            self.mark = theirs.mark;
+            self.theirs = None;
+            self.buffer.mark_saved();
+        } else if self.buffer.is_dirty() {
+            self.theirs = Some(theirs);
+        } else {
+            self.take(theirs, cx);
+        }
+    }
+
+    fn take(&mut self, theirs: Theirs, cx: &mut Context<Self>) {
+        self.become_text(&theirs.text, cx);
+        self.stamp = theirs.stamp;
+        self.mark = theirs.mark;
+        self.buffer.mark_saved();
+    }
+
+    /// Settles which one stays, when both annie and another program changed the file.
+    pub fn choose(&mut self, theirs: bool, cx: &mut Context<Self>) {
+        let Some(other) = self.theirs.take() else {
+            return;
+        };
+        match theirs {
+            true => self.take(other, cx),
+            false => self.stamp = other.stamp,
+        }
+        cx.notify();
+    }
+
+    // ---- unsaved work
+
+    /// Keeps a copy of what isn't saved, a while after it begins to change, and saves by
+    /// itself if it is to.
+    fn changed(&mut self, cx: &mut Context<Self>) {
+        if !self.buffer.is_dirty() {
+            self.forget();
+            self.noticed = self.buffer.version();
+            return;
+        }
+        if self.noticed == self.buffer.version() {
+            return;
+        }
+        self.noticed = self.buffer.version();
+        self.keep_soon(cx);
+        if cx.global::<Settings>().autosave && self.path.is_some() {
+            self.autosave = Some(cx.spawn(async move |this, cx| {
+                let pause = Duration::from_millis(1500);
+                cx.background_executor().timer(pause).await;
+                let _ = this.update(cx, |this, cx| this.save_alone(cx));
+            }));
+        }
+    }
+
+    fn keep_soon(&mut self, cx: &mut Context<Self>) {
+        if self.keeping.is_some() {
+            return;
+        }
+        self.keeping = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let kept = this.update(cx, |this, cx| {
+                if this.recovery.is_none() {
+                    this.recovery = state::recovery_file();
+                }
+                let (path, text) = (this.path.clone(), this.buffer.text().to_owned());
+                let (at, version) = (this.recovery.clone(), this.buffer.version());
+                let keep = cx.background_executor().spawn(async move {
+                    if let Some(at) = at {
+                        state::keep_recovery(&at, path.as_deref(), &text);
+                    }
+                });
+                (keep, version)
+            });
+            let Ok((keep, version)) = kept else { return };
+            keep.await;
+            let _ = this.update(cx, |this, cx| {
+                this.keeping = None;
+                if !this.buffer.is_dirty() {
+                    this.forget();
+                } else if this.buffer.version() != version {
+                    this.keep_soon(cx);
+                }
+            });
+        }));
+    }
+
+    /// The unsaved text isn't needed any more: it was saved, or it was given up.
+    pub fn forget(&mut self) {
+        if let Some(at) = self.recovery.take() {
+            let _ = std::fs::remove_file(at);
+        }
+    }
+
+    /// Puts back what was typed before annie ended all at once.
+    pub fn recover(&mut self, text: &str, from: PathBuf, cx: &mut Context<Self>) {
+        self.become_text(text, cx);
+        if self.buffer.is_dirty() {
+            self.recovery = Some(from);
+        } else {
+            let _ = std::fs::remove_file(from);
+        }
+    }
+
+    /// Saves without being asked. If it can't, asking will say why.
+    pub fn save_alone(&mut self, cx: &mut Context<Self>) {
+        if let Some(path) = self.path.clone()
+            && self.buffer.is_dirty()
+            && self.theirs.is_none()
+        {
+            self.save(path, cx).detach();
+        }
     }
 }

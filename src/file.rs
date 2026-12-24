@@ -3,6 +3,16 @@
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+/// When a file was last written, and how long it is: whether it is still the one that was
+/// read. None if there is no file.
+pub type Stamp = Option<(SystemTime, u64)>;
+
+pub fn stamp(path: &Path) -> Stamp {
+    let about = fs::metadata(path).ok()?;
+    Some((about.modified().ok()?, about.len()))
+}
 
 /// A file's text as it is, and whether it began with a byte order mark.
 pub fn read(path: &Path) -> Result<(String, bool), String> {

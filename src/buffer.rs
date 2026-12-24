@@ -169,6 +169,11 @@ impl Buffer {
         self.typing = None;
     }
 
+    /// What is on disk isn't what was saved, and undo can't lead back to it.
+    pub fn mark_unsaved(&mut self) {
+        self.saved = None;
+    }
+
     /// The next edit is a step of its own, even if it is typed.
     pub fn end_step(&mut self) {
         self.typing = None;

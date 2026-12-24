@@ -18,6 +18,7 @@ const CORNER: Pixels = px(10.);
 
 /// `tabs` is whether the title is needed even under a title bar of the desktop's own.
 pub fn shell(
+    left: AnyElement,
     title: AnyElement,
     tabs: bool,
     page: AnyElement,
@@ -45,7 +46,7 @@ pub fn shell(
             // has one above this already.
             return framed([false; 4])
                 .when(cfg!(windows) || tabs, |d| {
-                    d.child(title_bar(title, cfg!(windows), window, cx))
+                    d.child(title_bar(left, title, cfg!(windows), window, cx))
                 })
                 .child(div().flex_1().min_h_0().child(page))
                 .into_any_element();
@@ -85,13 +86,19 @@ pub fn shell(
                         BoxShadow::new(px(0.), px(2.), black().opacity(0.28)).blur_radius(px(9.)),
                     ])
                 })
-                .child(title_bar(title, true, window, cx))
+                .child(title_bar(left, title, true, window, cx))
                 .child(div().flex_1().min_h_0().child(page)),
         )
         .into_any_element()
 }
 
-fn title_bar(title: AnyElement, buttons: bool, window: &Window, cx: &App) -> impl IntoElement {
+fn title_bar(
+    left: AnyElement,
+    title: AnyElement,
+    buttons: bool,
+    window: &Window,
+    cx: &App,
+) -> impl IntoElement {
     let theme = cx.global::<Theme>();
     let controls = window.window_controls();
     let (grow, grow_icon) = match window.is_maximized() {
@@ -117,7 +124,7 @@ fn title_bar(title: AnyElement, buttons: bool, window: &Window, cx: &App) -> imp
             })
         })
         // As wide as the buttons, so that the title is in the middle of the window.
-        .child(div().w(px(120.)).flex_none())
+        .child(div().w(px(120.)).flex_none().child(left))
         .child(
             div()
                 .flex_1()
@@ -159,7 +166,7 @@ fn title_bar(title: AnyElement, buttons: bool, window: &Window, cx: &App) -> imp
                         "close",
                         WindowControlArea::Close,
                         theme,
-                        |w, cx| w.dispatch_action(Box::new(Run(Command::Quit)), cx),
+                        |w, cx| w.dispatch_action(Box::new(Run(Command::CloseWindow)), cx),
                     ))
                 }),
         )

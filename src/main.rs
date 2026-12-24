@@ -7,27 +7,32 @@ mod code;
 mod commands;
 mod document;
 mod editor;
+mod field;
 mod file;
+mod files;
 #[allow(dead_code)] // the export will use all of it
 mod html;
 mod md;
+mod menu;
 mod page;
+mod panes;
+mod picker;
+mod settings;
 mod shell;
+mod state;
+mod sys;
 mod text;
 mod theme;
 mod unicode;
 mod unicode_data;
+mod windows;
 mod workspace;
 
 use std::borrow::Cow;
 use std::path::PathBuf;
 
-use gpui::{
-    App, AssetSource, Bounds, Focusable, SharedString, TitlebarOptions, WindowBackgroundAppearance,
-    WindowBounds, WindowDecorations, WindowOptions, prelude::*, px, size,
-};
+use gpui::{App, AssetSource, SharedString};
 use theme::Theme;
-use workspace::Workspace;
 
 /// The icons, which are in the program.
 struct Assets;
@@ -42,6 +47,12 @@ impl AssetSource for Assets {
             "icons/note.svg" => include_bytes!("../assets/icons/note.svg"),
             "icons/tip.svg" => include_bytes!("../assets/icons/tip.svg"),
             "icons/warning.svg" => include_bytes!("../assets/icons/warning.svg"),
+            "icons/down.svg" => include_bytes!("../assets/icons/down.svg"),
+            "icons/right.svg" => include_bytes!("../assets/icons/right.svg"),
+            "icons/new-file.svg" => include_bytes!("../assets/icons/new-file.svg"),
+            "icons/new-folder.svg" => include_bytes!("../assets/icons/new-folder.svg"),
+            "icons/pin.svg" => include_bytes!("../assets/icons/pin.svg"),
+            "icons/files.svg" => include_bytes!("../assets/icons/files.svg"),
             "icons/close.svg" => include_bytes!("../assets/icons/close.svg"),
             "icons/dot.svg" => include_bytes!("../assets/icons/dot.svg"),
             "icons/maximize.svg" => include_bytes!("../assets/icons/maximize.svg"),
@@ -99,6 +110,14 @@ fn main() {
         }
     }
 
+    // With a theme of its own it is an annie of its own.
+    let alone = chosen.is_some();
+    let absolute = |path: PathBuf| std::path::absolute(&path).unwrap_or(path);
+    let files: Vec<PathBuf> = files.into_iter().map(absolute).collect();
+    if !alone && sys::send(&files) {
+        return;
+    }
+
     gpui_platform::application()
         .with_assets(Assets)
         .run(move |cx: &mut App| {
@@ -109,48 +128,7 @@ fn main() {
                 eprintln!("annie: its fonts can't be used: {error}");
             }
             commands::bind(cx);
-            cx.on_window_closed(|cx, _| {
-                if cx.windows().is_empty() {
-                    cx.quit();
-                }
-            })
-            .detach();
-
-            let options = WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                    None,
-                    size(px(1080.), px(760.)),
-                    cx,
-                ))),
-                window_min_size: Some(size(px(360.), px(240.))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("annie".into()),
-                    appears_transparent: true,
-                    ..Default::default()
-                }),
-                app_id: Some("annie".into()),
-                window_decorations: Some(WindowDecorations::Client),
-                // For the shadow and the round corners annie draws on Linux.
-                window_background: match cfg!(windows) {
-                    true => WindowBackgroundAppearance::Opaque,
-                    false => WindowBackgroundAppearance::Transparent,
-                },
-                ..Default::default()
-            };
-            cx.open_window(options, move |window, cx| {
-                if follow {
-                    window
-                        .observe_window_appearance(|window, cx| {
-                            cx.set_global(Theme::for_system(window.appearance()));
-                            window.refresh();
-                        })
-                        .detach();
-                }
-                let workspace = cx.new(|cx| Workspace::new(files, window, cx));
-                window.focus(&workspace.focus_handle(cx), cx);
-                workspace
-            })
-            .detach_and_log_err(cx);
-            cx.activate(true);
+            cx.set_global(settings::Settings::default());
+            windows::start(files, follow, alone, cx);
         });
 }
