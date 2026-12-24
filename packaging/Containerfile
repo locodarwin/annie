@@ -54,6 +54,6 @@ WORKDIR /app
 # Only for packaging/shot.sh: two Wayland desktops with no screen.
 FROM docker.io/library/ubuntu:26.04 AS desktops
 RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-    labwc sway grim libxkbcommon-x11-0 libvulkan1 mesa-vulkan-drivers fontconfig fonts-dejavu-core \
+    labwc sway grim wtype wlrctl libxkbcommon-x11-0 libvulkan1 mesa-vulkan-drivers fontconfig fonts-dejavu-core fonts-noto-color-emoji fonts-droid-fallback \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app

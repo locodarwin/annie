@@ -8,6 +8,7 @@ use gpui::{
     point, prelude::*, px, svg,
 };
 
+use crate::commands::{Command, Run};
 use crate::theme::Theme;
 
 const TITLE_BAR: Pixels = px(38.);
@@ -15,7 +16,14 @@ const TITLE_BAR: Pixels = px(38.);
 const EDGE: Pixels = px(12.);
 const CORNER: Pixels = px(10.);
 
-pub fn shell(title: SharedString, page: AnyElement, window: &mut Window, cx: &App) -> AnyElement {
+/// `tabs` is whether the title is needed even under a title bar of the desktop's own.
+pub fn shell(
+    title: AnyElement,
+    tabs: bool,
+    page: AnyElement,
+    window: &mut Window,
+    cx: &App,
+) -> AnyElement {
     let theme = cx.global::<Theme>();
     let framed = |corners: [bool; 4]| {
         div()
@@ -36,7 +44,9 @@ pub fn shell(title: SharedString, page: AnyElement, window: &mut Window, cx: &Ap
             // Windows leaves the title bar to annie; a Linux desktop that draws its own
             // has one above this already.
             return framed([false; 4])
-                .when(cfg!(windows), |d| d.child(title_bar(title, window, cx)))
+                .when(cfg!(windows) || tabs, |d| {
+                    d.child(title_bar(title, cfg!(windows), window, cx))
+                })
                 .child(div().flex_1().min_h_0().child(page))
                 .into_any_element();
         }
@@ -75,13 +85,13 @@ pub fn shell(title: SharedString, page: AnyElement, window: &mut Window, cx: &Ap
                         BoxShadow::new(px(0.), px(2.), black().opacity(0.28)).blur_radius(px(9.)),
                     ])
                 })
-                .child(title_bar(title, window, cx))
+                .child(title_bar(title, true, window, cx))
                 .child(div().flex_1().min_h_0().child(page)),
         )
         .into_any_element()
 }
 
-fn title_bar(title: SharedString, window: &Window, cx: &App) -> impl IntoElement {
+fn title_bar(title: AnyElement, buttons: bool, window: &Window, cx: &App) -> impl IntoElement {
     let theme = cx.global::<Theme>();
     let controls = window.window_controls();
     let (grow, grow_icon) = match window.is_maximized() {
@@ -112,10 +122,8 @@ fn title_bar(title: SharedString, window: &Window, cx: &App) -> impl IntoElement
             div()
                 .flex_1()
                 .min_w_0()
-                .truncate()
-                .text_center()
-                .text_size(px(12.5))
-                .text_color(theme.muted)
+                .flex()
+                .justify_center()
                 .child(title),
         )
         .child(
@@ -127,31 +135,33 @@ fn title_bar(title: SharedString, window: &Window, cx: &App) -> impl IntoElement
                 .justify_end()
                 .items_center()
                 .pr(px(6.))
-                .when(controls.minimize, |d| {
+                .when(buttons && controls.minimize, |d| {
                     d.child(button(
                         "Minimize",
                         "minimize",
                         WindowControlArea::Min,
                         theme,
-                        |w| w.minimize_window(),
+                        |w, _| w.minimize_window(),
                     ))
                 })
-                .when(controls.maximize, |d| {
+                .when(buttons && controls.maximize, |d| {
                     d.child(button(
                         grow,
                         grow_icon,
                         WindowControlArea::Max,
                         theme,
-                        |w| w.zoom_window(),
+                        |w, _| w.zoom_window(),
                     ))
                 })
-                .child(button(
-                    "Close",
-                    "close",
-                    WindowControlArea::Close,
-                    theme,
-                    |w| w.remove_window(),
-                )),
+                .when(buttons, |d| {
+                    d.child(button(
+                        "Close",
+                        "close",
+                        WindowControlArea::Close,
+                        theme,
+                        |w, cx| w.dispatch_action(Box::new(Run(Command::Quit)), cx),
+                    ))
+                }),
         )
 }
 
@@ -160,7 +170,7 @@ fn button(
     icon: &'static str,
     area: WindowControlArea,
     theme: &Theme,
-    act: fn(&mut Window),
+    act: fn(&mut Window, &mut App),
 ) -> impl IntoElement {
     let (hover, text) = (theme.hover, theme.text);
     div()
@@ -178,7 +188,7 @@ fn button(
         .window_control_area(area)
         // On Windows the system does it, from the area above.
         .when(cfg!(not(windows)), |d| {
-            d.on_click(move |_, window, _| act(window))
+            d.on_click(move |_, window, cx| act(window, cx))
         })
         .child(
             svg()

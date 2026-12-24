@@ -1,7 +1,7 @@
 //! What everything is painted with. A theme is a small palette, in the format Omarchy's
 //! themes use: one `name = "#rrggbb"` a line. Everything drawn takes its color from here.
 
-use gpui::{Global, Hsla, WindowAppearance, rgb};
+use gpui::{Font, FontFeatures, Global, Hsla, SharedString, WindowAppearance, rgb};
 
 pub struct Theme {
     /// The page, and the title bar over it.
@@ -13,9 +13,22 @@ pub struct Theme {
     pub text: Hsla,
     /// Text that stands back, such as the title.
     pub muted: Hsla,
+    pub accent: Hsla,
+    /// Behind selected text.
+    pub selection: Hsla,
+    /// A little apart from the page: menus, dialogs, code.
+    pub panel: Hsla,
+    pub name: SharedString,
 }
 
 impl Global for Theme {}
+
+/// The type for source and code: every letter as it is, none of them joined into one.
+pub fn mono() -> Font {
+    let mut font = gpui::font("JetBrains Mono");
+    font.features = FontFeatures::disable_ligatures();
+    font
+}
 
 macro_rules! omarchy {
     ($($name:literal),* $(,)?) => {
@@ -61,8 +74,11 @@ pub fn names() -> impl Iterator<Item = &'static str> {
 
 impl Theme {
     pub fn named(name: &str) -> Option<Theme> {
-        let (_, text) = OWN.iter().chain(OMARCHY).find(|(n, _)| *n == name)?;
-        Theme::parse(text)
+        let (name, text) = OWN.iter().chain(OMARCHY).find(|(n, _)| *n == name)?;
+        Some(Theme {
+            name: (*name).into(),
+            ..Theme::parse(text)?
+        })
     }
 
     /// The desktop's own theme on Omarchy, and elsewhere annie's light or dark one, as
@@ -97,6 +113,14 @@ impl Theme {
             // Mixed here, not taken from the palette: some of Omarchy's muted colors
             // are for borders, and too faint to read.
             muted: text_color.opacity(0.62),
+            accent: color("accent").unwrap_or(text_color),
+            // Seen on every page, and never so strong that the text on it is lost.
+            selection: match color("selection") {
+                Some(color) if (color.l - background.l).abs() > 0.06 => color,
+                _ => text_color.opacity(0.16),
+            },
+            panel: background.blend(text_color.opacity(0.04)),
+            name: "desktop".into(),
         })
     }
 }

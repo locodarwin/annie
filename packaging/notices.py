@@ -28,7 +28,7 @@ while queue:
             queue.append(dep["pkg"])
 
 print("annie is under the MIT license, in LICENSE. It is built with the libraries below,")
-print("and has the themes that come with Omarchy. Each is under its own license.\n")
+print("and has two fonts and the themes that come with Omarchy. Each is under its own license.\n")
 texts = {}
 for package in sorted((packages[i] for i in shipped), key=lambda p: (p["name"], p["version"])):
     folder = Path(package["manifest_path"]).parent
@@ -39,6 +39,8 @@ for package in sorted((packages[i] for i in shipped), key=lambda p: (p["name"], 
         texts.setdefault(file.read_text(errors="replace").strip(), []).append(name)
 omarchy = Path(__file__).parent.parent / "themes/omarchy/LICENSE"
 texts.setdefault(omarchy.read_text().strip(), []).append("The themes in themes/omarchy")
+for font in sorted((Path(__file__).parent.parent / "assets/fonts").glob("LICENSE-*.txt")):
+    texts.setdefault(font.read_text().strip(), []).append(f"The font {font.stem.removeprefix('LICENSE-')}")
 for text, names in texts.items():
     print("\n" + "=" * 88 + "\n" + ", ".join(names) + "\n" + "-" * 88 + "\n\n" + text)
 print()

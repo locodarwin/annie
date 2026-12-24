@@ -1,6 +1,6 @@
 # Features
 
-Check what you want built. Everything in the first part is decided and already checked; uncheck anything there you don't want after all.
+What is checked gets built, in the order of the [roadmap](ROADMAP.md). Check or add a line at any time.
 
 The tag is the size of the work, given that annie writes everything itself:
 
@@ -106,120 +106,120 @@ The tag is the size of the work, given that annie writes everything itself:
 
 ## Editing
 
-- [ ] `S` Formatting keys: bold, italic, code, strikethrough, link and heading levels
+- [x] `S` Formatting keys: bold, italic, code, strikethrough, link and heading levels
 - [ ] `S` Wrap a selection by typing `*`, `` ` ``, `[`, `(` or a quote, and close pairs
 - [ ] `S` Indent and outdent list items with Tab, and renumber ordered lists as they change
 - [ ] `S` Move or duplicate the current line or block with a key
-- [ ] `M` Move a section by dragging its heading in the Headings panel
-- [ ] `L` Table editing in place: Tab between cells, add, remove and move rows and columns, set alignment
-- [ ] `S` Tidy a table's source so that its columns line up
+- [x] `M` Move a section by dragging its heading in the Headings panel
+- [x] `L` Table editing in place: Tab between cells, add, remove and move rows and columns, set alignment
+- [x] `S` Tidy a table's source so that its columns line up
 - [ ] `M` Several cursors
-- [ ] `S` Paste an address over selected text to make a link
-- [ ] `M` Paste from a web page or Word as markdown (builds on the HTML importer)
-- [ ] `S` Paste as plain text
-- [ ] `M` Paste or drop a picture: saved beside the document and linked
-- [ ] `S` Set a picture's size by dragging its corner
-- [ ] `M` Slash menu: `/` at the start of a line offers headings, tables, callouts and so on
-- [ ] `S` Floating toolbar over a selection
-- [ ] `S` Insert a table of contents that stays up to date
-- [ ] `S` Emoji by name, `:smile:`, with suggestions
-- [ ] `S` Suggestions for wikilinks, headings and file paths while typing a link
+- [x] `S` Paste an address over selected text to make a link
+- [x] `M` Paste from a web page or Word as markdown (builds on the HTML importer)
+- [x] `S` Paste as plain text
+- [x] `M` Paste or drop a picture: saved beside the document and linked
+- [x] `S` Set a picture's size by dragging its corner
+- [x] `M` Slash menu: `/` at the start of a line offers headings, tables, callouts and so on
+- [x] `S` Floating toolbar over a selection
+- [x] `S` Insert a table of contents that stays up to date
+- [x] `S` Emoji by name, `:smile:`, with suggestions
+- [x] `S` Suggestions for wikilinks, headings and file paths while typing a link
 - [ ] `S` Smart punctuation: curly quotes, dashes and ellipses, in the view or as typed
 - [ ] `S` Snippets: short words that expand to text of your own, dates included
 - [ ] `L` Spell check: expensive, since the dictionary engine is ours to write, and each language's word list has to ship as data
 - [ ] `L` Grammar and style hints: very expensive to do well without a library or a service
-- [ ] `L` Vim keys
-- [ ] `M` Markdown checks: broken links, skipped heading levels and unused footnotes, underlined
+- [x] `L` Vim keys, off until you turn them on in settings
+- [x] `M` Markdown checks: broken links, skipped heading levels and unused footnotes, underlined
 
 ## Viewing
 
-- [ ] `S` Focus mode: everything but the current paragraph dims
-- [ ] `S` Typewriter mode: the line you type on stays at one height
-- [ ] `S` Distraction-free full screen
-- [ ] `S` Word count always in view, for a selection too
+- [x] `S` Focus mode: everything but the current paragraph dims
+- [x] `S` Typewriter mode: the line you type on stays at one height
+- [x] `S` Distraction-free full screen
+- [x] `S` Word count always in view, for a selection too
 - [ ] `S` A writing goal, with progress
-- [ ] `S` Zoom the text with Ctrl and the wheel
-- [ ] `S` Choose the fonts, the text size and the line length in settings
-- [ ] `S` Good fonts included, so that pages look the same on every computer
-- [ ] `S` Line numbers in source mode
-- [ ] `S` Fold sections and lists
-- [ ] `S` Copy button and language name on code blocks
-- [ ] `M` More languages for code highlighting: JavaScript, TypeScript, HTML, CSS, Go, Java, SQL, Lua, PHP, Ruby, Zig, diff and others
+- [x] `S` Zoom the text with Ctrl and the wheel
+- [x] `S` Choose the fonts, the text size and the line length in settings
+- [x] `S` Good fonts included, so that pages look the same on every computer
+- [x] `S` Line numbers in source mode
+- [x] `S` Fold sections and lists
+- [x] `S` Copy button and language name on code blocks
+- [x] `M` More languages for code highlighting: JavaScript, TypeScript, HTML, CSS, Go, Java, SQL, Lua, PHP, Ruby, Zig, diff and others (a library is allowed for this one)
 - [ ] `L` Typeset math: very expensive without a library, being a layout engine and a math font's rules, close to a small TeX
-- [ ] `L` Mermaid diagrams: the most expensive line here, with a language and an automatic layout for each kind of diagram; flowcharts alone would be one `L`
-- [ ] `M` Safe HTML rendered: `<kbd>`, `<sub>`, `<sup>`, `<br>`, `<details>` and `<img>`, but no scripts
+- [x] `L` Mermaid diagrams: the most expensive line here, with a language and an automatic layout for each kind of diagram; flowcharts alone would be one `L`
+- [x] `M` Safe HTML rendered: `<kbd>`, `<sub>`, `<sup>`, `<br>`, `<details>` and `<img>`, but no scripts
 - [ ] `S` Highlight `==text==`, `~subscript~` and `^superscript^`
 - [ ] `S` Definition lists and abbreviations
 - [ ] `S` Colors shown beside their codes, as in `#c4602f`
-- [ ] `S` Click a picture to see it full size
-- [ ] `M` Present a document as slides, split at its rules
+- [x] `S` Click a picture to see it full size
+- [x] `M` Present a document as slides, split at its rules
 - [ ] `M` Right-to-left text, with the direction found for each paragraph
 
 ## Files
 
-- [ ] `S` Autosave, on a pause or when the window loses focus
-- [ ] `S` Recovery: unsaved work comes back after a crash or a power cut
-- [ ] `S` Sessions that save themselves, instead of when you ask
-- [ ] `S` Notice when another program changes an open file, and reload or ask
-- [ ] `M` Show what changed when both you and another program did
+- [x] `S` Autosave, on a pause or when the window loses focus
+- [x] `S` Recovery: unsaved work comes back after a crash or a power cut
+- [x] `S` Sessions that save themselves, instead of when you ask
+- [x] `S` Notice when another program changes an open file, and reload or ask
+- [x] `M` Show what changed when both you and another program did
 - [ ] `M` Version history: earlier saves of a file kept on this computer, to look at and restore
-- [ ] `S` Recent files
-- [ ] `S` Drop a file or folder on the window to open it
-- [ ] `S` Pin tabs, reorder them by dragging, and reopen a closed one
-- [ ] `S` More than one window, and one running annie that opens files sent to it
-- [ ] `S` Rewrite links to a file when it is renamed or moved in the Files panel
-- [ ] `S` Templates for new files
-- [ ] `S` Read files in other encodings: UTF-16, Windows-1252, Latin-1
-- [ ] `M` Edit front matter as a form
+- [x] `S` Recent files
+- [x] `S` Drop a file or folder on the window to open it
+- [x] `S` Pin tabs, reorder them by dragging, and reopen a closed one
+- [x] `S` More than one window, and one running annie that opens files sent to it
+- [x] `S` Rewrite links to a file when it is renamed or moved in the Files panel
+- [x] `S` Templates for new files
+- [x] `S` Read files in other encodings: UTF-16, Windows-1252, Latin-1
+- [x] `M` Edit front matter as a form
 - [ ] `M` Git marks beside changed lines and in the Files panel, read from the repository directly
-- [ ] `S` Register as the program for `.md` files, for the user, on Linux and Windows
+- [x] `S` Register as the program for `.md` files, for the user, on Linux and Windows
 
 ## Navigation
 
-- [ ] `S` Back and forward through where you have been
-- [ ] `S` Bookmarks
-- [ ] `S` Go to a line, or to a heading by typing part of it
+- [x] `S` Back and forward through where you have been
+- [x] `S` Bookmarks
+- [x] `S` Go to a line, or to a heading by typing part of it
 - [ ] `S` Replace in files that aren't open
 - [ ] `M` Backlinks: which files link to this one
 - [ ] `S` Tags: `#tag` found across the folder and listed
 - [ ] `L` A graph of how notes link
-- [ ] `S` Preview a link by resting the pointer on it
-- [ ] `M` A small map of the document along the scroll bar
+- [x] `S` Preview a link by resting the pointer on it
+- [x] `M` A small map of the document along the scroll bar
 
 ## Export
 
-- [ ] `M` Print, through the system's print window
-- [ ] `S` PDF settings: paper size, margins, page numbers, headers, contents and bookmarks
-- [ ] `M` EPUB
-- [ ] `M` ODT, for LibreOffice
-- [ ] `M` RTF
+- [x] `M` Print, through the system's print window
+- [x] `S` PDF settings: paper size, margins, page numbers, headers, contents and bookmarks
+- [x] `M` EPUB
+- [x] `M` ODT, for LibreOffice
+- [x] `M` RTF
 - [ ] `M` LaTeX
 - [ ] `S` HTML slides, one file that presents itself
-- [ ] `S` HTML without styles, for pasting into a site
+- [x] `S` HTML without styles, for pasting into a site
 - [ ] `S` A PNG picture of the page or a selection
 - [ ] `S` Export from the command line, with no window
-- [ ] `S` Export a whole folder at once
+- [x] `S` Export a whole folder at once
 
 ## Import
 
-- [ ] `M` ODT
-- [ ] `M` RTF
-- [ ] `M` EPUB
-- [ ] `S` CSV and TSV, as a table; paste from a spreadsheet too
+- [x] `M` ODT
+- [x] `M` RTF
+- [x] `M` EPUB
+- [x] `S` CSV and TSV, as a table; paste from a spreadsheet too
 - [ ] `S` Jupyter notebooks
 - [ ] `M` LaTeX, the common parts
 - [ ] `M` Org, reStructuredText and AsciiDoc
-- [ ] `S` Wiki text: MediaWiki and DokuWiki
+- [x] `S` Wiki text: MediaWiki and DokuWiki
 - [ ] `L` PDF: expensive, and never clean, since a PDF doesn't say what is a heading or a paragraph
 
 ## Theming and the window
 
-- [ ] `S` Theme picker that shows each theme as you move over it
-- [ ] `S` A light and a dark theme of your choice, switched with the system
-- [ ] `M` A theme editor with color pickers
-- [ ] `S` Styles for exports of their own: exports in a paper theme whatever the screen has
-- [ ] `S` Status bar you can turn on, with mode, position and count
-- [ ] `S` Settings in a window, as well as the file
-- [ ] `M` Screen reader support across the editor and panels
+- [x] `S` Theme picker that shows each theme as you move over it
+- [x] `S` A light and a dark theme of your choice, switched with the system
+- [x] `M` A theme editor with color pickers
+- [x] `S` Styles for exports of their own: exports in a paper theme whatever the screen has
+- [x] `S` Status bar you can turn on, with mode, position and count
+- [x] `S` Settings in a window, as well as the file
+- [x] `M` Screen reader support across the editor and panels
 - [ ] `L` annie in other languages
-- [ ] `S` Say when there is a new version (this would be annie's only network call, so off unless you turn it on)
+- [x] `M` Say when there is a new version, and update annie to it (this is annie's only network call, so off unless you turn it on)
