@@ -8,11 +8,13 @@ mod count;
 mod fold;
 mod grid;
 mod media;
+mod picture;
 mod suggest;
 mod write;
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -45,9 +47,24 @@ static NO_TONES: Tones = Vec::new();
 
 #[derive(Clone)]
 enum Drag {
-    Select { unit: Unit, from: Range<usize> },
-    Bar { grip: Pixels },
-    Map { last: Pixels },
+    Select {
+        unit: Unit,
+        from: Range<usize>,
+    },
+    Bar {
+        grip: Pixels,
+    },
+    Map {
+        last: Pixels,
+    },
+    /// The corner of a picture: where it is in the source, the place in the window that it
+    /// grows from, and its width. One in the middle grows to both sides.
+    Picture {
+        src: Range<usize>,
+        from: Pixels,
+        both: bool,
+        width: Pixels,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -72,6 +89,8 @@ pub enum Event {
     Menu(Point<Pixels>, Option<String>, bool),
     /// Something to tell.
     Say(String),
+    /// A picture was clicked.
+    Picture(PathBuf),
 }
 
 impl EventEmitter<Event> for Editor {}
@@ -101,6 +120,8 @@ pub struct Editor {
     notes: Notes,
     copied: Option<usize>,
     pictures: Pictures,
+    /// Looks for changes in what is embedded.
+    watch: Option<Task<()>>,
     /// Where to be scrolled to, once it is known how wide the page is.
     start: Option<f32>,
     /// How many of the document's edits the items show.
@@ -181,6 +202,7 @@ impl Editor {
             notes: Notes::new(),
             copied: None,
             pictures: Pictures::default(),
+            watch: None,
             start: None,
             seen: 0,
             top: 0,
@@ -478,6 +500,7 @@ impl Editor {
             Event::Follow(link) => cx.emit(Event::Follow(link.clone())),
             Event::Menu(at, link, _) => cx.emit(Event::Menu(*at, link.clone(), true)),
             Event::Say(what) => cx.emit(Event::Say(what.clone())),
+            Event::Picture(path) => cx.emit(Event::Picture(path.clone())),
         })
         .detach();
         self.preview = Some(preview);
@@ -675,6 +698,13 @@ impl Editor {
             notes: &self.notes,
             copied: self.copied,
             pictures: &self.pictures,
+            reading: self.mode == Mode::Reading,
+            embeds: &self.pictures.embeds,
+            folder: None,
+            dragged: match &self.drag {
+                Some(Drag::Picture { src, width, .. }) => Some((src.start, *width)),
+                _ => None,
+            },
             tones: tones.as_ref().map(|t| t.get(line).unwrap_or(&NO_TONES)),
             window,
         };
@@ -1452,6 +1482,10 @@ impl Editor {
                 self.copy_code(start, cx);
                 true
             }
+            Some(Hot::Link(url)) => {
+                self.follow(url, window, cx);
+                true
+            }
             Some(Hot::Back(label)) => {
                 if let Some((_, at)) = self.notes.get(label) {
                     self.jump(*at, window, cx);
@@ -1862,6 +1896,9 @@ impl Editor {
         ) {
             return;
         }
+        if self.press_picture(event, cx) {
+            return;
+        }
         let at = self.hit(event.position, window, cx);
         let unit = match event.click_count {
             1 => Unit::Letter,
@@ -1952,6 +1989,9 @@ impl Editor {
                 }
             }
             Some(Drag::Map { .. }) => {}
+            Some(Drag::Picture {
+                src, from, both, ..
+            }) => self.size_picture(src, (from, both), to.x, window, cx),
             Some(Drag::Bar { grip }) => {
                 let Some(bar) = self.bar() else { return };
                 let room = self.bounds.size.height - bar.size.height;
@@ -2670,6 +2710,7 @@ impl Element for Page {
             editor.place_signs(&items, cx);
             // What came up for the first time is read now.
             editor.pictures.read(window, cx);
+            editor.read_embeds(cx);
             if std::mem::take(&mut editor.renew) {
                 editor.suggest(cx);
             }
@@ -2714,6 +2755,8 @@ impl Element for Page {
         let reading = editor.mode == Mode::Reading;
         let follows = editor.follows(&window.modifiers(), cx);
         let works = editor.works_at(window.mouse_position(), follows);
+        let on_picture = editor.over_picture(window.mouse_position());
+        let handle = editor.handle(window, cx);
         let cursor = (focus.is_focused(window) && editor.blink && !reading)
             .then(|| editor.window_position(selection.head))
             .flatten();
@@ -2738,7 +2781,9 @@ impl Element for Page {
             ElementInputHandler::new(bounds, self.editor.clone()),
             cx,
         );
-        let style = if works {
+        let style = if on_picture == Some(true) {
+            CursorStyle::ResizeUpLeftDownRight
+        } else if works || on_picture.is_some() {
             CursorStyle::PointingHand
         } else {
             CursorStyle::IBeam
@@ -2825,6 +2870,9 @@ impl Element for Page {
                 }
             }
             self.editor.read(cx).paint_signs(window, cx);
+            if let Some(handle) = handle {
+                handle.paint(window, cx);
+            }
             if let Some(mut at) = cursor {
                 let tall = at.size.height * 0.84;
                 at.origin.y += (at.size.height - tall) / 2.;
@@ -2873,16 +2921,20 @@ impl Element for Page {
                 if near(event.position.x)
                     || dragging_bar
                     || editor.works_at(event.position, follows) != works
+                    || editor.over_picture(event.position) != on_picture
                 {
                     cx.notify();
                 }
             });
         });
         let editor = self.editor.clone();
-        window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
             if phase.bubble() && event.button == MouseButton::Left {
                 editor.update(cx, |editor, cx| {
-                    if editor.drag.take().is_some() {
+                    let drag = editor.drag.take();
+                    if let Some(Drag::Picture { src, width, .. }) = drag {
+                        editor.keep_width(src, width, window, cx);
+                    } else if drag.is_some() {
                         cx.notify();
                     }
                 });

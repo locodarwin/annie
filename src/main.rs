@@ -8,6 +8,7 @@ mod contents;
 mod count;
 mod document;
 mod editor;
+mod embed;
 mod emoji;
 mod field;
 mod file;
@@ -16,6 +17,7 @@ mod find;
 mod help;
 #[allow(dead_code)] // the export will use all of it
 mod html;
+mod markup;
 mod md;
 mod menu;
 mod outline;
@@ -34,6 +36,7 @@ mod text;
 mod theme;
 mod unicode;
 mod unicode_data;
+mod viewer;
 mod windows;
 mod workspace;
 

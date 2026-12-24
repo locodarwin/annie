@@ -31,6 +31,7 @@ use crate::settings;
 use crate::shell;
 use crate::state::{self, Layout};
 use crate::theme::{self, Theme};
+use crate::viewer::{self, Viewer};
 use crate::windows;
 
 struct Tab {
@@ -77,6 +78,8 @@ pub struct Workspace {
     splits: Rc<RefCell<HashMap<Vec<usize>, Bounds<Pixels>>>>,
     /// How many untitled files there were.
     untitled: usize,
+    /// A picture by itself, over everything.
+    viewer: Option<Entity<Viewer>>,
     dialog: Option<Dialog>,
     menu: Option<Entity<Menu>>,
     picker: Option<(Entity<Picker>, Pick)>,
@@ -170,6 +173,7 @@ impl Workspace {
             sizing: None,
             splits: Default::default(),
             untitled: 0,
+            viewer: None,
             dialog: None,
             menu: None,
             picker: None,
@@ -312,6 +316,7 @@ impl Workspace {
                 |this, editor, event, window, cx| match event {
                     Event::Follow(link) => this.follow(editor, link, window, cx),
                     Event::Scrolled(_) => {}
+                    Event::Picture(path) => this.view(editor, path, window, cx),
                     Event::Rested(link) => this.show_peek(editor, link.clone(), window, cx),
                     Event::Menu(at, link, reading) => {
                         this.page_menu(editor, *at, link.clone(), *reading, window, cx)
@@ -437,25 +442,8 @@ impl Workspace {
         let (file, heading) = link.split_once('#').unwrap_or((link, ""));
         let path = from.read(cx).document.read(cx).path.clone();
         let folder = path.as_deref().and_then(Path::parent);
-        let path = folder
-            .unwrap_or(Path::new(""))
-            .join(crate::file::from_link(file));
-        let note = path.with_added_extension("md");
-        // A name alone is that of a note anywhere in the folder.
-        let elsewhere = || {
-            let name = crate::file::from_link(file).to_lowercase();
-            let is = |p: &PathBuf| {
-                let named = |n: Option<&std::ffi::OsStr>| {
-                    n.is_some_and(|n| n.to_string_lossy().to_lowercase() == name)
-                };
-                named(p.file_stem()) || named(p.file_name())
-            };
-            let alone = !name.is_empty() && !name.contains(['/', '\\']);
-            let files = alone.then(|| files::under(&self.folder(cx), 20_000));
-            files.into_iter().flatten().find(is)
-        };
-        let beside = [path, note].into_iter().find(|p| p.is_file());
-        match beside.or_else(elsewhere) {
+        let folder = folder.unwrap_or(Path::new(""));
+        match files::lead(file, folder, &self.folder(cx)) {
             Some(path) => Ok((path, heading.to_owned())),
             None => Err(format!("There is no file {file} beside this one")),
         }
@@ -471,6 +459,39 @@ impl Workspace {
         }
         let path = std::path::absolute(path).ok()?;
         (files::is_text(&path) && path.parent()?.is_dir()).then_some(path)
+    }
+
+    /// Shows a picture of a document by itself, with the others in it to go to.
+    fn view(
+        &mut self,
+        from: &Entity<Editor>,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut pictures = from.read(cx).all_pictures(cx);
+        let at = pictures.iter().position(|(p, _)| p == path);
+        let at = at.unwrap_or_else(|| {
+            pictures.push((path.to_owned(), String::new()));
+            pictures.len() - 1
+        });
+        let viewer = cx.new(|cx| Viewer::new(pictures, at, cx));
+        let focus = viewer.read(cx).focus.clone();
+        window.focus(&focus, cx);
+        let from = from.clone();
+        cx.subscribe_in(
+            &viewer,
+            window,
+            move |this, _, _: &viewer::Closed, window, cx| {
+                this.viewer = None;
+                window.focus(&from.read(cx).focus_handle(cx), cx);
+                cx.notify();
+            },
+        )
+        .detach();
+        self.peek = None;
+        self.viewer = Some(viewer);
+        cx.notify();
     }
 
     /// Shows what a link leads to, beside it.
@@ -2608,6 +2629,12 @@ impl Focusable for Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if window.is_window_active() {
+            let home = self.folder(cx);
+            if cx.default_global::<files::Home>().0 != home {
+                cx.set_global(files::Home(home));
+            }
+        }
         let line = cx.global::<Theme>().line;
         let layout = self.layout.clone();
         let panel = |key: usize, width: Pixels, view: gpui::AnyView| {
@@ -2701,6 +2728,7 @@ impl Render for Workspace {
             })
             .children(self.peek.clone())
             .children(self.menu.clone())
+            .children(self.viewer.clone())
             .into_any_element();
         let title = self.title(cx);
         let left = self.buttons(cx);

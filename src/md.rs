@@ -331,6 +331,30 @@ impl Markdown {
 
     /// The links and the pictures, in order.
     pub fn links(&self, text: &str) -> Vec<Link> {
+        /// What an HTML tag leads to or shows.
+        fn shown<'t>(
+            name: &str,
+            get: &dyn Fn(&str) -> Option<&'t str>,
+        ) -> Option<(String, String, bool)> {
+            let owned = |name| get(name).map(str::to_owned);
+            match name {
+                "img" => Some((owned("src")?, owned("alt").unwrap_or_default(), true)),
+                "a" => Some((owned("href")?, String::new(), false)),
+                _ => None,
+            }
+        }
+        fn tags(nodes: &[crate::markup::Node], flow: &Flow, out: &mut Vec<Link>) {
+            for element in crate::markup::elements(nodes) {
+                let found = shown(&element.name, &|n| element.get(n));
+                out.extend(found.map(|(url, words, picture)| Link {
+                    at: flow.src(element.src.start),
+                    text: words,
+                    url,
+                    picture,
+                }));
+                tags(&element.children, flow, out);
+            }
+        }
         fn take(nodes: &[Inline], text: &str, out: &mut Vec<Link>) {
             for node in nodes {
                 let (url, picture) = match &node.span {
@@ -338,6 +362,17 @@ impl Markdown {
                     Span::Image(target) => (&target.url, true),
                     Span::Auto(url) => (url, false),
                     Span::Wiki { target, embed } => (target, *embed),
+                    Span::Html => {
+                        let tag = crate::markup::Tag::read(&text[node.src.clone()]);
+                        let found = tag.as_ref().and_then(|t| shown(&t.name, &|n| t.get(n)));
+                        out.extend(found.map(|(url, words, picture)| Link {
+                            at: node.src.start,
+                            text: words,
+                            url,
+                            picture,
+                        }));
+                        continue;
+                    }
                     _ => {
                         take(&node.children, text, out);
                         continue;
@@ -359,6 +394,10 @@ impl Markdown {
                 Kind::Paragraph | Kind::Heading { .. } => {
                     let flow = Flow::new(text, base, &block.lines);
                     take(&inlines(&flow, refs), text, out);
+                }
+                Kind::Html => {
+                    let flow = Flow::new(text, base, &block.lines);
+                    tags(&crate::markup::html(&flow.text), &flow, out);
                 }
                 Kind::Table { .. } => {
                     for (_, line) in block.lines.iter().enumerate().filter(|(i, _)| *i != 1) {
@@ -2609,7 +2648,7 @@ fn address_start(text: &str, at: usize) -> Option<usize> {
 }
 
 /// A letter by name or number, `&amp;` or `&#38;`: its length and the letter.
-fn entity(s: &str) -> Option<(usize, String)> {
+pub fn entity(s: &str) -> Option<(usize, String)> {
     static NAMES: OnceLock<HashMap<&str, String>> = OnceLock::new();
     let end = s.as_bytes().iter().take(40).position(|b| *b == b';')?;
     let name = &s[1..end];
@@ -2644,6 +2683,20 @@ fn entity(s: &str) -> Option<(usize, String)> {
             .collect()
     });
     Some((end + 1, names.get(name)?.clone()))
+}
+
+/// Text with its named letters worked out.
+pub fn entities(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find('&') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let (len, letter) = entity(rest).unwrap_or((1, "&".into()));
+        out.push_str(&letter);
+        rest = &rest[len..];
+    }
+    out + rest
 }
 
 /// Text with its backslashes and named letters worked out.

@@ -5,7 +5,7 @@
 use std::ops::Range;
 
 use gpui::{
-    App, Bounds, Font, FontWeight, Hsla, Pixels, Point, ShapedLine, SharedString,
+    App, Bounds, Font, FontWeight, Hsla, Pixels, Point, ShapedLine, SharedString, Size,
     StrikethroughStyle, TextAlign, TextRun, UnderlineStyle, Window, point, px, size,
 };
 
@@ -41,6 +41,8 @@ pub enum Content {
     Instead(SharedString),
     /// Room with nothing in it.
     Room(Pixels),
+    /// Something that stands on the line, and its number.
+    Thing(Size<Pixels>, usize),
     Tab,
     /// A new row, whatever room is left.
     Break,
@@ -81,6 +83,8 @@ pub struct TextLayout {
     pub width: Pixels,
     pub height: Pixels,
     line_height: Pixels,
+    /// Where the things in it are.
+    pub things: Vec<(usize, Bounds<Pixels>)>,
 }
 
 /// Longer spans are shaped in parts of about this many bytes, so that a letter typed into
@@ -199,6 +203,9 @@ struct Builder<'a> {
     rows: Vec<Row>,
     width: f32,
     height: Pixels,
+    /// The ones in the row so far, by where each starts.
+    standing: Vec<(usize, f32, Size<Pixels>)>,
+    things: Vec<(usize, Bounds<Pixels>)>,
 }
 
 fn baseline(line: &ShapedLine, line_height: Pixels) -> Pixels {
@@ -253,7 +260,16 @@ impl Builder<'_> {
     fn finish(&mut self, next: usize, end: usize) {
         let parts = std::mem::take(&mut self.parts);
         let pieces: Vec<Piece> = parts.into_iter().map(|p| self.piece(p)).collect();
-        let height = self.line_height;
+        let mut height = self.line_height;
+        let under = self.line_height - self.level;
+        for (_, _, thing) in &self.standing {
+            height = height.max(thing.height + under + px(4.));
+        }
+        for (number, x, thing) in self.standing.drain(..) {
+            let y = self.height + height - under - thing.height;
+            self.things
+                .push((number, Bounds::new(point(px(x), y), thing)));
+        }
         self.rows.push(Row {
             y: self.height,
             height,
@@ -345,6 +361,19 @@ impl Builder<'_> {
         }
     }
 
+    /// One that is wider than the row gets smaller.
+    fn thing(&mut self, mut thing: Size<Pixels>, number: usize, src: Range<usize>) {
+        if self.x > 0. && self.x + f32::from(thing.width) > self.limit {
+            self.finish(src.start, src.start);
+        }
+        if f32::from(thing.width) > self.limit {
+            thing.height *= self.limit / f32::from(thing.width);
+            thing.width = px(self.limit);
+        }
+        self.standing.push((number, self.x, thing));
+        self.room(thing.width.into(), src);
+    }
+
     fn room(&mut self, width: f32, src: Range<usize>) {
         self.parts.push(Part::Other(Piece {
             x: px(self.x),
@@ -410,6 +439,8 @@ impl TextLayout {
             rows: Vec::new(),
             width: 0.,
             height: px(0.),
+            standing: Vec::new(),
+            things: Vec::new(),
         };
 
         let (mut next, mut last) = (0, ' ');
@@ -440,6 +471,10 @@ impl TextLayout {
                     b.place();
                     b.room((*width).into(), span.src.clone());
                 }
+                Content::Thing(size, number) => {
+                    b.place();
+                    b.thing(*size, *number, span.src.clone());
+                }
                 Content::Tab => {
                     b.place();
                     let stop =
@@ -463,6 +498,20 @@ impl TextLayout {
             width: px(b.width),
             height: b.height,
             line_height,
+            things: b.things,
+        }
+    }
+
+    /// Moves each row to the middle or the right of this width: a half or all of the room
+    /// beside it goes before it.
+    pub fn align(&mut self, width: Pixels, share: f32) {
+        for row in &mut self.rows {
+            let end = row.pieces.last().map_or(px(0.), |p| p.x + p.width);
+            let by = ((width - end) * share).max(px(0.));
+            row.pieces.iter_mut().for_each(|p| p.x += by);
+            let own = |y: Pixels| y >= row.y && y < row.y + row.height;
+            let things = self.things.iter_mut().filter(|(_, t)| own(t.origin.y));
+            things.for_each(|(_, thing)| thing.origin.x += by);
         }
     }
 

@@ -117,6 +117,38 @@ pub fn linkable(folder: &Path, most: usize) -> Vec<PathBuf> {
     walk(folder, most, |path| is_text(path) || is_picture(path))
 }
 
+/// The file that a link leads to: from the folder the document is in, or for a name alone,
+/// a note of that name anywhere in `home`.
+pub fn lead(link: &str, folder: &Path, home: &Path) -> Option<PathBuf> {
+    let name = crate::file::from_link(link);
+    let path = folder.join(&name);
+    let note = path.with_added_extension("md");
+    let beside = [path, note].into_iter().find(|p| p.is_file());
+    // From within an embedded note, links come with their folder.
+    let name = match Path::new(&name).is_absolute() {
+        true => Path::new(&name).file_name()?.to_string_lossy().into_owned(),
+        false => name,
+    };
+    let name = name.to_lowercase();
+    beside.or_else(|| {
+        let is = |p: &PathBuf| {
+            let named = |n: Option<&std::ffi::OsStr>| {
+                n.is_some_and(|n| n.to_string_lossy().to_lowercase() == name)
+            };
+            named(p.file_stem()) || named(p.file_name())
+        };
+        let alone = !name.is_empty() && !name.contains(['/', '\\']);
+        let files = alone.then(|| under(home, 20_000));
+        files.into_iter().flatten().find(is)
+    })
+}
+
+/// The folder that notes are looked up in by name alone: that of the window in front.
+#[derive(Default)]
+pub struct Home(pub PathBuf);
+
+impl gpui::Global for Home {}
+
 pub fn is_picture(path: &Path) -> bool {
     let kind = path.extension().and_then(|e| e.to_str());
     let kind = kind.unwrap_or_default().to_lowercase();

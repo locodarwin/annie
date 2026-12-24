@@ -80,6 +80,12 @@ pub fn find(path: &Path, cx: &mut App) -> Option<Entity<Document>> {
     })
 }
 
+/// Whether files with this ending are markdown.
+pub fn is_markdown(ending: &str) -> bool {
+    let known = ["md", "markdown", "mdown", "mkd", "mkdn", "mdx"];
+    known.iter().any(|k| ending.eq_ignore_ascii_case(k))
+}
+
 impl Document {
     fn new(text: String, path: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
         let this = cx.weak_entity();
@@ -127,8 +133,7 @@ impl Document {
     /// The language of a file that is code and no markdown.
     pub fn language(&self) -> Option<&str> {
         let name = self.path.as_ref()?.extension()?.to_str()?;
-        let markdown = ["md", "markdown", "mdown", "mkd", "mkdn", "mdx"].contains(&name);
-        (!markdown && code::is_known(name)).then_some(name)
+        (!is_markdown(name) && code::is_known(name)).then_some(name)
     }
 
     /// The colors of every line, if it is code.

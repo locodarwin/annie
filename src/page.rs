@@ -2,6 +2,9 @@
 //! code each on the rendered page. Every line of the document belongs to one item, so any
 //! place in it is somewhere on the page.
 
+mod embed;
+mod html;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
@@ -17,6 +20,8 @@ use gpui::{
 
 use crate::buffer::Edit;
 use crate::code::Tones;
+use crate::embed::{Embed, Found};
+use crate::file::Stamp;
 use crate::md::{
     Align, Block, Flow, Inline, Kind, Line, Markdown, Notes, Span as Mark, cells, inlines,
 };
@@ -149,6 +154,8 @@ enum LeafKind {
         last: bool,
     },
     Table,
+    /// Drawn, but for where the cursor is in it.
+    Html,
     /// Source that shows as it is, dimmed.
     Raw,
     /// The line that front matter folds up behind.
@@ -187,6 +194,8 @@ pub enum Hot {
     Copy,
     /// Goes back to where a footnote is used.
     Back(String),
+    /// A link in a document that is embedded here.
+    Link(String),
 }
 
 pub struct Part {
@@ -194,6 +203,8 @@ pub struct Part {
     pub text: TextLayout,
     /// Whether it is the document's text, rather than a label.
     own: bool,
+    /// Nothing of it shows outside this.
+    clip: Option<Bounds<Pixels>>,
 }
 
 struct Quad {
@@ -201,6 +212,31 @@ struct Quad {
     color: Hsla,
     corners: Corners<Pixels>,
     border: Option<Hsla>,
+}
+
+/// A picture on the page.
+#[derive(Clone)]
+pub struct Shown {
+    pub area: Bounds<Pixels>,
+    pub picture: Arc<RenderImage>,
+    pub url: String,
+    /// What it is in the source, from the item's start, if it is this document's own.
+    pub src: Option<Range<usize>>,
+    /// Where it leads.
+    pub link: Option<String>,
+    /// How much of the room beside it is before it.
+    pub share: f32,
+    /// It is in a table that can scroll sideways.
+    slides: bool,
+}
+
+impl Shown {
+    fn paint(&self, origin: Point<Pixels>, window: &mut Window) {
+        let area = Bounds::new(self.area.origin + origin, self.area.size);
+        // Small ones, as in a line of text, are hardly round.
+        let round = Corners::all(px(6.).min(area.size.height / 10.));
+        let _ = window.paint_image(area, area, round, self.picture.clone(), 0, false);
+    }
 }
 
 /// An item as it is on the screen, from its own top left. Places are from the item's
@@ -213,7 +249,7 @@ pub struct Laid {
     parts: Vec<Part>,
     quads: Vec<Quad>,
     icons: Vec<(Bounds<Pixels>, &'static str, Hsla)>,
-    pictures: Vec<(Bounds<Pixels>, Arc<RenderImage>)>,
+    pub pictures: Vec<Shown>,
     pub hot: Vec<(Bounds<Pixels>, Hot)>,
     pub links: Vec<(Range<usize>, String)>,
     /// It scrolls sideways within this area, together with what has the same number.
@@ -347,11 +383,8 @@ impl Laid {
             let still = TransformationMatrix::unit();
             let _ = window.paint_svg(area, (*icon).into(), None, still, *color, cx);
         }
-        for (area, picture) in &self.pictures {
-            let area = Bounds::new(area.origin + origin, area.size);
-            let round = Corners::all(px(6.));
-            let _ = window.paint_image(area, area, round, picture.clone(), 0, false);
-        }
+        let still = self.pictures.iter().filter(|p| !p.slides);
+        still.for_each(|p| p.paint(origin, window));
     }
 
     pub fn paint(
@@ -362,9 +395,27 @@ impl Laid {
         window: &mut Window,
         cx: &mut App,
     ) {
+        if let Some((mut area, _)) = self.wide {
+            area.origin += origin;
+            let bounds = area.intersect(&clip);
+            window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                let at = origin - point(aside, px(0.));
+                let slide = self.pictures.iter().filter(|p| p.slides);
+                slide.for_each(|p| p.paint(at, window));
+            });
+        }
         for part in &self.parts {
             match self.wide.filter(|_| part.own) {
-                None => part.text.paint(origin + part.at, clip, window, cx),
+                None => match part.clip {
+                    None => part.text.paint(origin + part.at, clip, window, cx),
+                    Some(mut area) => {
+                        area.origin += origin;
+                        let bounds = area.intersect(&clip);
+                        window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                            part.text.paint(origin + part.at, clip, window, cx)
+                        });
+                    }
+                },
                 Some((mut area, _)) => {
                     area.origin += origin;
                     let at = origin + part.at - point(aside, px(0.));
@@ -388,6 +439,11 @@ pub struct Pictures {
     pub folder: Option<PathBuf>,
     ready: HashMap<String, Arc<RenderImage>>,
     wanted: RefCell<Vec<String>>,
+    /// Documents shown in place, by what the link says.
+    pub embeds: HashMap<String, Embed>,
+    embeds_wanted: RefCell<Vec<String>>,
+    /// The files they come from, as they were.
+    stamps: Vec<(PathBuf, Stamp)>,
 }
 
 impl Pictures {
@@ -408,6 +464,35 @@ impl Pictures {
             wanted.push(url.to_owned());
         }
         None
+    }
+
+    /// Asks for a document to embed.
+    fn want(&self, target: &str) {
+        let mut wanted = self.embeds_wanted.borrow_mut();
+        if !wanted.iter().any(|w| w == target) {
+            wanted.push(target.to_owned());
+        }
+    }
+
+    /// The documents to embed that aren't read yet.
+    pub fn wanted(&self) -> Vec<String> {
+        self.embeds_wanted.take()
+    }
+
+    pub fn take_in(&mut self, target: String, found: Found) {
+        let embed = found.parse(&mut self.stamps);
+        self.embeds.insert(target, embed);
+    }
+
+    /// The files that are embedded, as they were read.
+    pub fn stamps(&self) -> Vec<(PathBuf, Stamp)> {
+        self.stamps.clone()
+    }
+
+    /// What is embedded, to read it again.
+    pub fn renew(&mut self) -> Vec<String> {
+        self.stamps.clear();
+        self.embeds.keys().cloned().collect()
     }
 
     pub fn path(&self, url: &str) -> PathBuf {
@@ -442,6 +527,17 @@ struct Frame {
     src: Range<usize>,
     indent: f32,
     bar: Option<(f32, Option<Callout>)>,
+}
+
+/// How large a heading is, and its line.
+fn heading(level: u8) -> (f32, f32) {
+    match level {
+        1 => (29., 39.),
+        2 => (23., 32.),
+        3 => (19.5, 28.),
+        4 => (17., 27.),
+        _ => (15., 25.),
+    }
 }
 
 /// Whether a tag is `<br>`, however it is written.
@@ -732,6 +828,11 @@ impl Flatten<'_> {
                 let comment = html.starts_with("<!--")
                     && html.find("-->").is_some_and(|at| at + 3 == html.len());
                 let hide = self.reading && (comment || block.kind == Kind::Definition);
+                if !comment && block.kind == Kind::Html {
+                    self.up_to(start);
+                    let last = block.lines.last().map_or(end, |l| self.base + l.src.end);
+                    return self.item(LeafKind::Html, leaf(), indent, last);
+                }
                 for line in &block.lines {
                     let at = self.base + line.src.start;
                     self.up_to(at);
@@ -836,6 +937,7 @@ impl Item {
             Some(leaf) => match leaf.kind {
                 LeafKind::Hidden | LeafKind::Blank | LeafKind::FenceEnd => Sort::Nothing,
                 LeafKind::Code { .. } | LeafKind::Fence => Sort::Code,
+                LeafKind::Html if src.contains("<img") => Sort::Picture,
                 LeafKind::Flow if src.trim_start().starts_with("![") => Sort::Picture,
                 _ => match leaf.block.as_ref().map(|b| &b.kind) {
                     Some(Kind::Heading { .. }) => Sort::Heading,
@@ -866,6 +968,7 @@ impl Leaf {
                     let lines = self.block.as_ref().map_or(2, |b| b.lines.len());
                     px(38.) * (lines - 1) as f32
                 }
+                LeafKind::Html => px(24.) * (len as f32 / 60.).ceil().max(1.),
                 LeafKind::Raw | LeafKind::Front { .. } => px(21.),
                 LeafKind::Hidden => px(0.),
             }
@@ -888,6 +991,13 @@ pub struct Setting<'a> {
     /// The item whose code was just copied, by where it starts.
     pub copied: Option<usize>,
     pub pictures: &'a Pictures,
+    /// The page is only read.
+    pub reading: bool,
+    pub embeds: &'a HashMap<String, Embed>,
+    /// The folder of a document that is embedded in the one that is open.
+    pub folder: Option<&'a Path>,
+    /// A picture whose corner is dragged, by where it starts, and its width now.
+    pub dragged: Option<(usize, Pixels)>,
     /// The colors of this line, in a file that is code.
     pub tones: Option<&'a Tones>,
     pub window: &'a Window,
@@ -914,10 +1024,22 @@ impl Setting<'_> {
                 .open
                 .filter(|o| (item.src.start..=item.src.end).contains(o)),
             laid: Laid::nothing(),
+            within: Vec::new(),
         };
         match &item.leaf {
             None => page.source(item.src.clone()),
             Some(leaf) => page.leaf(leaf, item.src.clone()),
+        }
+        let slides = page.laid.wide.is_some();
+        for part in &mut page.laid.parts {
+            for (number, mut area) in std::mem::take(&mut part.text.things) {
+                area.origin += part.at;
+                page.laid.pictures.push(Shown {
+                    area,
+                    slides,
+                    ..page.within[number].clone()
+                });
+            }
         }
         page.laid
     }
@@ -928,6 +1050,8 @@ struct Layout<'a> {
     start: usize,
     open: Option<usize>,
     laid: Laid,
+    /// The pictures in lines of text.
+    within: Vec<Shown>,
 }
 
 impl Layout<'_> {
@@ -971,6 +1095,7 @@ impl Layout<'_> {
             at,
             text,
             own: true,
+            clip: None,
         });
         height
     }
@@ -989,6 +1114,7 @@ impl Layout<'_> {
             at: point(x, y),
             text,
             own: false,
+            clip: None,
         });
     }
 
@@ -1074,6 +1200,24 @@ impl Layout<'_> {
                 self.code(leaf, base, src)
             }
             LeafKind::Table => self.table(leaf, base),
+            LeafKind::Html => {
+                let block = leaf.block.as_ref().expect("HTML has a block");
+                let drawn = match self.open {
+                    None => self.html(block, base, x, above),
+                    Some(_) => None,
+                };
+                match drawn {
+                    Some(height) => {
+                        // Where the cursor goes, if there are only pictures.
+                        if self.laid.own().next().is_none() {
+                            self.stand_in(src, x, above, height);
+                        }
+                        height
+                    }
+                    None if self.set.reading => return,
+                    None => self.raw(src, x, above, px(21.)),
+                }
+            }
             LeafKind::Raw => self.raw(src, x, above, px(21.)),
             LeafKind::Front { open } => {
                 let look = set.look(theme::prose(), px(12.), set.theme.muted);
@@ -1135,7 +1279,15 @@ impl Layout<'_> {
     fn raw(&mut self, src: Range<usize>, x: Pixels, y: Pixels, line: Pixels) -> Pixels {
         let look = self.set.look(theme::mono(), px(13.), self.set.theme.muted);
         let mut spans = Vec::new();
-        self.plain(src.clone(), &look, &mut spans);
+        let mut at = src.start;
+        for part in self.set.text[src.clone()].split_inclusive('\n') {
+            let end = at + part.trim_end_matches(['\n', '\r']).len();
+            self.plain(at..end, &look, &mut spans);
+            at += part.len();
+            if end < at {
+                self.line_break(&(end..at), &look, &mut spans);
+            }
+        }
         let width = Some(self.set.column - x);
         self.part(&spans, src, &look, line, width, point(x, y))
     }
@@ -1163,6 +1315,7 @@ impl Layout<'_> {
             at,
             text,
             own: true,
+            clip: None,
         });
         true
     }
@@ -1328,35 +1481,111 @@ impl Layout<'_> {
     /// The pictures of a paragraph that has nothing else in it, one under the other. None
     /// if it isn't one, or one of them can't be shown.
     fn pictures(&mut self, nodes: &[Inline], x: Pixels, y: Pixels) -> Option<Pixels> {
-        let mut shown = Vec::new();
-        for node in nodes {
-            match &node.span {
-                Mark::Image(target) => shown.push(self.set.pictures.get(&target.url)?),
+        enum Put {
+            Picture(Shown),
+            Note(String),
+        }
+        let room = self.set.column - x;
+        let mut all = Vec::new();
+        let mut line = nodes.iter().collect::<std::collections::VecDeque<_>>();
+        let mut link = None;
+        while let Some(node) = line.pop_front() {
+            let source = &self.set.text[node.src.clone()];
+            let shown = match &node.span {
+                Mark::Image(target) => {
+                    let alt = &self.set.text[node.open..node.close];
+                    self.shown(&target.url, html::width_after(alt), node.src.clone())?
+                }
+                Mark::Link(target) if node.children.len() == 1 => {
+                    link = Some((node.src.end, target.url.clone()));
+                    line.push_front(&node.children[0]);
+                    continue;
+                }
                 Mark::Wiki {
                     target,
                     embed: true,
-                } => shown.push(self.set.pictures.get(target)?),
-                Mark::Break { .. } => {}
-                Mark::Text if self.set.text[node.src.clone()].trim().is_empty() => {}
+                } if crate::embed::is_note(target) => {
+                    all.push(Put::Note(target.clone()));
+                    continue;
+                }
+                Mark::Wiki {
+                    target,
+                    embed: true,
+                } => {
+                    let width = html::width_after(source.trim_end_matches(']'));
+                    self.shown(target, width, node.src.clone())?
+                }
+                Mark::Html if is_break(source) => continue,
+                Mark::Html => self.tag_picture(node, room)?,
+                Mark::Break { .. } => continue,
+                Mark::Text if source.trim().is_empty() => continue,
                 _ => return None,
-            }
+            };
+            let link = link.as_ref().filter(|(end, _)| node.src.end <= *end);
+            all.push(Put::Picture(Shown {
+                link: link.map(|(_, url)| url.clone()),
+                ..shown
+            }));
         }
-        let room = self.set.column - x;
         let mut height = px(0.);
-        for picture in &shown {
-            let own = picture.size(0).map(|side| px(i32::from(side) as f32));
-            let scale = (room / own.width.max(HAIR)).min(1.);
-            let area = size(own.width * scale, own.height * scale);
+        for put in all {
             if height > px(0.) {
                 height += px(10.);
             }
-            let at = point(x, y + height);
-            self.laid
-                .pictures
-                .push((Bounds::new(at, area), picture.clone()));
-            height += area.height;
+            match put {
+                Put::Picture(mut shown) => {
+                    shown.area.origin = point(x, y + height);
+                    height += shown.area.size.height;
+                    self.laid.pictures.push(shown);
+                }
+                Put::Note(target) => height += self.embed(&target, x, y + height)?,
+            }
         }
-        (!shown.is_empty()).then_some(height)
+        (height > px(0.)).then_some(height)
+    }
+
+    /// A picture as large as it goes on the page: as wide as was asked for, or as it is.
+    fn shown(&self, url: &str, width: Option<Pixels>, src: Range<usize>) -> Option<Shown> {
+        let full;
+        let url = match self.set.folder {
+            Some(folder) if !url.contains("://") => {
+                let path = folder.join(crate::file::from_link(url));
+                full = crate::file::to_link(&path.to_string_lossy());
+                &full
+            }
+            _ => url,
+        };
+        let picture = self.set.pictures.get(url)?;
+        let own = picture.size(0).map(|side| gpui::px(i32::from(side) as f32));
+        let dragged = self.set.dragged.filter(|(at, _)| *at == src.start);
+        let width = dragged
+            .map(|(_, w)| w)
+            .or(width)
+            .unwrap_or(px(f32::from(own.width)));
+        let width = width.min(self.set.column).max(gpui::px(8.));
+        let height = own.height * (width / own.width.max(HAIR));
+        Some(Shown {
+            area: Bounds::new(point(HAIR * 0., HAIR * 0.), size(width, height)),
+            picture,
+            url: url.to_owned(),
+            src: Some(src.start - self.start..src.end - self.start),
+            link: None,
+            share: 0.,
+            slides: false,
+        })
+    }
+
+    /// Nothing to see, for the cursor to go before and after.
+    fn stand_in(&mut self, src: Range<usize>, x: Pixels, y: Pixels, line: Pixels) {
+        let look = self
+            .set
+            .look(theme::prose(), px(PROSE), self.set.theme.text);
+        let spans = [Span {
+            content: Content::Room(HAIR),
+            src: src.start - self.start..src.end - self.start,
+            look: look.clone(),
+        }];
+        self.part(&spans, src, &look, line, None, point(x, y));
     }
 
     fn flow(&mut self, leaf: &Leaf, base: usize, src: Range<usize>) -> Pixels {
@@ -1366,13 +1595,7 @@ impl Layout<'_> {
         let mut line = theme::line(PROSE_LINE);
         let mut lines: &[Line] = &block.lines;
         if let Kind::Heading { level, underlined } = block.kind {
-            let (tall, space) = match level {
-                1 => (29., 39.),
-                2 => (23., 32.),
-                3 => (19.5, 28.),
-                4 => (17., 27.),
-                _ => (15., 25.),
-            };
+            let (tall, space) = heading(level);
             look.font = theme::heading();
             (look.size, line) = (px(tall), theme::line(space));
             if level >= 5 {
@@ -1402,21 +1625,7 @@ impl Layout<'_> {
         };
         let pictures = self.pictures(&nodes, x, y + source);
         if let Some(height) = pictures.filter(|_| self.open.is_none()) {
-            // The cursor goes before it or after it.
-            let room = Content::Room(self.set.column.min(HAIR));
-            spans.push(Span {
-                content: room,
-                src: text - self.start..src.end - self.start,
-                look: look.clone(),
-            });
-            self.part(
-                &spans,
-                text..src.end,
-                &look,
-                height.max(line),
-                None,
-                point(x, y),
-            );
+            self.stand_in(text..src.end, x, y, height.max(line));
             return height;
         }
         self.inlines(&nodes, &look, &mut spans);
@@ -1470,7 +1679,26 @@ impl Layout<'_> {
     }
 
     fn inlines(&mut self, nodes: &[Inline], look: &Look, out: &mut Vec<Span>) {
-        nodes.iter().for_each(|n| self.inline(n, look, out));
+        let mut at = 0;
+        while at < nodes.len() {
+            match self.tagged(&nodes[at..], look, out) {
+                Some(passed) => at += passed,
+                None => {
+                    self.inline(&nodes[at], look, out);
+                    at += 1;
+                }
+            }
+        }
+    }
+
+    /// A picture in a line of text.
+    fn stand(&mut self, shown: Shown, look: &Look, out: &mut Vec<Span>) {
+        out.push(Span {
+            content: Content::Thing(shown.area.size, self.within.len()),
+            src: shown.src.clone().unwrap_or_default(),
+            look: look.clone(),
+        });
+        self.within.push(shown);
     }
 
     fn room(&self, at: usize, look: &Look, out: &mut Vec<Span>) {
@@ -1533,6 +1761,27 @@ impl Layout<'_> {
                     _ => inner.color = theme.magenta,
                 }
             }
+            Mark::Html
+                if !shown
+                    && self.set.reading
+                    && self.set.text[node.src.clone()].starts_with("<!--") =>
+            {
+                return;
+            }
+            Mark::Html if self.tag_words(node).is_some() => {
+                if shown {
+                    self.plain(node.src.clone(), &mark, out);
+                }
+                if let Some(picture) = self.tag_picture(node, self.set.column) {
+                    return self.stand(picture, look, out);
+                } else if shown {
+                    return;
+                }
+                let words = self.tag_words(node).unwrap_or_default();
+                inner.color = theme.muted;
+                inner.back = Some(theme.text.opacity(0.06));
+                return self.instead(format!("Picture: {words}"), &node.src, &inner, out);
+            }
             Mark::Html => {
                 inner.font = theme::mono();
                 inner.size = look.size * 0.85;
@@ -1544,13 +1793,20 @@ impl Layout<'_> {
             Mark::Image(target) => {
                 inner.color = theme.muted;
                 inner.back = Some(theme.text.opacity(0.06));
+                let alt = &self.set.text[node.open..node.close];
+                let width = html::width_after(alt);
+                if let Some(picture) = self.shown(&target.url, width, node.src.clone()) {
+                    if shown {
+                        self.plain(node.src.clone(), &mark, out);
+                    }
+                    return self.stand(picture, look, out);
+                }
                 if !shown {
                     let mut words = String::new();
                     crate::html::words(self.set.text, &node.children, &mut words);
-                    let name = if words.is_empty() {
-                        &target.url
-                    } else {
-                        &words
+                    let name = match html::unsized_words(&words) {
+                        "" => &target.url,
+                        name => name,
                     };
                     return self.instead(format!("Picture: {name}"), &node.src, &inner, out);
                 }
@@ -1569,12 +1825,7 @@ impl Layout<'_> {
             }
         }
         if let Some(url) = link {
-            inner.color = theme.accent;
-            inner.underline = Some(UnderlineStyle {
-                thickness: HAIR,
-                color: Some(theme.accent.opacity(0.4)),
-                wavy: false,
-            });
+            self.link_look(&mut inner);
             let src = node.src.start - self.start..node.src.end - self.start;
             // With no words for it, it shows where it leads.
             if node.open == node.close && !shown {
@@ -1730,14 +1981,10 @@ impl Layout<'_> {
         let Kind::Table { aligns } = &block.kind else {
             return px(0.);
         };
-        let (left, mut y) = (px(leaf.indent), px(leaf.above));
-        let (beside, over) = (px(13.), px(7.));
         let look = set.look(theme::prose(), px(15.), set.theme.text);
-        let line = px(23.);
 
         // Every cell's text, and how wide it would like to be.
         let mut rows: Vec<Vec<(Range<usize>, Vec<Span>)>> = Vec::new();
-        let mut wants = vec![56f32; aligns.len()];
         for (i, row) in block.lines.iter().enumerate().filter(|(i, _)| *i != 1) {
             let at = base + row.src.start;
             let text = &set.text[at..base + row.src.end];
@@ -1747,17 +1994,43 @@ impl Layout<'_> {
                 look.clone()
             };
             let mut out = Vec::new();
-            for (column, cell) in cells(text).into_iter().take(aligns.len()).enumerate() {
+            for cell in cells(text).into_iter().take(aligns.len()) {
                 let src = at + cell.start..at + cell.end;
                 let flow = Flow::cell(set.text, src.clone());
                 let mut spans = Vec::new();
                 self.inlines(&inlines(&flow, &set.markdown.refs), &look, &mut spans);
-                let own = src.start - self.start..src.end - self.start;
-                let whole = TextLayout::new(&spans, own, &look, line, None, set.window);
-                wants[column] = wants[column].max(f32::from(whole.width) + 1.);
                 out.push((src, spans));
             }
             rows.push(out);
+        }
+
+        let block = leaf.base + block.src.start as isize;
+        let end = self.grid(rows, aligns, true, block, px(leaf.indent), px(leaf.above));
+        end - px(leaf.above)
+    }
+
+    /// Rows of cells under each other, the first of them maybe a head, and where they end.
+    /// `block` is where the table starts, from the item.
+    fn grid(
+        &mut self,
+        rows: Vec<Vec<(Range<usize>, Vec<Span>)>>,
+        aligns: &[Align],
+        head: bool,
+        block: isize,
+        left: Pixels,
+        mut y: Pixels,
+    ) -> Pixels {
+        let set = self.set;
+        let (beside, over) = (px(13.), px(7.));
+        let look = set.look(theme::prose(), px(15.), set.theme.text);
+        let line = px(23.);
+        let mut wants = vec![56f32; aligns.len()];
+        for row in &rows {
+            for (want, (src, spans)) in wants.iter_mut().zip(row) {
+                let own = src.start - self.start..src.end - self.start;
+                let whole = TextLayout::new(spans, own, &look, line, None, set.window);
+                *want = want.max(f32::from(whole.width) + 1.);
+            }
         }
 
         // Wide columns give way until all of them fit, down to a width that still reads.
@@ -1787,11 +2060,6 @@ impl Layout<'_> {
             let mut tall = line;
             for (column, (src, spans)) in row.into_iter().enumerate() {
                 let width = Pixels::from(widths[column]);
-                let look = if i == 0 {
-                    look.clone().bold()
-                } else {
-                    look.clone()
-                };
                 let at = point(x + beside, y + over);
                 let height = self.part(&spans, src, &look, line, Some(width), at);
                 let part = self
@@ -1810,7 +2078,7 @@ impl Layout<'_> {
             }
             y += tall + over * 2.;
             if i + 1 < count {
-                let shade = if i == 0 { 0.28 } else { 0.1 };
+                let shade = if i == 0 && head { 0.28 } else { 0.1 };
                 let shown = whole.min(set.column - left);
                 let area = Bounds::new(point(left, y), size(shown, HAIR));
                 self.quad(area, set.theme.text.opacity(shade), Corners::default());
@@ -1820,9 +2088,9 @@ impl Layout<'_> {
         self.laid.over = (whole - (set.column - left)).max(px(0.));
         if self.laid.over > px(0.) {
             let area = Bounds::new(point(left, top), size(set.column - left, y - top));
-            self.laid.wide = Some((area, leaf.base + block.src.start as isize));
+            self.laid.wide = Some((area, block));
         }
-        y - px(leaf.above)
+        y
     }
 }
 
