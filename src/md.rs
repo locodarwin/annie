@@ -283,6 +283,58 @@ impl Markdown {
         out
     }
 
+    /// The links and the pictures, in order.
+    pub fn links(&self, text: &str) -> Vec<Link> {
+        fn take(nodes: &[Inline], text: &str, out: &mut Vec<Link>) {
+            for node in nodes {
+                let (url, picture) = match &node.span {
+                    Span::Link(target) => (&target.url, false),
+                    Span::Image(target) => (&target.url, true),
+                    Span::Auto(url) => (url, false),
+                    Span::Wiki { target, embed } => (target, *embed),
+                    _ => {
+                        take(&node.children, text, out);
+                        continue;
+                    }
+                };
+                let mut words = String::new();
+                crate::html::words(text, std::slice::from_ref(node), &mut words);
+                out.push(Link {
+                    at: node.src.start,
+                    text: words,
+                    url: url.clone(),
+                    picture,
+                });
+                take(&node.children, text, out);
+            }
+        }
+        fn find(block: &Block, base: usize, text: &str, refs: &Refs, out: &mut Vec<Link>) {
+            match &block.kind {
+                Kind::Paragraph | Kind::Heading { .. } => {
+                    let flow = Flow::new(text, base, &block.lines);
+                    take(&inlines(&flow, refs), text, out);
+                }
+                Kind::Table { .. } => {
+                    for (_, line) in block.lines.iter().enumerate().filter(|(i, _)| *i != 1) {
+                        let from = base + line.src.start;
+                        for cell in cells(&text[from..base + line.src.end]) {
+                            let flow = Flow::cell(text, from + cell.start..from + cell.end);
+                            take(&inlines(&flow, refs), text, out);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            let children = block.children.iter();
+            children.for_each(|c| find(c, base, text, refs, out));
+        }
+        let mut out = Vec::new();
+        for top in &self.tops {
+            find(&top.block, top.start, text, &self.refs, &mut out);
+        }
+        out
+    }
+
     /// Where the heading is that a link after `#` means.
     pub fn heading(&self, text: &str, name: &str) -> Option<usize> {
         let (name, headings) = (anchor(name), self.headings(text));
@@ -403,8 +455,15 @@ impl Markdown {
     }
 }
 
+pub struct Link {
+    pub at: usize,
+    pub text: String,
+    /// As the page follows it.
+    pub url: String,
+    pub picture: bool,
+}
+
 pub struct Heading {
-    #[allow(dead_code)] // the Headings panel will use it
     pub level: u8,
     /// Where its text starts.
     pub at: usize,

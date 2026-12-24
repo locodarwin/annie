@@ -64,6 +64,43 @@ pub fn keep_zoom(zoom: f32) {
     write("zoom", &format!("{zoom}\n"));
 }
 
+/// The marked lines of every file that has some.
+pub fn bookmarks() -> Vec<(PathBuf, Vec<usize>)> {
+    let text = read("bookmarks");
+    let line = |line: &str| {
+        let (lines, path) = line.split_once(' ')?;
+        let lines: Vec<usize> = lines.split(',').flat_map(str::parse).collect();
+        (!lines.is_empty()).then(|| (PathBuf::from(path), lines))
+    };
+    text.lines().filter_map(line).collect()
+}
+
+pub fn bookmarks_in(path: &Path) -> Vec<usize> {
+    let mut all = bookmarks().into_iter();
+    let mut lines = all.find(|(p, _)| p == path).map_or(Vec::new(), |(_, l)| l);
+    lines.sort();
+    lines.dedup();
+    lines
+}
+
+pub fn keep_bookmarks(path: &Path, lines: &[usize]) {
+    let mut all = bookmarks();
+    let before = all.iter().position(|(p, _)| p == path);
+    if before.is_none() && lines.is_empty() || before.is_some_and(|at| all[at].1 == lines) {
+        return;
+    }
+    all.retain(|(p, _)| p != path);
+    all.insert(0, (path.to_owned(), lines.to_vec()));
+    let mut out = String::new();
+    for (path, lines) in all.iter().filter(|(_, l)| !l.is_empty()) {
+        if let Some(path) = line(path) {
+            let lines: Vec<String> = lines.iter().map(usize::to_string).collect();
+            let _ = writeln!(out, "{} {path}", lines.join(","));
+        }
+    }
+    write("bookmarks", &out);
+}
+
 /// A path that can be a line of a file.
 fn line(path: &Path) -> Option<String> {
     let path = path.to_str()?;
@@ -103,6 +140,8 @@ pub struct Window {
     pub maximized: bool,
     /// The Files panel's folder, how wide it is, and whether it shows.
     pub files: Option<(PathBuf, f32, bool)>,
+    /// How wide the Headings panel is, and whether it shows.
+    pub headings: (f32, bool),
     pub focused: usize,
     pub layout: Layout,
 }
@@ -126,6 +165,8 @@ fn print(windows: &[Window]) -> String {
         {
             let _ = writeln!(out, "files {width} {} {folder}", *shown as u8);
         }
+        let (width, shown) = w.headings;
+        let _ = writeln!(out, "headings {width} {}", shown as u8);
         print_layout(&w.layout, &mut out);
     }
     out
@@ -178,11 +219,20 @@ fn parse(text: &str) -> Vec<Window> {
         if files.is_some() {
             lines.next();
         }
+        let headings = lines.peek().and_then(|l| l.strip_prefix("headings "));
+        let headings = headings.and_then(|l| {
+            let (width, shown) = l.split_once(' ')?;
+            Some((width.parse().ok()?, shown == "1"))
+        });
+        if headings.is_some() {
+            lines.next();
+        }
         if let Some(layout) = parse_layout(&mut lines, 0) {
             windows.push(Window {
                 bounds: [x, y, wide, high],
                 maximized: max == 1.,
                 files,
+                headings: headings.unwrap_or((220., false)),
                 focused: focused as usize,
                 layout,
             });
@@ -288,6 +338,7 @@ mod tests {
                 bounds: [1., 2., 800., 600.5],
                 maximized: true,
                 files: Some(("/a b".into(), 240., true)),
+                headings: (200., true),
                 focused: 2,
                 layout: Layout::Split {
                     across: true,
@@ -298,6 +349,7 @@ mod tests {
                 bounds: [0.; 4],
                 maximized: false,
                 files: None,
+                headings: (200., true),
                 focused: 0,
                 layout: pane(vec![]),
             },

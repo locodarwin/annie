@@ -63,6 +63,12 @@ impl Field {
         &self.text
     }
 
+    pub fn set(&mut self, text: String, cx: &mut Context<Self>) {
+        if text != self.text {
+            self.replace(0..self.text.len(), &text, cx);
+        }
+    }
+
     pub fn select(&mut self, range: Range<usize>) {
         self.selection = Selection {
             anchor: range.start,
@@ -115,6 +121,8 @@ impl Field {
                     self.replace(gone, "", cx);
                 }
             }
+            // With nothing to copy it is the owner's.
+            Copy if range.is_empty() => return false,
             Copy | Cut => {
                 if !range.is_empty() {
                     let chosen = self.text[range.clone()].to_owned();

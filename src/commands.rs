@@ -38,6 +38,7 @@ commands! {
         NewWindow "new-window" "New window" ["ctrl-shift-n"]
         Open "open" "Open…" ["ctrl-o"]
         OpenFolder "open-folder" "Open folder…" ["ctrl-shift-o"]
+        OpenNamed "open-named" "Open by name…" ["ctrl-p"]
         Recent "recent" "Open recent…" ["ctrl-r"]
         Save "save" "Save" ["ctrl-s"]
         SaveAs "save-as" "Save as…" ["ctrl-shift-s"]
@@ -57,6 +58,10 @@ commands! {
         Cut "cut" "Cut" ["ctrl-x", "shift-delete"]
         Copy "copy" "Copy" ["ctrl-c", "ctrl-insert"]
         Paste "paste" "Paste" ["ctrl-v", "shift-insert"]
+        Find "find" "Find" ["ctrl-f"]
+        FindNext "find-next" "Find the next" ["f3"]
+        FindPrevious "find-previous" "Find the one before" ["shift-f3"]
+        Replace "replace" "Find and replace" ["ctrl-h"]
         SelectAll "select-all" "Select all" ["ctrl-a"]
         SelectLine "select-line" "Select line" ["ctrl-l"]
         DeleteLine "delete-line" "Delete line" ["ctrl-shift-k"]
@@ -86,6 +91,8 @@ commands! {
         Reading "reading" "Reading" ["alt-4"]
         NextMode "next-mode" "Next way of showing the document" ["ctrl-e"]
         Files "files" "Files panel" ["ctrl-shift-e"]
+        Headings "headings" "Headings panel" ["ctrl-shift-h"]
+        SwapPanels "swap-panels" "Swap the sides of the panels" []
         Wrap "wrap" "Wrap long lines" ["alt-z"]
         ZoomIn "zoom-in" "Larger" ["ctrl-=", "ctrl-+", "ctrl-shift-="]
         ZoomOut "zoom-out" "Smaller" ["ctrl--"]
@@ -97,6 +104,15 @@ commands! {
         PreviousTheme "previous-theme" "Previous theme" ["shift-f8"]
     }
     Go {
+        GoTo "go-to" "Go to a line or a heading…" ["ctrl-g"]
+        NextHeading "next-heading" "Next heading" ["alt-down"]
+        PreviousHeading "previous-heading" "Previous heading" ["alt-up"]
+        Links "links" "Links…" ["alt-l"]
+        NextPicture "next-picture" "Next picture" ["alt-p"]
+        Bookmark "bookmark" "Bookmark this line" ["ctrl-f2"]
+        Bookmarks "bookmarks" "Bookmarks…" ["shift-f2"]
+        Back "back" "Back" ["alt-left"]
+        Forward "forward" "Forward" ["alt-right"]
         Top "top" "Go to the start" ["ctrl-home"]
         Bottom "bottom" "Go to the end" ["ctrl-end"]
         JumpNote "jump-note" "Go between a footnote and its text" ["alt-n"]
@@ -159,8 +175,8 @@ commands! {
 pub const BEGINS: &[Command] = {
     use Command::*;
     &[
-        Save, Close, Settings, Quit, Cut, SelectAll, Link, Paragraph, Tick, Files, ZoomIn, Themes,
-        ScrollUp, NextTab, SplitRight, SelectLeft,
+        Save, Close, Settings, Quit, Cut, Find, SelectAll, Link, Paragraph, Tick, Files, ZoomIn,
+        Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab, SplitRight, SelectLeft,
     ]
 };
 

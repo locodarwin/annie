@@ -10,15 +10,19 @@ use std::time::Duration;
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Bounds, ClipboardItem, Context, Entity, EntityId,
     ExternalPaths, FocusHandle, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PathPromptOptions, Pixels, SharedString, Subscription, Task, Window,
+    MouseUpEvent, PathPromptOptions, Pixels, SharedString, Subscription, Task, WeakEntity, Window,
     WindowBounds, black, canvas, div, ease_out_quint, prelude::*, px, relative, svg,
 };
 
+use crate::buffer::Selection;
 use crate::commands::{self, Command, Run};
 use crate::document::{self, Document, Told};
 use crate::editor::{Editor, Event};
 use crate::files::{self, Files, Ghost};
+use crate::find;
 use crate::menu::{self, Items, Menu};
+use crate::outline::{self, Outline};
+use crate::page::Mode;
 use crate::panes::Node;
 use crate::picker::{self, Choice, Picker};
 use crate::settings;
@@ -49,6 +53,15 @@ pub struct Workspace {
     files: Option<Entity<Files>>,
     files_shown: bool,
     files_width: Pixels,
+    outline: Option<Entity<Outline>>,
+    outline_shown: bool,
+    outline_width: Pixels,
+    find: Option<Entity<find::Bar>>,
+    /// The one that was closed last, with what was looked for.
+    found: Option<Entity<find::Bar>>,
+    /// Where the user has been, and where they went back from, the last of them last.
+    been: Vec<Place>,
+    ahead: Vec<Place>,
     /// Tabs that were closed, the last of them last.
     closed: Vec<state::Tab>,
     /// The line between two parts of the window that is being dragged.
@@ -67,9 +80,20 @@ pub struct Workspace {
     leaving: bool,
 }
 
+/// Somewhere in a document.
+#[derive(Clone, PartialEq)]
+struct Place {
+    document: WeakEntity<Document>,
+    /// To open it again.
+    path: Option<PathBuf>,
+    selection: Selection,
+    top: f32,
+}
+
 #[derive(Clone, PartialEq)]
 enum Sizing {
     Files,
+    Outline,
     /// The way to the split, and the part before the line.
     Split(Vec<usize>, usize),
 }
@@ -92,6 +116,12 @@ struct Dialog {
 enum Pick {
     Recent(Vec<PathBuf>),
     Command(Vec<Command>),
+    /// Places in the document in front.
+    Place(Vec<usize>),
+    /// Links in it.
+    Link(Vec<String>),
+    /// Lines of files.
+    Bookmark(Vec<(PathBuf, usize)>),
     /// For a setting, one of these.
     Theme(&'static str, Vec<String>),
 }
@@ -115,6 +145,13 @@ impl Workspace {
             files: None,
             files_shown: false,
             files_width: px(230.),
+            outline: None,
+            outline_shown: false,
+            outline_width: px(220.),
+            find: None,
+            found: None,
+            been: Vec::new(),
+            ahead: Vec::new(),
             closed: Vec::new(),
             sizing: None,
             splits: Default::default(),
@@ -221,6 +258,13 @@ impl Workspace {
         if let (Some(files), Some(path)) = (&self.files, document.path.clone()) {
             files.update(cx, |files, cx| files.show(&path, cx));
         }
+        let editor = self.editor().clone();
+        if let Some(outline) = self.outline.as_ref().filter(|_| self.outline_shown) {
+            outline.update(cx, |outline, cx| outline.turn_to(&editor, cx));
+        }
+        if let Some(find) = &self.find {
+            find.update(cx, |find, cx| find.turn_to(&editor, window, cx));
+        }
         cx.notify();
     }
 
@@ -250,6 +294,10 @@ impl Workspace {
                 |this, editor, event, window, cx| match event {
                     Event::Follow(link) => this.follow(editor, link, window, cx),
                     Event::Scrolled(_) => {}
+                    Event::Leapt(selection, top) => {
+                        let place = this.place(editor, *selection, *top, cx);
+                        this.leave_from(place);
+                    }
                 },
             ),
             cx.on_focus_in(&focus, window, move |this, window, cx| {
@@ -292,6 +340,13 @@ impl Workspace {
             self.open_folder(path, window, cx);
             return true;
         }
+        if let Some(here) = self.here(cx).filter(|h| h.path.as_ref() != Some(&path)) {
+            self.leave_from(here);
+        }
+        self.open_file(path, window, cx)
+    }
+
+    fn open_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let document = match Document::open(path, cx) {
             Ok(document) => document,
             Err(error) => {
@@ -344,6 +399,82 @@ impl Workspace {
             }
             None => self.tell(format!("There is no file {file} beside this one"), cx),
         }
+    }
+
+    // ---- back and forward
+
+    fn place(&self, editor: &Entity<Editor>, selection: Selection, top: f32, cx: &App) -> Place {
+        let document = &editor.read(cx).document;
+        Place {
+            path: document.read(cx).path.clone(),
+            document: document.downgrade(),
+            selection,
+            top,
+        }
+    }
+
+    /// Where the user is now.
+    fn here(&self, cx: &App) -> Option<Place> {
+        let pane = self.pane();
+        let editor = &pane.tabs.get(pane.active)?.editor;
+        let (_, selection, top) = editor.read(cx).place();
+        Some(self.place(editor, selection, top, cx))
+    }
+
+    fn leave_from(&mut self, place: Place) {
+        self.ahead.clear();
+        if self.been.last() != Some(&place) {
+            self.been.push(place);
+        }
+        if self.been.len() > 200 {
+            self.been.remove(0);
+        }
+    }
+
+    fn back(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let here = self.here(cx);
+        loop {
+            let from = if forward {
+                &mut self.ahead
+            } else {
+                &mut self.been
+            };
+            let Some(place) = from.pop() else { return };
+            // Nowhere new, or in something without a file that was closed.
+            if Some(&place) == here.as_ref() || !self.go_back_to(&place, window, cx) {
+                continue;
+            }
+            let to = if forward {
+                &mut self.been
+            } else {
+                &mut self.ahead
+            };
+            to.extend(here);
+            return;
+        }
+    }
+
+    fn go_back_to(&mut self, place: &Place, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let shows = |t: &Tab| t.editor.read(cx).document.downgrade() == place.document;
+        let mut panes = self.layout.panes();
+        panes.sort_by_key(|p| *p != self.focused);
+        let found = panes.iter().find_map(|p| {
+            let tabs = &self.panes[p].tabs;
+            Some((*p, tabs.iter().position(shows)?))
+        });
+        match (found, &place.path) {
+            (Some((pane, tab)), _) => self.show(pane, tab, window, cx),
+            (None, Some(path)) if path.is_file() => {
+                if !self.open_file(path.clone(), window, cx) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+        self.editor().clone().update(cx, |editor, cx| {
+            editor.start_at(place.selection, place.top, cx)
+        });
+        true
     }
 
     /// Another view of the document in front, in a pane of its own.
@@ -497,6 +628,7 @@ impl Workspace {
                 let folder = files.read(cx).folder.clone();
                 (folder, self.files_width.into(), self.files_shown)
             }),
+            headings: (self.outline_width.into(), self.outline_shown),
             focused: panes.iter().position(|p| *p == self.focused).unwrap_or(0),
             layout: layout(self, &self.layout, cx),
         }
@@ -516,7 +648,11 @@ impl Workspace {
             self.set_folder(folder, window, cx);
             self.files_shown = shown;
         }
+        self.outline_width = px(from.headings.0.clamp(140., 600.));
         if !self.pane().tabs.is_empty() {
+            if from.headings.1 {
+                self.show_outline(window, cx);
+            }
             self.show_again(window, cx);
         }
     }
@@ -679,6 +815,223 @@ impl Workspace {
         cx.notify();
     }
 
+    // ---- the Headings panel, and finding things
+
+    fn show_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.outline_shown = true;
+        let editor = self.editor().clone();
+        if let Some(outline) = &self.outline {
+            return outline.update(cx, |outline, cx| outline.turn_to(&editor, cx));
+        }
+        let outline = cx.new(|cx| Outline::new(&editor, cx));
+        cx.subscribe_in(&outline, window, |this, _, event, window, cx| match event {
+            outline::Event::Go(at) => {
+                let editor = this.editor().clone();
+                editor.update(cx, |editor, cx| editor.leap(*at, window, cx));
+                if editor.read(cx).mode != Mode::Reading {
+                    this.show_again(window, cx);
+                }
+            }
+            outline::Event::Leave => this.show_again(window, cx),
+        })
+        .detach();
+        self.outline = Some(outline);
+    }
+
+    fn toggle_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.outline_shown {
+            self.outline_shown = false;
+            return self.show_again(window, cx);
+        }
+        self.show_outline(window, cx);
+        if let Some(outline) = &self.outline {
+            window.focus(&outline.focus_handle(cx), cx);
+        }
+        cx.notify();
+    }
+
+    fn ask_find(&mut self, replacing: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let editor = self.editor().clone();
+        let bar = match self.find.as_ref().or(self.found.as_ref()) {
+            Some(bar) => bar.clone(),
+            None => {
+                let bar = cx.new(|cx| find::Bar::new(&editor, window, cx));
+                cx.subscribe_in(&bar, window, |this, bar, _: &find::Closed, window, cx| {
+                    bar.update(cx, |bar, cx| bar.rest(cx));
+                    this.found = this.find.take();
+                    this.show_again(window, cx);
+                })
+                .detach();
+                bar
+            }
+        };
+        bar.update(cx, |bar, cx| {
+            bar.turn_to(&editor, window, cx);
+            bar.ask(replacing, window, cx);
+        });
+        self.find = Some(bar);
+        cx.notify();
+    }
+
+    fn find_next(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        match self.find.clone() {
+            Some(bar) => bar.update(cx, |bar, cx| bar.step(forward, window, cx)),
+            None => self.ask_find(false, window, cx),
+        }
+    }
+
+    fn go_to(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let document = self.document(cx);
+        let document = document.read(cx);
+        let headings = document.markdown.headings(document.buffer.text());
+        let least = headings.iter().map(|h| h.level).min().unwrap_or(1);
+        let buffer = &document.buffer;
+        let choices = headings.iter().map(|h| Choice {
+            title: format!("{}{}", "    ".repeat((h.level - least) as usize), h.text),
+            detail: format!("line {}", buffer.line_of(h.at) + 1),
+            keys: String::new(),
+        });
+        let choices = choices.collect();
+        let here = self.editor().read(cx).reading_at().end;
+        let at = headings.partition_point(|h| h.at <= here).saturating_sub(1);
+        let lines = buffer.line_count();
+        let picker = cx.new(|cx| {
+            let hint = "Go to a heading, or a line by its number";
+            Picker::new(hint, "There is no such heading", choices, at, cx).with_lines(lines)
+        });
+        let places = headings.iter().map(|h| h.at).collect();
+        self.pick(picker, Pick::Place(places), window, cx);
+    }
+
+    fn pick_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let document = self.document(cx);
+        let document = document.read(cx);
+        let links = document.markdown.links(document.buffer.text());
+        let choices = links.iter().map(|link| Choice {
+            title: match link.text.trim() {
+                "" => link.url.clone(),
+                text => text.into(),
+            },
+            detail: match link.text == link.url {
+                true => String::new(),
+                false => link.url.clone(),
+            },
+            keys: String::new(),
+        });
+        let choices = choices.collect();
+        let picker = cx.new(|cx| {
+            let foot = "Enter follows it    Ctrl+\\ opens it in a split    Ctrl+C copies it";
+            Picker::new(
+                "Follow a link",
+                "There are no such links here",
+                choices,
+                0,
+                cx,
+            )
+            .also(&[Command::Copy, Command::SplitRight], foot)
+        });
+        let urls = links.into_iter().map(|l| l.url).collect();
+        self.pick(picker, Pick::Link(urls), window, cx);
+    }
+
+    /// Lists the marked lines of every file, as they are now.
+    fn pick_bookmark(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut all = state::bookmarks();
+        let mut texts = HashMap::new();
+        for document in document::all(cx) {
+            let document = document.read(cx);
+            if let Some(path) = &document.path {
+                all.retain(|(p, _)| p != path);
+                if !document.bookmarks.is_empty() {
+                    all.insert(0, (path.clone(), document.bookmarks.clone()));
+                    texts.insert(path.clone(), document.buffer.text().to_owned());
+                }
+            }
+        }
+        let read = cx.background_executor().spawn(async move {
+            let mut choices = Vec::new();
+            let mut places = Vec::new();
+            for (path, lines) in all {
+                let text = match texts.remove(&path) {
+                    Some(text) => text,
+                    None => match crate::file::read(&path) {
+                        Ok((text, _)) => text,
+                        Err(_) => continue,
+                    },
+                };
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                let text: Vec<&str> = text.lines().collect();
+                for line in lines {
+                    let title = text.get(line).map_or("", |l| l.trim());
+                    choices.push(Choice {
+                        title: match title {
+                            "" => "An empty line".into(),
+                            title => title.chars().take(70).collect(),
+                        },
+                        detail: format!("{name}, line {}", line + 1),
+                        keys: String::new(),
+                    });
+                    places.push((path.clone(), line));
+                }
+            }
+            (choices, places)
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let (choices, places) = read.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let picker = cx.new(|cx| {
+                    let none = "No line is marked. Bookmark this line, in the Go menu, marks one.";
+                    Picker::new("Go to a bookmark", none, choices, 0, cx)
+                });
+                this.pick(picker, Pick::Bookmark(places), window, cx);
+            });
+        })
+        .detach();
+    }
+
+    /// The folder in which files are looked for.
+    fn folder(&self, cx: &App) -> PathBuf {
+        if let Some(files) = &self.files {
+            return files.read(cx).folder.clone();
+        }
+        let path = self.document(cx).read(cx).path.clone();
+        let folder = path.as_deref().and_then(Path::parent).map(Path::to_owned);
+        folder.or_else(std::env::home_dir).unwrap_or_default()
+    }
+
+    fn open_named(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let folder = self.folder(cx);
+        let recent = state::recent();
+        let look = cx.background_executor().spawn(async move {
+            let mut paths = files::under(&folder, 20_000);
+            // The ones that were open lately come first.
+            paths.sort_by_cached_key(|p| recent.iter().position(|r| r == p).unwrap_or(usize::MAX));
+            let choice = |path: &PathBuf| Choice {
+                title: path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into(),
+                detail: path
+                    .parent()
+                    .and_then(|p| p.strip_prefix(&folder).ok())
+                    .map_or(String::new(), |p| p.to_string_lossy().into()),
+                keys: String::new(),
+            };
+            (paths.iter().map(choice).collect(), paths)
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let (choices, paths) = look.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let picker = cx.new(|cx| {
+                    Picker::new("Open a file", "There is no such file here", choices, 0, cx)
+                });
+                this.pick(picker, Pick::Recent(paths), window, cx);
+            });
+        })
+        .detach();
+    }
+
     // ---- lists and menus
 
     fn pick(
@@ -696,6 +1049,25 @@ impl Workspace {
                     cx.defer(windows::themed);
                 }
             }
+            picker::Event::Number(line) => {
+                this.picker = None;
+                this.show_again(window, cx);
+                this.go_to_line(line - 1, window, cx);
+            }
+            picker::Event::Also(at, command) => {
+                let Some((_, Pick::Link(urls))) = this.picker.take() else {
+                    return;
+                };
+                let url = urls[*at].clone();
+                this.show_again(window, cx);
+                if *command == Command::Copy {
+                    this.tell(format!("Copied {url}"), cx);
+                    return cx.write_to_clipboard(ClipboardItem::new_string(url));
+                }
+                this.split(true, window, cx);
+                let editor = this.editor().clone();
+                editor.update(cx, |editor, cx| editor.follow(&url, window, cx));
+            }
             picker::Event::Cancelled => {
                 if let Some((_, Pick::Theme(..))) = this.picker.take() {
                     settings::try_theme(None, cx);
@@ -712,6 +1084,17 @@ impl Workspace {
                     Pick::Recent(paths) => {
                         this.open(paths[*at].clone(), window, cx);
                     }
+                    Pick::Place(places) => this.leap(places[*at], window, cx),
+                    Pick::Link(urls) => {
+                        let editor = this.editor().clone();
+                        editor.update(cx, |editor, cx| editor.follow(&urls[*at], window, cx));
+                    }
+                    Pick::Bookmark(places) => {
+                        let (path, line) = &places[*at];
+                        if this.open(path.clone(), window, cx) {
+                            this.go_to_line(*line, window, cx);
+                        }
+                    }
                     Pick::Command(commands) => {
                         let run = Run(commands[*at]);
                         window.defer(cx, |window, cx| window.dispatch_action(Box::new(run), cx));
@@ -727,6 +1110,18 @@ impl Workspace {
         window.focus(&picker.focus_handle(cx), cx);
         self.picker = Some((picker, what));
         cx.notify();
+    }
+
+    fn leap(&mut self, to: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let editor = self.editor().clone();
+        editor.update(cx, |editor, cx| editor.leap(to, window, cx));
+    }
+
+    fn go_to_line(&mut self, line: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let document = self.document(cx);
+        let buffer = &document.read(cx).buffer;
+        let to = buffer.line(line.min(buffer.line_count() - 1)).start;
+        self.leap(to, window, cx);
     }
 
     fn pick_recent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1235,6 +1630,37 @@ impl Workspace {
             Open => self.ask_open(false, window, cx),
             OpenFolder => self.ask_open(true, window, cx),
             Recent => self.pick_recent(window, cx),
+            OpenNamed => self.open_named(window, cx),
+            Find | Replace => self.ask_find(command == Replace, window, cx),
+            FindNext | FindPrevious => self.find_next(command == FindNext, window, cx),
+            GoTo => self.go_to(window, cx),
+            Headings => self.toggle_outline(window, cx),
+            SwapPanels => {
+                let on = !cx.global::<settings::Settings>().swap_panels;
+                self.set("swap-panels", if on { "true" } else { "false" }, cx);
+            }
+            NextHeading | PreviousHeading => {
+                let editor = self.editor().clone();
+                let forward = command == NextHeading;
+                editor.update(cx, |editor, cx| editor.next_heading(forward, window, cx));
+            }
+            NextPicture => {
+                let editor = self.editor().clone();
+                let said = editor.update(cx, |editor, cx| editor.next_picture(window, cx));
+                self.tell(said, cx);
+            }
+            Links => self.pick_link(window, cx),
+            Bookmark => {
+                let line = self.editor().read(cx).line_here(cx);
+                let document = self.document(cx);
+                document.update(cx, |document, cx| {
+                    document.bookmark(line);
+                    cx.notify();
+                });
+            }
+            Bookmarks => self.pick_bookmark(window, cx),
+            Back => self.back(false, window, cx),
+            Forward => self.back(true, window, cx),
             Save | SaveAs => self
                 .save(self.document(cx), command == SaveAs, window, cx)
                 .detach(),
@@ -1368,7 +1794,13 @@ impl Workspace {
             )
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, _, window, cx| this.show(id, index, window, cx)),
+                cx.listener(move |this, _, window, cx| {
+                    let other = (id, index) != (this.focused, this.pane().active);
+                    if let Some(here) = this.here(cx).filter(|_| other) {
+                        this.leave_from(here);
+                    }
+                    this.show(id, index, window, cx)
+                }),
             )
             .on_mouse_down(
                 MouseButton::Middle,
@@ -1576,9 +2008,19 @@ impl Workspace {
         }
         let splits = self.splits.borrow();
         match self.sizing.clone() {
-            Some(Sizing::Files) => {
-                let left = splits.get(&vec![usize::MAX]).map_or(px(0.), |b| b.left());
-                self.files_width = (event.position.x - left).clamp(px(140.), px(600.));
+            Some(which @ (Sizing::Files | Sizing::Outline)) => {
+                let key = usize::MAX - (which == Sizing::Outline) as usize;
+                let swapped = cx.global::<settings::Settings>().swap_panels;
+                let at = splits.get(&vec![key]).copied().unwrap_or_default();
+                let width = match (which == Sizing::Outline) != swapped {
+                    true => at.right() - event.position.x,
+                    false => event.position.x - at.left(),
+                };
+                let width = width.clamp(px(140.), px(600.));
+                match which {
+                    Sizing::Files => self.files_width = width,
+                    _ => self.outline_width = width,
+                }
             }
             Some(Sizing::Split(way, at)) => {
                 let Some(bounds) = splits.get(&way).copied() else {
@@ -1637,7 +2079,20 @@ impl Workspace {
             .flex_col()
             .children(strip)
             .when(conflict, |d| d.child(self.conflict(&document, cx)))
-            .child(div().flex_1().min_h_0().child(tab.editor.clone()))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(tab.editor.clone())
+                    .when_some(
+                        self.find.clone().filter(|_| id == self.focused),
+                        |d, bar| {
+                            let corner = div().absolute().top(px(6.)).right(px(18.));
+                            d.child(corner.max_w_full().child(bar))
+                        },
+                    ),
+            )
             .into_any_element()
     }
 
@@ -1672,6 +2127,12 @@ impl Workspace {
             .ml(px(6.))
             .child(button("menu", "icons/menu.svg", menu, Command::Menu))
             .child(button("files", "icons/files.svg", shown, Command::Files))
+            .child(button(
+                "headings",
+                "icons/headings.svg",
+                self.outline_shown,
+                Command::Headings,
+            ))
             .into_any_element()
     }
 
@@ -1805,40 +2266,51 @@ impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let line = cx.global::<Theme>().line;
         let layout = self.layout.clone();
-        let mut row = div().size_full().flex();
-        if let Some(files) = self.files.as_ref().filter(|_| self.files_shown) {
+        let panel = |key: usize, width: Pixels, view: gpui::AnyView| {
             let splits = self.splits.clone();
             let place = canvas(
                 move |bounds, _, _| {
-                    splits.borrow_mut().insert(vec![usize::MAX], bounds);
+                    splits.borrow_mut().insert(vec![key], bounds);
                 },
                 |_, _, _, _| {},
             );
-            row = row
-                .child(
-                    div()
-                        .relative()
-                        .w(self.files_width)
-                        .h_full()
-                        .flex_none()
-                        .child(place.absolute().size_full())
-                        .child(files.clone()),
-                )
-                .child(self.divider(true, Sizing::Files, line, cx));
+            div()
+                .relative()
+                .w(width)
+                .h_full()
+                .flex_none()
+                .child(place.absolute().size_full())
+                .child(view)
+                .into_any_element()
+        };
+        let files = self.files.as_ref().filter(|_| self.files_shown);
+        let files = files.map(|f| panel(usize::MAX, self.files_width, f.clone().into()));
+        let outline = self.outline.as_ref().filter(|_| self.outline_shown);
+        let outline = outline.map(|o| panel(usize::MAX - 1, self.outline_width, o.clone().into()));
+        let mut sides = [(files, Sizing::Files), (outline, Sizing::Outline)];
+        if cx.global::<settings::Settings>().swap_panels {
+            sides.reverse();
+        }
+        let [left, right] = sides;
+        let mut row = div().size_full().flex();
+        if let (Some(panel), sizing) = left {
+            row = row.child(panel).child(self.divider(true, sizing, line, cx));
+        }
+        row = row.child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .child(self.node(&layout, &[], cx)),
+        );
+        if let (Some(panel), sizing) = right {
+            row = row.child(self.divider(true, sizing, line, cx)).child(panel);
         }
         let page = div()
             .size_full()
             .relative()
             .track_focus(&self.focus)
-            .child(
-                row.child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .h_full()
-                        .child(self.node(&layout, &[], cx)),
-                ),
-            )
+            .child(row)
             .when_some(self.picker.as_ref(), |d, (picker, what)| {
                 d.child(
                     div()
@@ -1885,6 +2357,14 @@ impl Render for Workspace {
                     this.answer(None, window, cx);
                 }
             }))
+            .on_mouse_down(
+                MouseButton::Navigate(gpui::NavigationDirection::Back),
+                cx.listener(|this, _, window, cx| this.back(false, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(gpui::NavigationDirection::Forward),
+                cx.listener(|this, _, window, cx| this.back(true, window, cx)),
+            )
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
                 for path in paths.paths() {
                     this.open(path.clone(), window, cx);

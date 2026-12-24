@@ -106,6 +106,53 @@ fn list(folder: &Path, open: &BTreeSet<PathBuf>, depth: usize, rows: &mut Vec<Ro
 }
 
 /// For an order where 10 comes after 9, and case makes no difference.
+/// The files under a folder that annie can show, but no more than some. What is hidden, or
+/// made by programs for themselves, is left out.
+pub fn under(folder: &Path, most: usize) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut folders = std::collections::VecDeque::from([folder.to_owned()]);
+    while let Some(folder) = folders.pop_front() {
+        let mut inside: Vec<_> = fs::read_dir(folder)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .collect();
+        inside.sort_by_cached_key(|entry| natural(&entry.file_name().to_string_lossy()));
+        for entry in inside {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            // A link to a folder could lead around in a circle.
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if name.starts_with('.') || kind.is_dir() && LEFT_OUT.contains(&&*name) {
+                continue;
+            }
+            if kind.is_dir() {
+                folders.push_back(entry.path());
+            } else if is_text(&entry.path()) {
+                found.push(entry.path());
+                if found.len() == most {
+                    return found;
+                }
+            }
+        }
+    }
+    found
+}
+
+const LEFT_OUT: &[&str] = &["node_modules", "target", "__pycache__"];
+
+fn is_text(path: &Path) -> bool {
+    let kind = path.extension().and_then(|e| e.to_str());
+    let kind = kind.unwrap_or_default().to_lowercase();
+    [
+        "md", "markdown", "mdown", "mkd", "mkdn", "mdx", "txt", "text", "log", "csv",
+    ]
+    .contains(&&*kind)
+        || crate::code::is_known(&kind)
+}
+
 fn natural(name: &str) -> Vec<(u64, String)> {
     let mut parts = vec![(0u64, String::new())];
     for c in name.to_lowercase().chars() {

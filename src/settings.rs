@@ -37,6 +37,8 @@ pub struct Settings {
     pub wrap: bool,
     /// Opens what was open the last time.
     pub restore: bool,
+    /// The Files panel is at the right, and Headings at the left.
+    pub swap_panels: bool,
     pub kind: Type,
     keys: Vec<(When, Command, Vec<String>)>,
 }
@@ -50,6 +52,7 @@ impl Default for Settings {
             autosave: false,
             wrap: true,
             restore: true,
+            swap_panels: false,
             kind: Type::default(),
             keys: Vec::new(),
         }
@@ -191,6 +194,7 @@ impl Settings {
             "autosave" => self.autosave = yes()?,
             "wrap" => self.wrap = yes()?,
             "restore" => self.restore = yes()?,
+            "swap-panels" => self.swap_panels = yes()?,
             _ => return Err(format!("there is no setting {key}")),
         }
         Ok(())

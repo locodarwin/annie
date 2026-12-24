@@ -29,6 +29,10 @@ pub struct Document {
     untitled: usize,
     /// What it is called while it has no file, if that isn't Untitled.
     title: Option<&'static str>,
+    /// The lines that are marked, in order.
+    pub bookmarks: Vec<usize>,
+    /// How many lines there were when they were last right.
+    lines: usize,
     /// The colors of a file that is code and no markdown, and the version they are for.
     tones: RefCell<(usize, Rc<Vec<Tones>>)>,
     /// The file as it was last read or written here.
@@ -91,6 +95,8 @@ impl Document {
             mark: false,
             untitled: 0,
             title: None,
+            bookmarks: Vec::new(),
+            lines: 0,
             tones: RefCell::new((usize::MAX, Rc::default())),
             stamp: None,
             theirs: None,
@@ -160,6 +166,11 @@ impl Document {
             let mut document = Self::new(text, Some(path), cx);
             document.mark = mark;
             document.stamp = stamp;
+            if let Some(path) = &document.path {
+                document.bookmarks = state::bookmarks_in(path);
+                let last = document.buffer.line_count() - 1;
+                document.bookmarks.retain(|line| *line <= last);
+            }
             document
         }))
     }
@@ -172,6 +183,7 @@ impl Document {
         typed: bool,
     ) {
         let from = self.buffer.version();
+        self.lines = self.buffer.line_count();
         self.buffer.edit(changes, before, after, typed);
         self.parse(from);
     }
@@ -201,6 +213,7 @@ impl Document {
 
     pub fn undo(&mut self) -> Option<Selection> {
         let from = self.buffer.version();
+        self.lines = self.buffer.line_count();
         let to = self.buffer.undo();
         self.parse(from);
         to
@@ -208,6 +221,7 @@ impl Document {
 
     pub fn redo(&mut self) -> Option<Selection> {
         let from = self.buffer.version();
+        self.lines = self.buffer.line_count();
         let to = self.buffer.redo();
         self.parse(from);
         to
@@ -217,10 +231,53 @@ impl Document {
         let Some(edit) = self.buffer.since(from) else {
             return;
         };
+        self.carry_bookmarks(edit);
         let (region, refs) = self.markdown.update(self.buffer.text(), edit);
         self.parsed.push((self.buffer.version(), region));
         if refs {
             self.refs_moved = self.buffer.version();
+        }
+    }
+
+    /// Marked lines stay with their text. Within what was replaced they keep their number,
+    /// since most often it has as many lines as before.
+    fn carry_bookmarks(&mut self, edit: Edit) {
+        if self.bookmarks.is_empty() {
+            return;
+        }
+        let more = self.buffer.line_count() as isize - self.lines as isize;
+        let first = self.buffer.line_of(edit.at);
+        let last = self.buffer.line_of(edit.at + edit.new);
+        let pushed = self.buffer.line(first).start == edit.at && edit.old == 0;
+        for line in &mut self.bookmarks {
+            if *line > first && *line as isize + more > last as isize || pushed && *line == first {
+                *line = (*line as isize + more) as usize;
+            } else if *line > first {
+                *line = (*line).min(last);
+            }
+        }
+        self.bookmarks.dedup();
+    }
+
+    /// Marks a line, or takes its mark away. True if it is marked now.
+    pub fn bookmark(&mut self, line: usize) -> bool {
+        let marked = match self.bookmarks.binary_search(&line) {
+            Ok(at) => {
+                self.bookmarks.remove(at);
+                false
+            }
+            Err(at) => {
+                self.bookmarks.insert(at, line);
+                true
+            }
+        };
+        self.keep_bookmarks();
+        marked
+    }
+
+    pub fn keep_bookmarks(&self) {
+        if let Some(path) = &self.path {
+            state::keep_bookmarks(path, &self.bookmarks);
         }
     }
 
@@ -298,6 +355,7 @@ impl Document {
                         this.path = Some(path);
                         this.stamp = stamp;
                         this.theirs = None;
+                        this.keep_bookmarks();
                         if this.buffer.version() == version {
                             this.buffer.mark_saved();
                         }

@@ -373,7 +373,7 @@ impl Pictures {
         None
     }
 
-    fn path(&self, url: &str) -> PathBuf {
+    pub fn path(&self, url: &str) -> PathBuf {
         let path = crate::file::from_link(url);
         self.folder.as_deref().unwrap_or(Path::new("")).join(path)
     }

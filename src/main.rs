@@ -9,14 +9,17 @@ mod editor;
 mod field;
 mod file;
 mod files;
+mod find;
 mod help;
 #[allow(dead_code)] // the export will use all of it
 mod html;
 mod md;
 mod menu;
+mod outline;
 mod page;
 mod panes;
 mod picker;
+mod regex;
 mod settings;
 mod shell;
 mod state;
@@ -52,6 +55,8 @@ impl AssetSource for Assets {
             "icons/new-folder.svg" => include_bytes!("../assets/icons/new-folder.svg"),
             "icons/pin.svg" => include_bytes!("../assets/icons/pin.svg"),
             "icons/files.svg" => include_bytes!("../assets/icons/files.svg"),
+            "icons/up.svg" => include_bytes!("../assets/icons/up.svg"),
+            "icons/headings.svg" => include_bytes!("../assets/icons/headings.svg"),
             "icons/menu.svg" => include_bytes!("../assets/icons/menu.svg"),
             "icons/close.svg" => include_bytes!("../assets/icons/close.svg"),
             "icons/dot.svg" => include_bytes!("../assets/icons/dot.svg"),

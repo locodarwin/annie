@@ -26,6 +26,10 @@ pub enum Event {
     Chosen(usize),
     /// This one is under the cursor now.
     Over(usize),
+    /// A number was typed, and chosen.
+    Number(usize),
+    /// Something else is to be done with this one.
+    Also(usize, Command),
     Cancelled,
 }
 
@@ -45,6 +49,13 @@ pub struct Picker {
     none: SharedString,
     scroll: UniformListScrollHandle,
     width: f32,
+    /// Numbers up to this can be typed, which are lines.
+    most: usize,
+    number: Option<usize>,
+    /// Said below the list.
+    foot: Option<&'static str>,
+    /// The commands that can be run on a choice.
+    also: &'static [Command],
 }
 
 const ROW: f32 = 32.;
@@ -53,6 +64,17 @@ impl Picker {
     /// Takes less room, so that what is behind it can be seen.
     pub fn narrow(mut self) -> Self {
         self.width = 300.;
+        self
+    }
+
+    /// Takes a line's number, too.
+    pub fn with_lines(mut self, most: usize) -> Self {
+        self.most = most;
+        self
+    }
+
+    pub fn also(mut self, commands: &'static [Command], foot: &'static str) -> Self {
+        (self.also, self.foot) = (commands, Some(foot));
         self
     }
 
@@ -68,6 +90,10 @@ impl Picker {
             .detach();
         let mut picker = Picker {
             width: 580.,
+            most: 0,
+            number: None,
+            foot: None,
+            also: &[],
             field,
             choices,
             shown: Vec::new(),
@@ -82,6 +108,8 @@ impl Picker {
 
     fn filter(&mut self, cx: &mut Context<Self>) {
         let typed = self.field.read(cx).text().trim().to_owned();
+        let number = typed.parse().ok().filter(|n| *n > 0 && self.most > 0);
+        self.number = number.map(|n: usize| n.min(self.most));
         let choices = self.choices.iter().enumerate();
         let mut found: Vec<(i32, Shown)> = choices
             .filter_map(|(choice, c)| {
@@ -127,7 +155,15 @@ impl Picker {
             Command::PageUp => self.go(self.at.saturating_sub(9), cx),
             Command::Top => self.go(0, cx),
             Command::Bottom => self.go(last, cx),
-            Command::Newline => self.choose(self.at, cx),
+            Command::Newline => match self.number {
+                Some(number) => cx.emit(Event::Number(number)),
+                None => self.choose(self.at, cx),
+            },
+            command if self.also.contains(&command) => {
+                if let Some(shown) = self.shown.get(self.at) {
+                    cx.emit(Event::Also(shown.choice, command));
+                }
+            }
             _ => cx.propagate(),
         }
     }
@@ -294,6 +330,12 @@ impl Render for Picker {
                     .child(self.field.clone()),
             )
             .map(|d| match count {
+                _ if self.number.is_some() => d.child(
+                    div()
+                        .p(px(16.))
+                        .text_size(px(14.))
+                        .child(format!("Line {}", self.number.unwrap_or(1))),
+                ),
                 0 => d.child(
                     div()
                         .p(px(16.))
@@ -307,6 +349,18 @@ impl Render for Picker {
                         .h(px(ROW * count.min(11) as f32 + 12.))
                         .p(px(6.)),
                 ),
+            })
+            .when_some(self.foot.filter(|_| count > 0), |d, foot| {
+                d.child(
+                    div()
+                        .px(px(16.))
+                        .py(px(8.))
+                        .border_t_1()
+                        .border_color(line)
+                        .text_size(px(12.))
+                        .text_color(muted)
+                        .child(foot),
+                )
             })
     }
 }

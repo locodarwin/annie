@@ -52,6 +52,8 @@ pub enum Event {
     Follow(String),
     /// A preview was scrolled, to this place.
     Scrolled(f32),
+    /// It goes somewhere else in the document, from what was selected and at the top.
+    Leapt(Selection, f32),
 }
 
 impl EventEmitter<Event> for Editor {}
@@ -67,6 +69,8 @@ pub struct Editor {
     pub document: Entity<Document>,
     focus: FocusHandle,
     pub selection: Selection,
+    /// What was looked for, wherever it is.
+    pub hits: Vec<Range<usize>>,
     /// The x that moving up and down keeps to.
     goal: Option<Pixels>,
     /// What an input method is still composing.
@@ -128,6 +132,7 @@ impl Editor {
             asides: HashMap::new(),
             focus: cx.focus_handle(),
             selection: Selection::default(),
+            hits: Vec::new(),
             goal: None,
             marked: None,
             items: Vec::new(),
@@ -280,6 +285,9 @@ impl Editor {
             self.top = self.item_of(top);
         }
         self.selection = self.selection.after(edit);
+        for hit in &mut self.hits {
+            *hit = edit.carry(hit.start)..edit.carry(hit.end);
+        }
         self.open = self.open.map(|o| edit.carry(o));
         if !self.asides.is_empty() {
             let asides = std::mem::take(&mut self.asides);
@@ -403,6 +411,7 @@ impl Editor {
             preview
         });
         cx.subscribe_in(&preview, window, |this, _, event, window, cx| match event {
+            Event::Leapt(selection, top) => cx.emit(Event::Leapt(*selection, *top)),
             Event::Scrolled(to) => {
                 this.scroll_to(*to, window, cx);
                 cx.notify();
@@ -464,6 +473,86 @@ impl Editor {
         let at = document.markdown.heading(document.buffer.text(), name);
         if let Some(at) = at {
             self.jump(at, window, cx);
+        }
+    }
+
+    /// Jumps, and lets it be known, so that there is a way back.
+    pub fn leap(&mut self, to: usize, window: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(Event::Leapt(self.selection, self.scrolled_to()));
+        self.jump(to, window, cx);
+    }
+
+    /// Selects a match, and brings it into view.
+    pub fn show_range(&mut self, range: Range<usize>, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync(cx);
+        let (anchor, head) = (range.start, range.end);
+        self.select(Selection { anchor, head }, window, cx);
+    }
+
+    /// What is being read: the line with the cursor if that is in view, or else what is
+    /// near the top.
+    pub fn reading_at(&self) -> Range<usize> {
+        let mut y = -self.into;
+        let mut near = self.top;
+        let head = self.selection.head;
+        for (index, item) in self.items.iter().enumerate().skip(self.top) {
+            if y > self.bounds.size.height {
+                break;
+            }
+            if self.mode != Mode::Reading && (item.src.start..=item.src.end).contains(&head) {
+                return item.src.clone();
+            }
+            if y < page::source_line() * 3. {
+                near = index;
+            }
+            y += item.height;
+        }
+        self.items[near].src.clone()
+    }
+
+    pub fn next_heading(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync(cx);
+        let here = self.reading_at();
+        let document = self.document.read(cx);
+        let headings = document.markdown.headings(document.buffer.text());
+        let mut places = headings.iter().map(|h| h.at);
+        let to = match forward {
+            true => places.find(|at| *at > here.end),
+            false => places.rfind(|at| *at < here.start),
+        };
+        if let Some(to) = to {
+            self.jump(to, window, cx);
+        }
+    }
+
+    /// Goes to the next picture after the cursor, or the first, and says which it is.
+    pub fn next_picture(&mut self, window: &mut Window, cx: &mut Context<Self>) -> String {
+        self.sync(cx);
+        let here = match self.mode {
+            Mode::Reading => self.reading_at().end,
+            _ => self.selection.head,
+        };
+        let document = self.document.read(cx);
+        let mut links = document.markdown.links(document.buffer.text());
+        links.retain(|l| l.picture);
+        let next = links.iter().find(|l| l.at > here).or(links.first());
+        let Some(next) = next else {
+            return "There are no pictures here".into();
+        };
+        let said = match next.url.contains("://") {
+            true => next.url.clone(),
+            false => self.pictures.path(&next.url).display().to_string(),
+        };
+        self.jump(next.at, window, cx);
+        said
+    }
+
+    /// The line of the cursor, or of what is read, to be marked.
+    pub fn line_here(&self, cx: &App) -> usize {
+        let buffer = &self.document.read(cx).buffer;
+        match self.mode {
+            Mode::Reading => buffer.line_of(self.reading_at().start),
+            _ => buffer.line_of(self.selection.head),
         }
     }
 
@@ -1223,19 +1312,8 @@ impl Editor {
         };
         let start = self.items[index].src.start;
         if let Some(url) = laid.link_at(at).filter(|_| follow) {
-            let web = ["http://", "https://", "mailto:"];
-            match web.iter().any(|w| url.starts_with(w)) {
-                true => cx.open_url(url),
-                false => {
-                    if let Some(heading) = url.strip_prefix('#') {
-                        self.go_to_heading(heading, window, cx)
-                    } else if let Some(label) = url.strip_prefix("[^") {
-                        self.go_to_note(label.trim_end_matches(']'), window, cx)
-                    } else {
-                        cx.emit(Event::Follow(url.to_owned()))
-                    }
-                }
-            }
+            let url = url.to_owned();
+            self.follow(&url, window, cx);
             return true;
         }
         match laid.hot_at(at) {
@@ -1261,6 +1339,24 @@ impl Editor {
                 true
             }
             None => false,
+        }
+    }
+
+    /// Goes where a link leads.
+    pub fn follow(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let web = ["http://", "https://", "mailto:"];
+        if web.iter().any(|w| url.starts_with(w)) {
+            return cx.open_url(url);
+        }
+        if url.starts_with(['#', '[']) {
+            cx.emit(Event::Leapt(self.selection, self.scrolled_to()));
+        }
+        if let Some(heading) = url.strip_prefix('#') {
+            self.go_to_heading(heading, window, cx)
+        } else if let Some(label) = url.strip_prefix("[^") {
+            self.go_to_note(label.trim_end_matches(']'), window, cx)
+        } else {
+            cx.emit(Event::Follow(url.to_owned()))
         }
     }
 
@@ -1670,6 +1766,39 @@ impl Editor {
     }
 
     // ---- UTF-16, which input methods count in
+
+    /// How far down the scroll bar the matches and the bookmarks are; true for a match.
+    fn along(&self, marks: &[usize]) -> Vec<(Pixels, bool)> {
+        // So many would only be a line.
+        let hits = if self.hits.len() < 5000 {
+            &self.hits[..]
+        } else {
+            &[]
+        };
+        let mut places: Vec<(usize, bool)> = hits.iter().map(|h| (h.start, true)).collect();
+        places.extend(marks.iter().map(|at| (*at, false)));
+        if places.is_empty() || self.bar().is_none() {
+            return Vec::new();
+        }
+        places.sort_unstable();
+        let (all, _) = self.extent();
+        let scale = self.bounds.size.height / all;
+        let mut out: Vec<(Pixels, bool)> = Vec::new();
+        let mut items = self.items.iter();
+        let mut item = items.next();
+        let mut y = ABOVE;
+        for (place, hit) in places {
+            while let Some(i) = item.filter(|i| i.src.end < place) {
+                y += i.height;
+                item = items.next();
+            }
+            let at = (y * scale).round();
+            if out.last() != Some(&(at, hit)) {
+                out.push((at, hit));
+            }
+        }
+        out
+    }
 
     fn to_utf16(&self, offset: usize, cx: &App) -> usize {
         let buffer = &self.document.read(cx).buffer;
@@ -2098,6 +2227,17 @@ impl Element for Page {
         let dragging_bar = matches!(editor.drag, Some(Drag::Bar { .. }));
         let theme = cx.global::<Theme>();
         let (accent, back, text) = (theme.accent, theme.selection, theme.text);
+        // Themes without color light a match with the text's own.
+        let found = if theme.yellow == text {
+            text.opacity(0.5)
+        } else {
+            theme.yellow
+        };
+        let hits = editor.hits.clone();
+        let document = editor.document.read(cx);
+        let line = |line: &usize| document.buffer.line(*line).start;
+        let marks: Vec<usize> = document.bookmarks.iter().map(line).collect();
+        let along = editor.along(&marks);
 
         window.handle_input(
             &focus,
@@ -2114,6 +2254,15 @@ impl Element for Page {
             let range = selection.range();
             for item in &painted.items {
                 item.laid.paint_under(point(left, item.y), window, cx);
+                if let Some(line) = marks
+                    .iter()
+                    .find(|m| (item.src.start..=item.src.end).contains(m))
+                {
+                    let (at, tall) = item.laid.caret(*line - item.src.start);
+                    let flag = size(px(4.), (tall * 0.6).round());
+                    let at = point(left - px(18.), item.y + at.y + (tall - flag.height) / 2.);
+                    window.paint_quad(fill(Bounds::new(at, flag), accent).corner_radii(px(2.)));
+                }
             }
             for Placed {
                 laid,
@@ -2142,6 +2291,16 @@ impl Element for Page {
                         let end = Bounds::new(origin + at, size(px(7.), tall));
                         window.paint_quad(fill(end, back));
                     }
+                    let first = hits.partition_point(|h| h.end <= src.start);
+                    let here = hits[first..].iter().take_while(|h| h.start < src.end);
+                    for hit in here {
+                        let strong = if *hit == range { 0.55 } else { 0.24 };
+                        for mut area in laid.boxes(&(from(hit.start)..from(hit.end))) {
+                            area.origin += origin;
+                            let lit = fill(area, found.opacity(strong));
+                            window.paint_quad(lit.corner_radii(px(3.)));
+                        }
+                    }
                     let marked = marked.as_ref();
                     if let Some(marked) = marked.filter(|m| m.start < src.end && m.end > src.start)
                     {
@@ -2162,6 +2321,11 @@ impl Element for Page {
                 at.origin.y += (at.size.height - tall) / 2.;
                 at.size.height = tall;
                 window.paint_quad(fill(at, accent).corner_radii(px(1.)));
+            }
+            for (y, hit) in along {
+                let at = point(bounds.right() - px(11.), bounds.top() + y);
+                let color = if hit { found } else { accent };
+                window.paint_quad(fill(Bounds::new(at, size(px(8.), px(2.))), color));
             }
             if let Some(bar) = bar {
                 let near = dragging_bar
