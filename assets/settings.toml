@@ -1,0 +1,36 @@
+# annie's settings. They count as soon as this file is saved.
+# Take the # off a line to use it. A mistake is told with its line.
+
+# A theme by its name, or "system" to go with the system's light or dark.
+# theme = "system"
+# light-theme = "annie-light"
+# dark-theme = "annie-dark"
+
+# The page's type. The line length is in letters.
+# text-size = 16.5
+# line-spacing = 1.64
+# line-length = 88
+# font = "Inter"
+# heading-font = "Inter"
+# heading-weight = "semibold"
+# code-font = "JetBrains Mono"
+
+# Saves by itself when you pause, and when you leave the window.
+# autosave = false
+
+# Long lines of source go on in the next row.
+# wrap = true
+
+# Opens what was open the last time.
+# restore = true
+
+# Keys, by the name of the command, one or several. Help has all the names. A single
+# letter can only be a key while reading.
+# [keys]
+# bold = "ctrl-b"
+# next-tab = ["ctrl-tab", "ctrl-pagedown"]
+# [keys.reading]
+# scroll-down = "j"
+# scroll-up = "k"
+# [keys.editing]
+# delete-line = "ctrl-shift-k"

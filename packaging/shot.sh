@@ -9,7 +9,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ "${1:-}" != inside ]; then
 	mkdir -p dist
-	podman build -q --target desktops -t annie-desktops packaging >/dev/null
+	if [ ! dist/image -nt packaging/Containerfile ] || ! podman image exists annie-desktops; then
+		podman build -q --target desktops -t annie-desktops packaging >/dev/null
+		touch dist/image
+	fi
 	exec podman run --rm --init --security-opt label=disable -e DESKTOP -e SETTLE -e DO -e ANNIE_TIME \
 		-v "$PWD":/app -v "${ANNIE_CACHE:-$HOME/.cache/annie}/linux":/cache:ro \
 		annie-desktops packaging/shot.sh inside "$@"

@@ -11,9 +11,9 @@ use gpui::{
 };
 
 use crate::document::{self, Document};
+use crate::settings::{self, Settings};
 use crate::state;
 use crate::sys;
-use crate::theme::Theme;
 use crate::workspace::{Start, Workspace};
 
 struct Open {
@@ -30,18 +30,21 @@ struct Windows {
     restored: bool,
     /// The next window is the first, and brings back what wasn't saved.
     recover: bool,
+    /// What is wrong with the settings, for the first window to say.
+    wrong: Vec<String>,
     /// The session as it was last written.
     kept: Vec<state::Window>,
-    /// The theme follows the system.
-    follow: bool,
 }
 
 impl Global for Windows {}
 
 /// `alone` neither hears from other annies nor touches what they keep.
-pub fn start(files: Vec<PathBuf>, follow: bool, alone: bool, cx: &mut App) {
+pub fn start(files: Vec<PathBuf>, theme: Option<String>, cx: &mut App) {
+    // With a theme of its own it is an annie of its own.
+    let alone = theme.is_some();
+    let wrong = settings::start(theme, cx);
     cx.set_global(Windows {
-        follow,
+        wrong,
         restored: alone,
         recover: !alone,
         ..Default::default()
@@ -71,6 +74,26 @@ pub fn start(files: Vec<PathBuf>, follow: bool, alone: bool, cx: &mut App) {
         })
         .detach();
     }
+    // Whether the settings, the theme or the desktop's theme are others.
+    cx.spawn(async move |cx| {
+        loop {
+            let pause = Duration::from_millis(900);
+            cx.background_executor().timer(pause).await;
+            let name = cx.update(|cx| settings::theme_name(cx));
+            let read = {
+                let name = name.clone();
+                cx.background_executor()
+                    .spawn(async move { settings::read(name) })
+                    .await
+            };
+            cx.update(|cx| {
+                if settings::theme_name(cx) == name && settings::is_new(&read, cx) {
+                    take_settings(read, cx);
+                }
+            });
+        }
+    })
+    .detach();
     // Whether another program changed a file that is open.
     cx.spawn(async move |cx| {
         loop {
@@ -88,6 +111,22 @@ pub fn start(files: Vec<PathBuf>, follow: bool, alone: bool, cx: &mut App) {
     cx.activate(true);
 }
 
+fn take_settings(source: settings::Source, cx: &mut App) {
+    let wrong = settings::apply(source, cx);
+    themed(cx);
+    let front = cx.active_window().and_then(|w| w.downcast::<Workspace>());
+    if let Some(front) = front.or(handles(cx).last().copied()) {
+        let _ = front.update(cx, |this, _, cx| this.complain(wrong, cx));
+    }
+}
+
+/// The theme or the type is another.
+pub fn themed(cx: &mut App) {
+    for handle in handles(cx) {
+        let _ = handle.update(cx, |this, _, cx| this.themed(cx));
+    }
+}
+
 fn handles(cx: &mut App) -> Vec<WindowHandle<Workspace>> {
     let open = &mut cx.global_mut::<Windows>().open;
     open.retain(|w| w.workspace.upgrade().is_some());
@@ -99,7 +138,8 @@ fn handles(cx: &mut App) -> Vec<WindowHandle<Workspace>> {
 fn receive(files: Vec<PathBuf>, cx: &mut App) {
     if files.is_empty() {
         let restored = std::mem::replace(&mut cx.global_mut::<Windows>().restored, true);
-        let session = if restored {
+        let restore = cx.global::<Settings>().restore;
+        let session = if restored || !restore {
             Vec::new()
         } else {
             state::session()
@@ -168,16 +208,15 @@ fn open(start: Start, guest: bool, cx: &mut App) {
         },
         ..Default::default()
     };
-    let follow = cx.global::<Windows>().follow;
     let opened = cx.open_window(options, move |window, cx| {
-        if follow {
-            window
-                .observe_window_appearance(|window, cx| {
-                    cx.set_global(Theme::for_system(window.appearance()));
-                    window.refresh();
-                })
-                .detach();
-        }
+        window
+            .observe_window_appearance(|_, cx| {
+                cx.defer(|cx| {
+                    let source = settings::read(settings::theme_name(cx));
+                    take_settings(source, cx);
+                });
+            })
+            .detach();
         let workspace = cx.new(|cx| Workspace::new(start, window, cx));
         window.focus(&workspace.focus_handle(cx), cx);
         workspace
@@ -197,7 +236,10 @@ fn open(start: Start, guest: bool, cx: &mut App) {
                 workspace: workspace.downgrade(),
                 guest,
             });
-            if std::mem::take(&mut windows.recover) {
+            let wrong = std::mem::take(&mut windows.wrong);
+            let recover = std::mem::take(&mut windows.recover);
+            let _ = handle.update(cx, |this, _, cx| this.complain(wrong, cx));
+            if recover {
                 let _ = handle.update(cx, |this, window, cx| this.recover(window, cx));
             }
         });

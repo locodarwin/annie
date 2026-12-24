@@ -1,12 +1,15 @@
 //! An open file. Views share it, and with it its text and its undo.
 
+use std::cell::RefCell;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{App, AppContext, Context, Entity, EventEmitter, Global, Task, WeakEntity};
 
 use crate::buffer::{Buffer, Edit, Selection};
+use crate::code::{self, Tones};
 use crate::file::{self, Stamp};
 use crate::md::Markdown;
 use crate::settings::Settings;
@@ -24,6 +27,10 @@ pub struct Document {
     /// The file began with a byte order mark, and gets it back.
     mark: bool,
     untitled: usize,
+    /// What it is called while it has no file, if that isn't Untitled.
+    title: Option<&'static str>,
+    /// The colors of a file that is code and no markdown, and the version they are for.
+    tones: RefCell<(usize, Rc<Vec<Tones>>)>,
     /// The file as it was last read or written here.
     stamp: Stamp,
     /// What another program put in the file while there were changes here too.
@@ -83,6 +90,8 @@ impl Document {
             path,
             mark: false,
             untitled: 0,
+            title: None,
+            tones: RefCell::new((usize::MAX, Rc::default())),
             stamp: None,
             theirs: None,
             noticed: 0,
@@ -96,6 +105,35 @@ impl Document {
         let mut document = Self::new(String::new(), None, cx);
         document.untitled = number;
         document
+    }
+
+    /// Something annie has to say, as a document of its own.
+    pub fn told(title: &'static str, text: String, cx: &mut Context<Self>) -> Self {
+        let mut document = Self::new(text, None, cx);
+        document.title = Some(title);
+        document
+    }
+
+    /// The language of a file that is code and no markdown.
+    pub fn language(&self) -> Option<&str> {
+        let name = self.path.as_ref()?.extension()?.to_str()?;
+        let markdown = ["md", "markdown", "mdown", "mkd", "mkdn", "mdx"].contains(&name);
+        (!markdown && code::is_known(name)).then_some(name)
+    }
+
+    /// The colors of every line, if it is code.
+    pub fn tones(&self) -> Option<Rc<Vec<Tones>>> {
+        let language = self.language()?;
+        let mut tones = self.tones.borrow_mut();
+        if tones.0 != self.buffer.version() {
+            let lines = self.buffer.text().split('\n');
+            let new = match self.buffer.len() < 400_000 {
+                true => code::tones(language, lines),
+                false => Vec::new(),
+            };
+            *tones = (self.buffer.version(), Rc::new(new));
+        }
+        Some(tones.1.clone())
     }
 
     /// A file, or a new one under its name if there is none yet. One that is open already
@@ -202,6 +240,7 @@ impl Document {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .into(),
+            None if self.title.is_some() => self.title.unwrap_or_default().into(),
             None if self.untitled > 1 => format!("Untitled {}", self.untitled),
             None => "Untitled".into(),
         }

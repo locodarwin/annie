@@ -18,18 +18,20 @@ use gpui::{
 };
 
 use crate::buffer::Selection;
+use crate::code::Tones;
 use crate::commands::{Command, Run};
 use crate::document::Document;
 use crate::md::{self, Kind, Notes};
-use crate::page::{self, Hot, Item, LINE, Laid, Mode, Pictures, Setting};
-use crate::theme::Theme;
+use crate::page::{self, Hot, Item, Laid, Mode, Pictures, Setting};
+use crate::settings::{self, Settings};
+use crate::theme::{self, Theme};
 use crate::unicode;
+use crate::windows;
 
 /// The room above the first line.
 const ABOVE: Pixels = px(20.);
-/// How wide the source gets, and the rendered page.
-const COLUMN: Pixels = px(880.);
-const PAGE: Pixels = px(700.);
+
+static NO_TONES: Tones = Vec::new();
 
 #[derive(Clone)]
 enum Drag {
@@ -110,9 +112,13 @@ pub struct Editor {
 impl Editor {
     pub fn new(document: Entity<Document>, cx: &mut Context<Self>) -> Self {
         cx.observe(&document, |_, _, cx| cx.notify()).detach();
+        let mode = match document.read(cx).language() {
+            Some(_) => Mode::Source,
+            None => Mode::Live,
+        };
         let mut editor = Editor {
             document,
-            mode: Mode::Live,
+            mode,
             preview: None,
             beside: false,
             scrolled: false,
@@ -133,11 +139,11 @@ impl Editor {
             seen: 0,
             top: 0,
             into: -ABOVE,
-            wrap: true,
+            wrap: cx.global::<Settings>().wrap,
             aside: px(0.),
             widest: px(0.),
             bounds: Bounds::default(),
-            column: COLUMN,
+            column: theme::column(false),
             show_cursor: false,
             drag: None,
             blink: true,
@@ -199,13 +205,13 @@ impl Editor {
 
     fn line(&self, src: Range<usize>) -> Item {
         let rows = match self.wrap {
-            true => (src.len() as f32 * 8.7 / f32::from(self.column))
+            true => (src.len() as f32 * f32::from(theme::px(8.7)) / f32::from(self.column))
                 .ceil()
                 .max(1.),
             false => 1.,
         };
         Item {
-            height: LINE * rows,
+            height: page::source_line() * rows,
             src,
             laid: None,
             leaf: None,
@@ -220,7 +226,7 @@ impl Editor {
             return;
         };
         let region = document.parsed_since(self.seen).unwrap_or(edit);
-        if document.refs_moved > self.seen {
+        if document.refs_moved > self.seen || document.language().is_some() {
             self.forget_layout();
         }
         self.seen = buffer.version();
@@ -286,6 +292,19 @@ impl Editor {
         self.number(cx);
     }
 
+    /// The theme, or the type, or its size is another.
+    pub fn themed(&mut self, cx: &mut Context<Self>) {
+        self.sync(cx);
+        let (_, selection, top) = self.place();
+        self.column = theme::column(self.mode == Mode::Source);
+        self.forget_layout();
+        self.rebuild(cx);
+        self.start_at(selection, top, cx);
+        if let Some(preview) = &self.preview {
+            preview.update(cx, |preview, cx| preview.themed(cx));
+        }
+    }
+
     /// Everything has to be laid out again, as when the theme or the width changes.
     pub fn forget_layout(&mut self) {
         for item in &mut self.items {
@@ -321,6 +340,11 @@ impl Editor {
     /// Shows the document another way, with the cursor or the first line where it was.
     fn set_mode(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
         self.sync(cx);
+        // Code has no page to show.
+        let mode = match self.document.read(cx).language() {
+            Some(_) => Mode::Source,
+            None => mode,
+        };
         self.preview = None;
         cx.notify();
         if mode == self.mode {
@@ -367,6 +391,9 @@ impl Editor {
     /// Source, with the page it makes beside it.
     fn show_preview(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.set_mode(Mode::Source, window, cx);
+        if self.document.read(cx).language().is_some() {
+            return;
+        }
         let document = self.document.clone();
         let preview = cx.new(|cx| {
             let mut preview = Editor::new(document, cx);
@@ -446,7 +473,7 @@ impl Editor {
         self.go(to, false, window, cx);
         self.show_cursor = false;
         self.top = self.item_of(to);
-        self.into = -LINE * 2.;
+        self.into = -page::source_line() * 2.;
         self.scrolled = true;
         self.settle(window, cx);
         cx.notify();
@@ -463,11 +490,7 @@ impl Editor {
 
     /// How wide the text is in a view this wide.
     fn fitting(&self, width: Pixels) -> Pixels {
-        let most = if self.mode == Mode::Source {
-            COLUMN
-        } else {
-            PAGE
-        };
+        let most = theme::column(self.mode == Mode::Source);
         (width - self.margin() * 2.).min(most).max(px(120.))
     }
 
@@ -476,6 +499,8 @@ impl Editor {
             return laid.clone();
         }
         let document = self.document.read(cx);
+        let tones = document.tones().filter(|_| self.mode == Mode::Source);
+        let line = document.buffer.line_of(self.items[index].src.start);
         let setting = Setting {
             text: document.buffer.text(),
             markdown: &document.markdown,
@@ -486,6 +511,7 @@ impl Editor {
             notes: &self.notes,
             copied: self.copied,
             pictures: &self.pictures,
+            tones: tones.as_ref().map(|t| t.get(line).unwrap_or(&NO_TONES)),
             window,
         };
         let item = &mut self.items[index];
@@ -1024,8 +1050,8 @@ impl Editor {
         use Command::*;
         let page = self.page();
         let by = match command {
-            Up | ScrollUp => -LINE * 2.,
-            Down | ScrollDown => LINE * 2.,
+            Up | ScrollUp => -page::source_line() * 2.,
+            Down | ScrollDown => page::source_line() * 2.,
             PageUp => -page,
             PageDown => page,
             Top | LineStart => {
@@ -1088,6 +1114,11 @@ impl Editor {
         let inside =
             chosen.len() > mark.len() * 2 && has(count(chosen, false)) && has(count(chosen, true));
         let len = mark.len();
+        // At the end of what it marks, it means to go on without.
+        if outside && self.selection.is_empty() && self.selection.head == range.end {
+            let after = range.end + len;
+            return self.select(Selection::at(after), window, cx);
+        }
         let (changes, from, to) = if outside {
             let before = range.start - len..range.start;
             let after = range.end..range.end + len;
@@ -1348,7 +1379,7 @@ impl Editor {
     }
 
     fn page(&self) -> Pixels {
-        (self.bounds.size.height - LINE * 2.).max(LINE)
+        (self.bounds.size.height - page::source_line() * 2.).max(page::source_line())
     }
 
     /// Does what an editor does. False for a command that isn't its own.
@@ -1441,7 +1472,11 @@ impl Editor {
                 self.go(to, command == SelectBottom, window, cx)
             }
             ScrollUp | ScrollDown => {
-                let by = if command == ScrollUp { -LINE } else { LINE };
+                let by = if command == ScrollUp {
+                    -page::source_line()
+                } else {
+                    page::source_line()
+                };
                 self.scroll_by(by * 2., window, cx);
                 cx.notify();
             }
@@ -1883,6 +1918,10 @@ impl Render for Editor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .size_full()
+            .key_context(match self.mode {
+                Mode::Reading => "Reading",
+                _ => "Editing",
+            })
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, Run(command): &Run, window, cx| {
                 if !this.run(*command, window, cx) {
@@ -2171,7 +2210,12 @@ impl Element for Page {
         let (editor, hitbox) = (self.editor.clone(), painted.hitbox.clone());
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
             if phase.bubble() && hitbox.should_handle_scroll(window) {
-                let delta = event.delta.pixel_delta(LINE);
+                let delta = event.delta.pixel_delta(page::source_line());
+                if event.modifiers.control {
+                    let by = (f32::from(delta.y) * 0.004).clamp(-0.1, 0.1);
+                    settings::set_zoom(settings::zoom(cx) * by.exp(), cx);
+                    return cx.defer(windows::themed);
+                }
                 editor.update(cx, |editor, cx| {
                     // Sideways, when that is what is meant, only a wide block moves.
                     let aside = match event.modifiers.shift {

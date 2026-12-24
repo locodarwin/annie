@@ -1,19 +1,22 @@
-//! A menu at the pointer.
+//! A menu at the pointer or under a button, whose items can hold menus of their own.
 
 use std::rc::Rc;
 
 use gpui::{
-    App, Context, EventEmitter, FocusHandle, Focusable, Pixels, Point, SharedString, Window,
-    anchored, deferred, div, prelude::*, px,
+    AnyElement, App, Context, EventEmitter, FocusHandle, Focusable, MouseButton, Pixels, Point,
+    SharedString, Window, anchored, deferred, div, point, prelude::*, px, svg,
 };
 
 use crate::commands::{Command, Run};
 use crate::theme::Theme;
 
+#[derive(Clone)]
 pub struct Item {
     pub label: SharedString,
     pub keys: SharedString,
     pub act: Rc<dyn Fn(&mut Window, &mut App)>,
+    /// The menu it opens, if that is what it does.
+    inside: Items,
 }
 
 /// None is a line between groups.
@@ -27,7 +30,14 @@ pub fn item(
         label: label.into(),
         keys: "".into(),
         act: Rc::new(act),
+        inside: Vec::new(),
     })
+}
+
+pub fn sub(label: &'static str, inside: Items) -> Option<Item> {
+    let mut item = item(label, |_, _| {})?;
+    item.inside = inside;
+    Some(item)
 }
 
 pub struct Closed;
@@ -38,54 +48,163 @@ pub struct Menu {
     at: Point<Pixels>,
     items: Items,
     chosen: Option<usize>,
+    /// The one chosen in the menu that is open inside this one.
+    within: Option<usize>,
     focus: FocusHandle,
+}
+
+/// The next item that isn't a line.
+fn next(items: &Items, from: Option<usize>, by: isize) -> Option<usize> {
+    let count = items.len() as isize;
+    let mut at = from.map_or(if by > 0 { -1 } else { count }, |c| c as isize);
+    for _ in 0..count {
+        at = (at + by).rem_euclid(count);
+        if items[at as usize].is_some() {
+            return Some(at as usize);
+        }
+    }
+    None
 }
 
 impl Menu {
     pub fn new(at: Point<Pixels>, items: Items, cx: &mut Context<Self>) -> Self {
+        // A menu of menus shows what the first of them holds.
+        let nested = matches!(items.first(), Some(Some(first)) if !first.inside.is_empty());
         Menu {
             at,
             items,
-            chosen: None,
+            chosen: nested.then_some(0),
+            within: None,
             focus: cx.focus_handle(),
         }
     }
 
-    fn step(&mut self, by: isize, cx: &mut Context<Self>) {
-        let count = self.items.len() as isize;
-        let mut at = self
-            .chosen
-            .map_or(if by > 0 { -1 } else { count }, |c| c as isize);
-        loop {
-            at = (at + by).rem_euclid(count);
-            if self.items[at as usize].is_some() {
-                break;
-            }
-        }
-        self.chosen = Some(at as usize);
-        cx.notify();
+    fn inside(&self) -> Option<&Items> {
+        let item = self.items.get(self.chosen?)?.as_ref()?;
+        (!item.inside.is_empty()).then_some(&item.inside)
     }
 
-    fn choose(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
-        cx.emit(Closed);
-        if let Some(Some(item)) = self.items.get(at) {
-            let act = item.act.clone();
-            // Once the menu is gone and the focus is back.
-            window.defer(cx, move |window, cx| act(window, cx));
+    fn choose(&mut self, item: Item, window: &mut Window, cx: &mut Context<Self>) {
+        if !item.inside.is_empty() {
+            return;
         }
+        cx.emit(Closed);
+        // Once the menu is gone and the focus is back.
+        window.defer(cx, move |window, cx| (item.act)(window, cx));
     }
 
     fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
-        match command {
-            Command::Down => self.step(1, cx),
-            Command::Up => self.step(-1, cx),
-            Command::Newline => {
-                if let Some(at) = self.chosen {
-                    self.choose(at, window, cx);
+        let by = if command == Command::Down { 1 } else { -1 };
+        match (command, self.inside(), self.within) {
+            (Command::Up | Command::Down, Some(inside), Some(at)) => {
+                self.within = next(inside, Some(at), by)
+            }
+            (Command::Up | Command::Down, ..) => self.chosen = next(&self.items, self.chosen, by),
+            (Command::Right | Command::Newline, Some(inside), None) => {
+                self.within = next(inside, None, 1)
+            }
+            (Command::Left, ..) => self.within = None,
+            (Command::Newline, Some(inside), Some(at)) => {
+                if let Some(Some(item)) = inside.get(at).cloned() {
+                    self.choose(item, window, cx);
                 }
             }
+            (Command::Newline, None, _) => {
+                let item = self.chosen.and_then(|at| self.items.get(at));
+                if let Some(Some(item)) = item.cloned() {
+                    self.choose(item, window, cx);
+                }
+            }
+            // Its own key closes it.
+            (Command::Menu, ..) => cx.emit(Closed),
             _ => {}
         }
+        cx.notify();
+    }
+
+    fn panel(&self, items: &Items, within: bool, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.global::<Theme>();
+        let (hover, line, muted) = (theme.hover, theme.line, theme.muted);
+        let (panel, text) = (theme.panel, theme.text);
+        let chosen = if within { self.within } else { self.chosen };
+        let mut rows = Vec::new();
+        for (at, item) in items.iter().enumerate() {
+            let Some(item) = item else {
+                let rule = div().h(px(1.)).mx(px(8.)).my(px(5.)).bg(line);
+                rows.push(rule.into_any_element());
+                continue;
+            };
+            let act = item.clone();
+            let open = !within && chosen == Some(at) && !item.inside.is_empty();
+            let row = div()
+                .id(at)
+                .relative()
+                .px(px(11.))
+                .h(px(if within { 26. } else { 28. }))
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(28.))
+                .rounded(px(6.))
+                .when(chosen == Some(at), |d| d.bg(hover))
+                .child(div().whitespace_nowrap().child(item.label.clone()))
+                .map(|d| match item.inside.is_empty() {
+                    true => d.child(
+                        div()
+                            .whitespace_nowrap()
+                            .text_size(px(12.))
+                            .text_color(muted)
+                            .child(item.keys.clone()),
+                    ),
+                    false => d.child(
+                        svg()
+                            .path("icons/right.svg")
+                            .size(px(12.))
+                            .text_color(muted),
+                    ),
+                })
+                .on_mouse_move(cx.listener(move |this, _, _, cx| {
+                    let before = (this.chosen, this.within);
+                    match within {
+                        true => this.within = Some(at),
+                        false if this.chosen != Some(at) => {
+                            (this.chosen, this.within) = (Some(at), None)
+                        }
+                        false => {}
+                    }
+                    if before != (this.chosen, this.within) {
+                        cx.notify();
+                    }
+                }))
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.choose(act.clone(), window, cx)),
+                )
+                .when(open, |d| {
+                    let inside = self.panel(&item.inside, true, cx);
+                    d.child(
+                        div().absolute().top(px(-6.)).left_full().child(
+                            anchored()
+                                .snap_to_window_with_margin(px(18.))
+                                .child(div().pl(px(3.)).child(inside)),
+                        ),
+                    )
+                });
+            rows.push(row.into_any_element());
+        }
+        div()
+            .occlude()
+            .min_w(px(if within { 230. } else { 170. }))
+            .p(px(5.))
+            .rounded(px(10.))
+            .bg(panel)
+            .text_color(text)
+            .border_1()
+            .border_color(line)
+            .shadow_lg()
+            .text_size(px(12.5))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .children(rows)
+            .into_any_element()
     }
 }
 
@@ -96,21 +215,14 @@ impl Focusable for Menu {
 }
 
 impl Render for Menu {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.global::<Theme>();
-        let (hover, line, muted) = (theme.hover, theme.line, theme.muted);
-        let menu = div()
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let size = window.viewport_size();
+        // A click anywhere else only closes it.
+        let around = div()
             .track_focus(&self.focus)
+            .w(size.width)
+            .h(size.height)
             .occlude()
-            .min_w(px(190.))
-            .p(px(5.))
-            .rounded(px(10.))
-            .bg(theme.panel)
-            .text_color(theme.text)
-            .border_1()
-            .border_color(line)
-            .shadow_lg()
-            .text_size(px(12.5))
             .on_action(cx.listener(|this, Run(c): &Run, window, cx| this.run(*c, window, cx)))
             .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" {
@@ -118,45 +230,14 @@ impl Render for Menu {
                     cx.emit(Closed);
                 }
             }))
-            .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(Closed)));
-        let items = self.items.iter().enumerate().map(|(at, item)| {
-            let Some(item) = item else {
-                let rule = div().h(px(1.)).mx(px(8.)).my(px(5.)).bg(line);
-                return rule.into_any_element();
-            };
-            div()
-                .id(at)
-                .px(px(11.))
-                .h(px(28.))
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(28.))
-                .rounded(px(6.))
-                .when(self.chosen == Some(at), |d| d.bg(hover))
-                .child(item.label.clone())
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(muted)
-                        .child(item.keys.clone()),
-                )
-                .on_mouse_move(cx.listener(move |this, _, _, cx| {
-                    if this.chosen != Some(at) {
-                        this.chosen = Some(at);
-                        cx.notify();
-                    }
-                }))
-                .on_click(cx.listener(move |this, _, window, cx| this.choose(at, window, cx)))
-                .into_any_element()
-        });
-        let menu = menu.children(items.collect::<Vec<_>>());
-        deferred(
-            anchored()
-                .position(self.at)
-                .snap_to_window_with_margin(px(18.))
-                .child(menu),
-        )
-        .with_priority(1)
+            .on_any_mouse_down(cx.listener(|_, _, _, cx| cx.emit(Closed)))
+            .child(
+                anchored()
+                    .position(self.at)
+                    .snap_to_window_with_margin(px(18.))
+                    .child(self.panel(&self.items, false, cx)),
+            );
+        let corner = anchored().position(point(px(0.), px(0.))).child(around);
+        deferred(corner).with_priority(1)
     }
 }

@@ -1,0 +1,41 @@
+based-on = "annie-light"  # what is left out here is as in this one
+
+# The page and the window
+background = "#fdfcfa"
+foreground = "#2a2825"
+quiet-text = "#8a867f"
+accent = "#b4552d"
+selection = "#f0d9cd"
+panel = "#f5f3ef"         # menus, dialogs and code
+line = "#e6e3dd"
+hover = "#ebe8e2"
+
+# Callouts, and code that has no color of its own
+red = "#b3382f"
+orange = "#b4552d"
+yellow = "#946200"
+green = "#4a7a35"
+cyan = "#227a74"
+blue = "#2f6494"
+magenta = "#83468f"
+
+# Code: a color, bold, italic, or some of them
+code-comment = "#8a867f italic"
+code-string = "#4a7a35"
+code-number = "#b4552d"
+code-keyword = "#83468f bold"
+code-type = "#946200"
+code-function = "#2f6494"
+code-key = "#2f6494"
+code-meta = "#227a74"
+code-added = "#4a7a35"
+code-removed = "#b3382f"
+
+# Type
+font = "Inter"
+heading-font = "Inter"
+heading-weight = "semibold"  # or normal, medium, bold
+code-font = "JetBrains Mono"
+text-size = 16.5
+line-spacing = 1.64
+line-length = 88             # in letters

@@ -8,7 +8,11 @@ shift
 cd "$(dirname "$0")/.."
 cache=${ANNIE_CACHE:-$HOME/.cache/annie}/$kind
 mkdir -p "$cache"
-podman build -q --target "$kind" -t "annie-$kind" packaging >/dev/null
+# Asking podman whether its image is current takes a while on a busy machine.
+if [ ! "$cache/image" -nt packaging/Containerfile ] || ! podman image exists "annie-$kind"; then
+	podman build -q --target "$kind" -t "annie-$kind" packaging >/dev/null
+	touch "$cache/image"
+fi
 # No relabelling: two containers may have the folder open at once.
 exec nice podman run --rm --init --security-opt label=disable --cpus="${ANNIE_CPUS:-12}" \
 	-v "$PWD":/app -v "$cache":/cache "annie-$kind" "$@"

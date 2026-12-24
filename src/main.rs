@@ -3,13 +3,13 @@
 
 mod buffer;
 mod code;
-#[allow(dead_code)] // the palette and the settings will read all of it
 mod commands;
 mod document;
 mod editor;
 mod field;
 mod file;
 mod files;
+mod help;
 #[allow(dead_code)] // the export will use all of it
 mod html;
 mod md;
@@ -32,7 +32,6 @@ use std::borrow::Cow;
 use std::path::PathBuf;
 
 use gpui::{App, AssetSource, SharedString};
-use theme::Theme;
 
 /// The icons, which are in the program.
 struct Assets;
@@ -53,6 +52,7 @@ impl AssetSource for Assets {
             "icons/new-folder.svg" => include_bytes!("../assets/icons/new-folder.svg"),
             "icons/pin.svg" => include_bytes!("../assets/icons/pin.svg"),
             "icons/files.svg" => include_bytes!("../assets/icons/files.svg"),
+            "icons/menu.svg" => include_bytes!("../assets/icons/menu.svg"),
             "icons/close.svg" => include_bytes!("../assets/icons/close.svg"),
             "icons/dot.svg" => include_bytes!("../assets/icons/dot.svg"),
             "icons/maximize.svg" => include_bytes!("../assets/icons/maximize.svg"),
@@ -89,7 +89,7 @@ fn fail(message: &str) -> ! {
 }
 
 fn main() {
-    // A theme named here stays; otherwise annie follows the system.
+    // A theme named here comes before the settings.
     let mut chosen = None;
     let mut files: Vec<PathBuf> = Vec::new();
     let mut args = std::env::args_os().skip(1);
@@ -97,11 +97,13 @@ fn main() {
         match arg.to_str().unwrap_or_default() {
             "--theme" => {
                 let name = args.next().unwrap_or_else(|| fail("--theme takes a name"));
-                let name = name.to_string_lossy();
-                let theme = Theme::named(&name);
-                chosen = Some(theme.unwrap_or_else(|| fail(&format!("there is no theme {name}"))));
+                let name = name.to_string_lossy().into_owned();
+                if theme::source(&name).is_none() {
+                    fail(&format!("there is no theme {name}"));
+                }
+                chosen = Some(name);
             }
-            "--themes" => return theme::names().for_each(|name| println!("{name}")),
+            "--themes" => return theme::names().iter().for_each(|name| println!("{name}")),
             "--version" | "-V" => return println!("annie {}", env!("CARGO_PKG_VERSION")),
             "--help" => return println!("{USAGE}"),
             "--" => files.extend(args.by_ref().map(PathBuf::from)),
@@ -110,25 +112,19 @@ fn main() {
         }
     }
 
-    // With a theme of its own it is an annie of its own.
-    let alone = chosen.is_some();
     let absolute = |path: PathBuf| std::path::absolute(&path).unwrap_or(path);
     let files: Vec<PathBuf> = files.into_iter().map(absolute).collect();
-    if !alone && sys::send(&files) {
+    if chosen.is_none() && sys::send(&files) {
         return;
     }
 
     gpui_platform::application()
         .with_assets(Assets)
         .run(move |cx: &mut App| {
-            let follow = chosen.is_none();
-            cx.set_global(chosen.unwrap_or_else(|| Theme::for_system(cx.window_appearance())));
             let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
             if let Err(error) = cx.text_system().add_fonts(fonts) {
                 eprintln!("annie: its fonts can't be used: {error}");
             }
-            commands::bind(cx);
-            cx.set_global(settings::Settings::default());
-            windows::start(files, follow, alone, cx);
+            windows::start(files, chosen, cx);
         });
 }

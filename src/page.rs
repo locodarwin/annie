@@ -12,15 +12,16 @@ use std::sync::Arc;
 use gpui::{
     App, Bounds, ContentMask, Corners, FontStyle, FontWeight, Hsla, ImageAssetLoader, Pixels,
     Point, RenderImage, Resource, SharedString, TransformationMatrix, UnderlineStyle, Window, fill,
-    point, px, size,
+    point, size,
 };
 
 use crate::buffer::Edit;
+use crate::code::Tones;
 use crate::md::{
     Align, Block, Flow, Inline, Kind, Line, Markdown, Notes, Span as Mark, cells, inlines,
 };
 use crate::text::{Content, Look, Span, TextLayout, shape};
-use crate::theme::{self, Theme};
+use crate::theme::{self, Theme, px};
 
 /// How a view shows its document.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -32,14 +33,19 @@ pub enum Mode {
     Reading,
 }
 
-pub const LINE: Pixels = px(25.);
-const SOURCE: Pixels = px(14.5);
-const PROSE: Pixels = px(16.5);
-const PROSE_LINE: Pixels = px(27.);
-const CODE: Pixels = px(14.);
-const CODE_LINE: Pixels = px(22.);
+/// The height of a line of source.
+pub fn source_line() -> Pixels {
+    theme::line(25.)
+}
+/// The thinnest line there is, at any size of the text.
+const HAIR: Pixels = gpui::px(1.);
+const SOURCE: f32 = 14.5;
+const PROSE: f32 = 16.5;
+const PROSE_LINE: f32 = 27.;
+const CODE: f32 = 14.;
+const CODE_LINE: f32 = 22.;
 /// Between blocks: what a blank line is on the page.
-const BLANK: Pixels = px(19.);
+const BLANK: f32 = 19.;
 /// How far a list or a quote stands in.
 const STEP: f32 = 27.;
 
@@ -236,7 +242,7 @@ impl Laid {
                 let (at, tall) = part.text.caret(offset);
                 (part.at + at, tall)
             }
-            None => (point(px(0.), px(0.)), self.height.min(LINE)),
+            None => (point(px(0.), px(0.)), self.height.min(source_line())),
         }
     }
 
@@ -295,7 +301,7 @@ impl Laid {
             area.origin += origin;
             let mut shape = fill(area, quad.color).corner_radii(quad.corners);
             if let Some(color) = quad.border {
-                shape = shape.border_widths(px(1.5)).border_color(color);
+                shape = shape.border_widths(px(1.5).max(HAIR)).border_color(color);
             }
             window.paint_quad(shape);
         }
@@ -762,15 +768,15 @@ impl Leaf {
         let rows = |each: f32| (len as f32 * each / room).ceil().max(1.);
         px(self.above)
             + match self.kind {
-                LeafKind::Blank if self.markers.is_empty() => BLANK,
-                LeafKind::Blank => PROSE_LINE,
-                LeafKind::Flow => PROSE_LINE * rows(8.2),
-                LeafKind::Title(_) => PROSE_LINE + px(10.),
+                LeafKind::Blank if self.markers.is_empty() => px(BLANK),
+                LeafKind::Blank => theme::line(PROSE_LINE),
+                LeafKind::Flow => theme::line(PROSE_LINE) * rows(8.2),
+                LeafKind::Title(_) => theme::line(PROSE_LINE) + px(10.),
                 LeafKind::Rule => px(30.),
                 LeafKind::Notes => px(50.),
                 LeafKind::Fence => px(28.),
                 LeafKind::FenceEnd => px(12.),
-                LeafKind::Code { .. } => CODE_LINE,
+                LeafKind::Code { .. } => theme::line(CODE_LINE),
                 LeafKind::Table => {
                     let lines = self.block.as_ref().map_or(2, |b| b.lines.len());
                     px(38.) * (lines - 1) as f32
@@ -797,6 +803,8 @@ pub struct Setting<'a> {
     /// The item whose code was just copied, by where it starts.
     pub copied: Option<usize>,
     pub pictures: &'a Pictures,
+    /// The colors of this line, in a file that is code.
+    pub tones: Option<&'a Tones>,
     pub window: &'a Window,
 }
 
@@ -921,8 +929,17 @@ impl Layout<'_> {
 
     fn source(&mut self, src: Range<usize>) {
         let set = self.set;
-        let look = set.look(theme::mono(), SOURCE, set.theme.text);
-        let styles = Colors::of(set, src.clone());
+        let look = set.look(theme::mono(), px(SOURCE), set.theme.text);
+        let styles = match set.tones {
+            None => Colors::of(set, src.clone()),
+            Some(tones) => tones
+                .iter()
+                .map(|(r, tone)| {
+                    let tone: Change = Box::new(set.theme.tone(*tone));
+                    (src.start + r.start..src.start + r.end, tone)
+                })
+                .collect(),
+        };
         let mut ends: Vec<usize> = styles.iter().flat_map(|(r, _)| [r.start, r.end]).collect();
         ends.push(src.end);
         ends.sort_unstable();
@@ -944,7 +961,14 @@ impl Layout<'_> {
             from = to;
         }
         let width = set.wrap.then_some(set.column);
-        self.laid.height = self.part(&spans, src, &look, LINE, width, point(px(0.), px(0.)));
+        self.laid.height = self.part(
+            &spans,
+            src,
+            &look,
+            source_line(),
+            width,
+            point(px(0.), px(0.)),
+        );
     }
 
     fn leaf(&mut self, leaf: &Leaf, src: Range<usize>) {
@@ -958,17 +982,18 @@ impl Layout<'_> {
             LeafKind::Flow => self.flow(leaf, base, src),
             LeafKind::Title(callout) => self.title(leaf, callout, base, src),
             LeafKind::Notes => {
-                let area = Bounds::new(point(x, px(30.)), size(px(120.), px(1.)));
+                let area = Bounds::new(point(x, px(30.)), size(px(120.), HAIR));
                 self.quad(area, set.theme.text.opacity(0.2), Corners::default());
                 px(46.)
             }
             LeafKind::Rule => match self.open {
-                Some(_) => self.raw(src, x, above, PROSE_LINE),
+                Some(_) => self.raw(src, x, above, theme::line(PROSE_LINE)),
                 None => {
                     let middle = above + px(13.);
-                    let area = Bounds::new(point(x, middle), size(set.column - x, px(1.5)));
+                    let area =
+                        Bounds::new(point(x, middle), size(set.column - x, px(1.5).max(HAIR)));
                     self.quad(area, set.theme.text.opacity(0.16), Corners::default());
-                    PROSE_LINE
+                    theme::line(PROSE_LINE)
                 }
             },
             LeafKind::Fence | LeafKind::FenceEnd | LeafKind::Code { .. } => {
@@ -1091,7 +1116,7 @@ impl Layout<'_> {
                     }
                 }
                 Sign::Number(text) => {
-                    let look = self.set.look(theme::prose(), PROSE, theme.muted);
+                    let look = self.set.look(theme::prose(), px(PROSE), theme.muted);
                     self.label(text, &look, line, x - px(8.), true, y);
                 }
                 Sign::Note(name) => {
@@ -1137,11 +1162,13 @@ impl Layout<'_> {
     }
 
     fn blank(&mut self, leaf: &Leaf, src: Range<usize>) -> Pixels {
-        let look = self.set.look(theme::prose(), PROSE, self.set.theme.text);
+        let look = self
+            .set
+            .look(theme::prose(), px(PROSE), self.set.theme.text);
         let line = if leaf.markers.is_empty() {
-            BLANK
+            px(BLANK)
         } else {
-            PROSE_LINE
+            theme::line(PROSE_LINE)
         };
         let (x, y) = (px(leaf.indent), px(leaf.above));
         // The marks end at the last thing that isn't space, and one space after it.
@@ -1180,7 +1207,10 @@ impl Layout<'_> {
         let wide = px(17.);
         let shown = self.open.is_some();
         if !shown {
-            let at = point(px(leaf.indent - 6.), y + (PROSE_LINE - wide) / 2.);
+            let at = point(
+                px(leaf.indent - 6.),
+                y + (theme::line(PROSE_LINE) - wide) / 2.,
+            );
             let icon = (
                 Bounds::new(at, size(wide, wide)),
                 callout.icon(),
@@ -1210,7 +1240,15 @@ impl Layout<'_> {
         let from = if text >= line.end { line.start } else { from };
         let width = Some(set.column - x - px(14.));
         let x = if shown { px(leaf.indent) } else { x + px(12.) };
-        px(12.) + self.part(&spans, from..src.end, &look, PROSE_LINE, width, point(x, y))
+        px(12.)
+            + self.part(
+                &spans,
+                from..src.end,
+                &look,
+                theme::line(PROSE_LINE),
+                width,
+                point(x, y),
+            )
     }
 
     /// The pictures of a paragraph that has nothing else in it, one under the other. None
@@ -1233,7 +1271,7 @@ impl Layout<'_> {
         let mut height = px(0.);
         for picture in &shown {
             let own = picture.size(0).map(|side| px(i32::from(side) as f32));
-            let scale = (room / own.width.max(px(1.))).min(1.);
+            let scale = (room / own.width.max(HAIR)).min(1.);
             let area = size(own.width * scale, own.height * scale);
             if height > px(0.) {
                 height += px(10.);
@@ -1250,8 +1288,8 @@ impl Layout<'_> {
     fn flow(&mut self, leaf: &Leaf, base: usize, src: Range<usize>) -> Pixels {
         let set = self.set;
         let block = leaf.block.as_ref().expect("text has a block");
-        let mut look = set.look(theme::prose(), PROSE, set.theme.text);
-        let mut line = PROSE_LINE;
+        let mut look = set.look(theme::prose(), px(PROSE), set.theme.text);
+        let mut line = theme::line(PROSE_LINE);
         let mut lines: &[Line] = &block.lines;
         if let Kind::Heading { level, underlined } = block.kind {
             let (tall, space) = match level {
@@ -1261,8 +1299,8 @@ impl Layout<'_> {
                 4 => (17., 27.),
                 _ => (15., 25.),
             };
-            (look.size, line) = (px(tall), px(space));
-            look = look.bold();
+            look.font = theme::heading();
+            (look.size, line) = (px(tall), theme::line(space));
             if level >= 5 {
                 look.color = set.theme.muted;
             }
@@ -1291,7 +1329,7 @@ impl Layout<'_> {
         let pictures = self.pictures(&nodes, x, y + source);
         if let Some(height) = pictures.filter(|_| self.open.is_none()) {
             // The cursor goes before it or after it.
-            let room = Content::Room(self.set.column.min(px(1.)));
+            let room = Content::Room(self.set.column.min(HAIR));
             spans.push(Span {
                 content: room,
                 src: text - self.start..src.end - self.start,
@@ -1455,7 +1493,7 @@ impl Layout<'_> {
         if let Some(url) = link {
             inner.color = theme.accent;
             inner.underline = Some(UnderlineStyle {
-                thickness: px(1.),
+                thickness: HAIR,
                 color: Some(theme.accent.opacity(0.4)),
                 wavy: false,
             });
@@ -1557,7 +1595,7 @@ impl Layout<'_> {
                 let tones = block.tones(set.text, base, line);
                 let line = &block.lines[line];
                 let text = base + line.src.start;
-                let look = set.look(theme::mono(), CODE, set.theme.text);
+                let look = set.look(theme::mono(), px(CODE), set.theme.text);
                 let mut spans = Vec::new();
                 if line.pad > 0 {
                     self.instead(" ".repeat(line.pad), &(text..text), &look, &mut spans);
@@ -1570,22 +1608,29 @@ impl Layout<'_> {
                     }
                     self.plain(from..start, &look, &mut spans);
                     let mut toned = look.clone();
-                    toned.color = set.theme.tone(*tone);
+                    set.theme.tone(*tone)(&mut toned);
                     self.plain(start..end, &toned, &mut spans);
                     from = end;
                 }
                 self.plain(from..src.end, &look, &mut spans);
                 let pad = if first { px(12.) } else { px(0.) };
                 let at = point(inside, y + pad);
-                self.part(&spans, text..src.end, &look, CODE_LINE, None, at);
+                self.part(
+                    &spans,
+                    text..src.end,
+                    &look,
+                    theme::line(CODE_LINE),
+                    None,
+                    at,
+                );
                 let area = Bounds::new(
-                    point(x + px(1.), y),
-                    size(set.column - x - px(2.), CODE_LINE + pad),
+                    point(x + HAIR, y),
+                    size(set.column - x - px(2.), theme::line(CODE_LINE) + pad),
                 );
                 let group = leaf.base + block.src.start as isize;
                 self.laid.over = (self.laid.width + px(16.) - set.column).max(px(0.));
                 self.laid.wide = Some((area, group));
-                CODE_LINE + pad + if last { px(12.) } else { px(0.) }
+                theme::line(CODE_LINE) + pad + if last { px(12.) } else { px(0.) }
             }
             _ => px(0.),
         };
@@ -1655,7 +1700,7 @@ impl Layout<'_> {
             widths.iter_mut().for_each(|w| *w = w.min(share));
         }
         let whole = widths.iter().sum::<f32>() + f32::from(beside) * 2. * aligns.len() as f32;
-        let whole = px(whole);
+        let whole = Pixels::from(whole);
 
         let top = y;
         let count = rows.len();
@@ -1663,7 +1708,7 @@ impl Layout<'_> {
             let mut x = left;
             let mut tall = line;
             for (column, (src, spans)) in row.into_iter().enumerate() {
-                let width = px(widths[column]);
+                let width = Pixels::from(widths[column]);
                 let look = if i == 0 {
                     look.clone().bold()
                 } else {
@@ -1689,9 +1734,9 @@ impl Layout<'_> {
             if i + 1 < count {
                 let shade = if i == 0 { 0.28 } else { 0.1 };
                 let shown = whole.min(set.column - left);
-                let area = Bounds::new(point(left, y), size(shown, px(1.)));
+                let area = Bounds::new(point(left, y), size(shown, HAIR));
                 self.quad(area, set.theme.text.opacity(shade), Corners::default());
-                y += px(1.);
+                y += HAIR;
             }
         }
         self.laid.over = (whole - (set.column - left)).max(px(0.));
@@ -1790,7 +1835,7 @@ impl Colors<'_> {
                 for (range, tone) in block.tones(self.set.text, base, line) {
                     self.add(
                         text + range.start..text + range.end,
-                        color(theme.tone(*tone)),
+                        Box::new(theme.tone(*tone)),
                     );
                 }
             }

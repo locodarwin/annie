@@ -21,7 +21,7 @@ use crate::files::{self, Files, Ghost};
 use crate::menu::{self, Items, Menu};
 use crate::panes::Node;
 use crate::picker::{self, Choice, Picker};
-use crate::settings::Settings;
+use crate::settings;
 use crate::shell;
 use crate::state::{self, Layout};
 use crate::theme::{self, Theme};
@@ -61,6 +61,8 @@ pub struct Workspace {
     menu: Option<Entity<Menu>>,
     picker: Option<(Entity<Picker>, Pick)>,
     notice: Option<(SharedString, Task<()>)>,
+    /// The notice is about a mistake in the settings.
+    complaining: bool,
     /// Answered already: the window may close.
     leaving: bool,
 }
@@ -89,6 +91,9 @@ struct Dialog {
 /// What a list is there to choose.
 enum Pick {
     Recent(Vec<PathBuf>),
+    Command(Vec<Command>),
+    /// For a setting, one of these.
+    Theme(&'static str, Vec<String>),
 }
 
 struct DraggedTab(EntityId);
@@ -118,6 +123,7 @@ impl Workspace {
             menu: None,
             picker: None,
             notice: None,
+            complaining: false,
             leaving: false,
         };
         match start {
@@ -137,7 +143,7 @@ impl Workspace {
                 .unwrap_or(true)
         });
         cx.observe_window_activation(window, |this, window, cx| {
-            let autosave = cx.global::<Settings>().autosave;
+            let autosave = cx.global::<settings::Settings>().autosave;
             for document in this.documents(cx) {
                 document.update(cx, |document, cx| match window.is_window_active() {
                     true => document.check(cx),
@@ -683,9 +689,18 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         cx.subscribe_in(&picker, window, |this, _, event, window, cx| match event {
-            picker::Event::Over(_) => {}
+            picker::Event::Over(at) => {
+                if let Some((_, Pick::Theme(_, names))) = &this.picker {
+                    let own = names[*at] != "system";
+                    settings::try_theme(own.then(|| names[*at].clone()), cx);
+                    cx.defer(windows::themed);
+                }
+            }
             picker::Event::Cancelled => {
-                this.picker = None;
+                if let Some((_, Pick::Theme(..))) = this.picker.take() {
+                    settings::try_theme(None, cx);
+                    cx.defer(windows::themed);
+                }
                 this.show_again(window, cx);
             }
             picker::Event::Chosen(at) => {
@@ -696,6 +711,14 @@ impl Workspace {
                 match what {
                     Pick::Recent(paths) => {
                         this.open(paths[*at].clone(), window, cx);
+                    }
+                    Pick::Command(commands) => {
+                        let run = Run(commands[*at]);
+                        window.defer(cx, |window, cx| window.dispatch_action(Box::new(run), cx));
+                    }
+                    Pick::Theme(key, names) => {
+                        settings::free_theme(cx);
+                        this.set(key, &names[*at], cx);
                     }
                 }
             }
@@ -734,14 +757,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let items = items.iter().map(|item| {
-            item.as_ref().map(|item| menu::Item {
-                label: item.label.clone(),
-                keys: item.keys.clone(),
-                act: item.act.clone(),
-            })
-        });
-        let items = items.collect();
+        let items = items.clone();
         let menu = cx.new(|cx| Menu::new(at, items, cx));
         let before = window.focused(cx);
         cx.subscribe_in(
@@ -773,15 +789,7 @@ impl Workspace {
             return;
         };
         self.show(pane, tab, window, cx);
-        let command = |c: Command| {
-            let info = commands::info(c);
-            let act = move |w: &mut Window, cx: &mut App| w.dispatch_action(Box::new(Run(c)), cx);
-            let mut item = menu::item(info.title, act);
-            if let Some(item) = &mut item {
-                item.keys = commands::keys(c).into();
-            }
-            item
-        };
+        let command = |c: Command| self.command_item(c, cx);
         let mut pin = command(Command::PinTab);
         if self.panes[&pane].tabs[tab].pinned
             && let Some(pin) = &mut pin
@@ -818,6 +826,7 @@ impl Workspace {
             });
         });
         self.notice = Some((message.into(), hide));
+        self.complaining = false;
         cx.notify();
     }
 
@@ -1039,26 +1048,165 @@ impl Workspace {
     }
 
     fn change_theme(&mut self, by: isize, cx: &mut Context<Self>) {
-        let names: Vec<&str> = theme::names().collect();
+        let names = theme::names();
         let now = cx.global::<Theme>().name.clone();
-        let now = names.iter().position(|name| now == *name);
+        let now = names.iter().position(|name| *now == **name);
         let next = match now {
             Some(now) => (now as isize + by).rem_euclid(names.len() as isize) as usize,
             None => 0,
         };
-        cx.set_global(Theme::named(names[next]).expect("it is one of the names"));
+        settings::free_theme(cx);
         self.tell(format!("Theme: {}", names[next]), cx);
-        self.themed(cx);
+        self.set("theme", &names[next], cx);
+    }
+
+    /// Changes a setting, in the file too.
+    fn set(&mut self, key: &str, value: &str, cx: &mut Context<Self>) {
+        match settings::write(key, value, cx) {
+            Ok(wrong) => self.complain(wrong, cx),
+            Err(error) => self.tell(error, cx),
+        }
+        cx.defer(windows::themed);
+    }
+
+    /// Says what is wrong with the settings.
+    pub fn complain(&mut self, wrong: Vec<String>, cx: &mut Context<Self>) {
+        match &wrong[..] {
+            [] if self.complaining => {
+                // It was put right.
+                self.notice = None;
+                cx.notify();
+            }
+            [] => {}
+            [one] => self.tell(one.clone(), cx),
+            [first, rest @ ..] => {
+                self.tell(format!("{first} (and {} more)", rest.len()), cx);
+            }
+        }
+        self.complaining = !wrong.is_empty();
     }
 
     pub fn themed(&mut self, cx: &mut Context<Self>) {
         for editor in self.editors() {
-            editor.update(cx, |editor, cx| {
-                editor.forget_layout();
-                cx.notify();
-            });
+            editor.update(cx, |editor, cx| editor.themed(cx));
         }
         cx.notify();
+    }
+
+    fn zoom(&mut self, zoom: f32, cx: &mut Context<Self>) {
+        settings::set_zoom(zoom, cx);
+        let percent = (settings::zoom(cx) * 100.).round();
+        self.tell(format!("{percent}%"), cx);
+        cx.defer(windows::themed);
+    }
+
+    fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = settings::path() else {
+            return self.tell("There is no folder for the settings", cx);
+        };
+        if !path.exists() {
+            let folder = path.parent().unwrap_or(&path);
+            let made = std::fs::create_dir_all(folder).map_err(|e| e.to_string());
+            let made = made.and_then(|()| crate::file::save(&path, settings::FIRST, false));
+            if let Err(error) = made {
+                return self.tell(error, cx);
+            }
+        }
+        self.open(path, window, cx);
+    }
+
+    fn help(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = crate::help::text(cx);
+        let document = cx.new(|cx| Document::told("Help", text, cx));
+        let editor = self.add(self.focused, document, window, cx);
+        editor.update(cx, |editor, cx| {
+            editor.run(Command::Reading, window, cx);
+        });
+        self.show_again(window, cx);
+    }
+
+    // ---- choosing from every command, and every theme
+
+    fn palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let all = commands::ALL
+            .iter()
+            .filter(|c| c.command != Command::Palette);
+        let (commands, choices) = all
+            .map(|info| {
+                let choice = Choice {
+                    title: info.title.into(),
+                    detail: info.group.into(),
+                    keys: settings::key(info.command, cx),
+                };
+                (info.command, choice)
+            })
+            .unzip();
+        let picker =
+            cx.new(|cx| Picker::new("Run a command", "There is no such command", choices, 0, cx));
+        self.pick(picker, Pick::Command(commands), window, cx);
+    }
+
+    fn pick_theme(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        let mut names = theme::names();
+        let settings = cx.global::<settings::Settings>().clone();
+        let now = match key {
+            "theme" => cx.global::<Theme>().name.to_string(),
+            "light-theme" => settings.light_theme.clone(),
+            _ => settings.dark_theme.clone(),
+        };
+        if key == "theme" {
+            names.insert(0, "system".into());
+        }
+        let at = match settings.theme.is_none() && key == "theme" {
+            true => 0,
+            false => names.iter().position(|n| *n == now).unwrap_or(0),
+        };
+        let choices = names.iter().map(|name| Choice {
+            title: match name.as_str() {
+                "system" => "Follow the system".into(),
+                name => name.into(),
+            },
+            detail: match name.as_str() {
+                "system" => String::new(),
+                _ => String::new(),
+            },
+            keys: String::new(),
+        });
+        let choices = choices.collect();
+        let hint = match key {
+            "theme" => "Choose a theme",
+            "light-theme" => "Choose the theme for a light system",
+            _ => "Choose the theme for a dark system",
+        };
+        let picker =
+            cx.new(|cx| Picker::new(hint, "There is no such theme", choices, at, cx).narrow());
+        self.pick(picker, Pick::Theme(key, names), window, cx);
+    }
+
+    fn main_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let menu = |group: &&'static str| {
+            let own = commands::ALL.iter().filter(|info| info.group == *group);
+            let line = |command| commands::BEGINS.contains(&command);
+            let items = own
+                .flat_map(|info| {
+                    let line = line(info.command).then_some(None);
+                    line.into_iter()
+                        .chain([self.command_item(info.command, cx)])
+                })
+                .collect();
+            menu::sub(group, items)
+        };
+        let items = commands::groups().iter().map(menu).collect();
+        self.show_menu(gpui::point(px(20.), px(40.)), &items, window, cx);
+    }
+
+    fn command_item(&self, command: Command, cx: &App) -> Option<menu::Item> {
+        let act = move |w: &mut Window, cx: &mut App| {
+            w.dispatch_action(Box::new(Run(command)), cx);
+        };
+        let mut item = menu::item(commands::info(command).title, act)?;
+        item.keys = settings::key(command, cx).into();
+        Some(item)
     }
 
     fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
@@ -1070,7 +1218,12 @@ impl Workspace {
             }
             return;
         }
-        if self.picker.take().is_some() | self.menu.take().is_some() {
+        let picking = self.picker.take();
+        if let Some((_, Pick::Theme(..))) = &picking {
+            settings::try_theme(None, cx);
+            cx.defer(windows::themed);
+        }
+        if picking.is_some() | self.menu.take().is_some() {
             self.show_again(window, cx);
         }
         let front = self.editor().entity_id();
@@ -1116,9 +1269,7 @@ impl Workspace {
             OnlyPane => self.only_pane(window, cx),
             Files => self.toggle_files(window, cx),
             Autosave => {
-                let settings = cx.global_mut::<Settings>();
-                settings.autosave ^= true;
-                let on = settings.autosave;
+                let on = !cx.global::<settings::Settings>().autosave;
                 self.tell(
                     if on {
                         "Autosave is on"
@@ -1127,11 +1278,22 @@ impl Workspace {
                     },
                     cx,
                 );
+                self.set("autosave", if on { "true" } else { "false" }, cx);
             }
             ForgetSession => {
                 windows::forget_session(cx);
                 self.tell("annie starts empty the next time", cx);
             }
+            Palette => self.palette(window, cx),
+            Menu => self.main_menu(window, cx),
+            Settings => self.open_settings(window, cx),
+            Help => self.help(window, cx),
+            Themes => self.pick_theme("theme", window, cx),
+            LightTheme => self.pick_theme("light-theme", window, cx),
+            DarkTheme => self.pick_theme("dark-theme", window, cx),
+            ZoomIn => self.zoom(settings::zoom(cx) * 1.1, cx),
+            ZoomOut => self.zoom(settings::zoom(cx) / 1.1, cx),
+            ZoomReset => self.zoom(1., cx),
             NextTheme => self.change_theme(1, cx),
             PreviousTheme => self.change_theme(-1, cx),
             _ => cx.propagate(),
@@ -1479,29 +1641,37 @@ impl Workspace {
             .into_any_element()
     }
 
-    fn files_button(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// What is at the left of the title bar: the menu, and the Files panel.
+    fn buttons(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.global::<Theme>();
         let (hover, text, muted) = (theme.hover, theme.text, theme.muted);
+        let button = |name: &'static str, icon: &'static str, lit: bool, command: Command| {
+            div()
+                .id(name)
+                .group(name)
+                .occlude()
+                .size(px(30.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(6.))
+                .hover(move |d| d.bg(hover))
+                .child(
+                    svg()
+                        .path(icon)
+                        .size(px(16.))
+                        .text_color(if lit { text } else { muted })
+                        .group_hover(name, move |s| s.text_color(text)),
+                )
+                .on_click(cx.listener(move |this, _, window, cx| this.run(command, window, cx)))
+        };
+        let menu = self.menu.is_some();
         let shown = self.files_shown;
         div()
-            .id("files-button")
-            .group("files-button")
-            .occlude()
-            .ml(px(6.))
-            .size(px(30.))
             .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(6.))
-            .hover(move |d| d.bg(hover))
-            .child(
-                svg()
-                    .path("icons/files.svg")
-                    .size(px(16.))
-                    .text_color(if shown { text } else { muted })
-                    .group_hover("files-button", move |s| s.text_color(text)),
-            )
-            .on_click(cx.listener(|this, _, window, cx| this.toggle_files(window, cx)))
+            .ml(px(6.))
+            .child(button("menu", "icons/menu.svg", menu, Command::Menu))
+            .child(button("files", "icons/files.svg", shown, Command::Files))
             .into_any_element()
     }
 
@@ -1669,7 +1839,7 @@ impl Render for Workspace {
                         .child(self.node(&layout, &[], cx)),
                 ),
             )
-            .when_some(self.picker.as_ref(), |d, (picker, _)| {
+            .when_some(self.picker.as_ref(), |d, (picker, what)| {
                 d.child(
                     div()
                         .absolute()
@@ -1680,7 +1850,10 @@ impl Render for Workspace {
                         .pt(px(46.))
                         .flex()
                         .items_start()
-                        .justify_center()
+                        .map(|d| match what {
+                            Pick::Theme(..) => d.justify_end(),
+                            _ => d.justify_center(),
+                        })
                         .child(picker.clone())
                         .with_animation(
                             "picker",
@@ -1699,7 +1872,7 @@ impl Render for Workspace {
             .children(self.menu.clone())
             .into_any_element();
         let title = self.title(cx);
-        let left = self.files_button(cx);
+        let left = self.buttons(cx);
         div()
             .size_full()
             .key_context("Annie")

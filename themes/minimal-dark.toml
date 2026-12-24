@@ -1,0 +1,24 @@
+# No color: what stands out is heavier, slanted or fainter.
+mode = "dark"
+
+background = "#161616"
+foreground = "#e4e4e4"
+accent = "#e4e4e4"
+selection = "#3a3a3a"
+
+red = "#e4e4e4"
+orange = "#e4e4e4"
+yellow = "#e4e4e4"
+green = "#e4e4e4"
+cyan = "#e4e4e4"
+blue = "#e4e4e4"
+magenta = "#e4e4e4"
+
+code-comment = "#808080 italic"
+code-string = "#a8a8a8"
+code-keyword = "#e4e4e4 bold"
+code-type = "#e4e4e4 bold"
+code-function = "#e4e4e4"
+code-meta = "#808080"
+code-removed = "#808080 italic"
+code-added = "#e4e4e4 bold"

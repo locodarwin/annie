@@ -13,7 +13,7 @@ use gpui::{
 use crate::buffer::Selection;
 use crate::commands::{Command, Run};
 use crate::text::{Look, shape};
-use crate::theme::{self, Theme};
+use crate::theme::Theme;
 use crate::unicode;
 
 /// Its text is another.
@@ -357,7 +357,7 @@ impl Element for Text {
                 false => field.text.clone().into(),
             };
             let look = Look {
-                font: theme::prose(),
+                font: gpui::font("Inter"),
                 size: field.size,
                 color: if empty { muted.opacity(0.8) } else { ink },
                 back: None,

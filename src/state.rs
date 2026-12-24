@@ -54,6 +54,16 @@ pub fn opened(path: &Path) {
     write("recent", &lines.join("\n"));
 }
 
+/// How much larger than usual the page is.
+pub fn zoom() -> f32 {
+    let zoom = read("zoom").trim().parse().unwrap_or(1.);
+    if (0.5..=4.).contains(&zoom) { zoom } else { 1. }
+}
+
+pub fn keep_zoom(zoom: f32) {
+    write("zoom", &format!("{zoom}\n"));
+}
+
 /// A path that can be a line of a file.
 fn line(path: &Path) -> Option<String> {
     let path = path.to_str()?;

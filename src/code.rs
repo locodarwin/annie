@@ -493,18 +493,27 @@ struct Reader {
     open: Open,
 }
 
-/// The colors of each line, or nothing for a language that isn't in the table.
-pub fn tones<'a>(name: &str, lines: impl Iterator<Item = &'a str>) -> Vec<Tones> {
+fn language(name: &str) -> Option<&'static Language> {
     static NAMES: OnceLock<Vec<(&str, &Language)>> = OnceLock::new();
     let names = NAMES.get_or_init(|| {
         let names = |l: &'static Language| l.names.split(' ').map(move |n| (n, l));
         LANGUAGES.iter().flat_map(names).collect()
     });
+    let found = names.iter().find(|(n, _)| *n == name);
+    found.map(|(_, language)| *language)
+}
+
+pub fn is_known(name: &str) -> bool {
+    language(&name.to_lowercase()).is_some()
+}
+
+/// The colors of each line, or nothing for a language that isn't in the table.
+pub fn tones<'a>(name: &str, lines: impl Iterator<Item = &'a str>) -> Vec<Tones> {
     let name = name
         .trim_start_matches(['{', '.'])
         .trim_end_matches('}')
         .to_lowercase();
-    let Some((_, language)) = names.iter().find(|(n, _)| *n == name) else {
+    let Some(language) = language(&name) else {
         return Vec::new();
     };
     let mut reader = Reader {

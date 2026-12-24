@@ -25,7 +25,6 @@ pub enum Event {
     /// The number of a choice, in the list as it was given.
     Chosen(usize),
     /// This one is under the cursor now.
-    #[allow(dead_code)] // the theme picker will use it
     Over(usize),
     Cancelled,
 }
@@ -45,11 +44,18 @@ pub struct Picker {
     at: usize,
     none: SharedString,
     scroll: UniformListScrollHandle,
+    width: f32,
 }
 
 const ROW: f32 = 32.;
 
 impl Picker {
+    /// Takes less room, so that what is behind it can be seen.
+    pub fn narrow(mut self) -> Self {
+        self.width = 300.;
+        self
+    }
+
     pub fn new(
         hint: &'static str,
         none: &'static str,
@@ -61,6 +67,7 @@ impl Picker {
         cx.subscribe(&field, |this, _, _: &Changed, cx| this.filter(cx))
             .detach();
         let mut picker = Picker {
+            width: 580.,
             field,
             choices,
             shown: Vec::new(),
@@ -261,7 +268,7 @@ impl Render for Picker {
             range.map(|at| this.row(at, cx)).collect::<Vec<_>>()
         });
         div()
-            .w(px(580.))
+            .w(px(self.width))
             .max_w_full()
             .rounded(px(12.))
             .bg(panel)

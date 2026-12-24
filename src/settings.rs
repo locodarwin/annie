@@ -1,11 +1,555 @@
-//! What the user can choose.
+//! What the user can choose. It is all in one text file, `settings.toml`, which annie reads
+//! again whenever it is saved, and changes a line of when something is chosen in a window.
 
-use gpui::Global;
+use std::path::PathBuf;
 
-#[derive(Clone, Default)]
+use gpui::{App, Global, KeyBinding, Keystroke, WindowAppearance};
+
+use crate::commands::{self, ALL, Command, Info, Run};
+use crate::file;
+use crate::state;
+use crate::theme::{self, Theme, Type};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mistake {
+    /// From 1.
+    pub line: usize,
+    pub what: String,
+}
+
+/// Where a key works.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum When {
+    Always,
+    Reading,
+    Editing,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
+    /// The theme's name, or nothing to follow the system.
+    pub theme: Option<String>,
+    pub light_theme: String,
+    pub dark_theme: String,
     /// Saves by itself when typing pauses, and when the window is left.
     pub autosave: bool,
+    /// Long lines of source go on in the next row.
+    pub wrap: bool,
+    /// Opens what was open the last time.
+    pub restore: bool,
+    pub kind: Type,
+    keys: Vec<(When, Command, Vec<String>)>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            theme: None,
+            light_theme: "annie-light".into(),
+            dark_theme: "annie-dark".into(),
+            autosave: false,
+            wrap: true,
+            restore: true,
+            kind: Type::default(),
+            keys: Vec::new(),
+        }
+    }
 }
 
 impl Global for Settings {}
+
+/// What the settings were made from, to see when any of it changes.
+#[derive(Clone, Default, PartialEq)]
+pub struct Source {
+    text: String,
+    theme: Option<(String, String)>,
+    omarchy: Option<String>,
+}
+
+/// What is in use now, besides the settings themselves.
+#[derive(Default)]
+struct Now {
+    source: Source,
+    /// Named when annie was started, it comes before the one in the file.
+    theme: Option<String>,
+    /// One that is only looked at, in the theme picker.
+    trying: Option<String>,
+    zoom: f32,
+}
+
+impl Global for Now {}
+
+/// `~/.config/annie`, or `%APPDATA%\annie`.
+pub fn folder() -> Option<PathBuf> {
+    let named = |name| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    };
+    let folder = match cfg!(windows) {
+        true => named("APPDATA"),
+        false => named("XDG_CONFIG_HOME").or_else(|| Some(std::env::home_dir()?.join(".config"))),
+    };
+    Some(folder?.join("annie"))
+}
+
+pub fn path() -> Option<PathBuf> {
+    Some(folder()?.join("settings.toml"))
+}
+
+/// Each line of a file like this one that says something, with its number from 1: a name
+/// and its value, or what is wrong with it. A section is `[` and its name, with no value.
+pub fn entries(text: &str) -> impl Iterator<Item = (usize, Result<(&str, String), String>)> {
+    text.lines().enumerate().filter_map(|(number, line)| {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            return None;
+        }
+        Some((number + 1, entry(line)))
+    })
+}
+
+fn entry(line: &str) -> Result<(&str, String), String> {
+    if let Some(section) = line.strip_prefix('[') {
+        let end = section.find(']').ok_or("the ] is missing")?;
+        return Ok((&line[..end + 1], String::new()));
+    }
+    let (key, value) = line
+        .split_once('=')
+        .ok_or("this isn't a name, = and a value")?;
+    let (key, value) = (key.trim().trim_matches('"'), value.trim());
+    // Quotes keep a # from starting a comment. A list is its values with spaces between.
+    let mut out = String::new();
+    let mut quoted = None;
+    for c in value.chars() {
+        match (c, quoted) {
+            (c, Some(q)) if c == q => quoted = None,
+            (c, Some(_)) => out.push(c),
+            ('"' | '\'', None) => quoted = Some(c),
+            ('#', None) => break,
+            ('[' | ']', None) => {}
+            (',', None) => out.push('\n'),
+            (c, None) => out.push(c),
+        }
+    }
+    match quoted {
+        Some(_) => Err(format!("the value of {key} has no closing quote")),
+        None => Ok((key, out.trim().to_owned())),
+    }
+}
+
+impl Settings {
+    fn read(text: &str) -> (Settings, Vec<Mistake>) {
+        let mut settings = Settings::default();
+        let mut mistakes = Vec::new();
+        let mut section = None;
+        for (line, entry) in entries(text) {
+            let read = entry.and_then(|(key, value)| match key.strip_prefix('[') {
+                Some(name) => {
+                    section = Some(match name {
+                        "keys" => When::Always,
+                        "keys.reading" => When::Reading,
+                        "keys.editing" => When::Editing,
+                        _ => {
+                            return Err(format!(
+                                "there is no [{name}]: only [keys], [keys.reading] and [keys.editing]"
+                            ));
+                        }
+                    });
+                    Ok(())
+                }
+                None => match section {
+                    Some(when) => settings.key(when, key, &value),
+                    None => settings.set(key, &value),
+                },
+            });
+            if let Err(what) = read {
+                mistakes.push(Mistake { line, what });
+            }
+        }
+        (settings, mistakes)
+    }
+
+    fn set(&mut self, key: &str, value: &str) -> Result<(), String> {
+        let yes = || match value {
+            "true" => Ok(true),
+            "false" => Ok(false),
+            _ => Err(format!("{key} is true or false")),
+        };
+        let theme = || match theme::source(value) {
+            Some(_) => Ok(value.to_owned()),
+            None => Err(format!("there is no theme {value}")),
+        };
+        if let Some(read) = self.kind.read(key, value) {
+            return read;
+        }
+        match key {
+            "theme" if value == "system" => self.theme = None,
+            "theme" => self.theme = Some(theme()?),
+            "light-theme" => self.light_theme = theme()?,
+            "dark-theme" => self.dark_theme = theme()?,
+            "autosave" => self.autosave = yes()?,
+            "wrap" => self.wrap = yes()?,
+            "restore" => self.restore = yes()?,
+            _ => return Err(format!("there is no setting {key}")),
+        }
+        Ok(())
+    }
+
+    fn key(&mut self, when: When, name: &str, value: &str) -> Result<(), String> {
+        let command = commands::named(name).ok_or(format!("there is no command {name}"))?;
+        let mut keys = Vec::new();
+        for key in value.split('\n').map(str::trim).filter(|k| !k.is_empty()) {
+            for press in key.split_whitespace() {
+                let parsed = Keystroke::parse(leaked(press));
+                let parsed = parsed.map_err(|_| format!("{press} is no key"))?;
+                let held = parsed.modifiers;
+                let types =
+                    parsed.key.chars().count() == 1 && !(held.control || held.alt || held.platform);
+                if types && when != When::Reading {
+                    return Err(format!(
+                        "{press} by itself has to type: a key like this goes under [keys.reading]"
+                    ));
+                }
+            }
+            keys.push(key.to_owned());
+        }
+        self.keys.push((when, command, keys));
+        Ok(())
+    }
+
+    /// Every key, and what it runs where. Later ones come first.
+    fn bindings(&self) -> Vec<(When, Command, String)> {
+        let mut out = Vec::new();
+        for Info { command, keys, .. } in ALL {
+            let given = |(when, c, _): &&(When, Command, Vec<String>)| {
+                *when == When::Always && c == command
+            };
+            if self.keys.iter().find(given).is_none() {
+                out.extend(keys.iter().map(|k| (When::Always, *command, k.to_string())));
+            }
+        }
+        for (when, command, keys) in &self.keys {
+            out.extend(keys.iter().map(|k| (*when, *command, k.clone())));
+        }
+        out
+    }
+
+    /// A command's keys as they are now, the first of them first.
+    pub fn keys_of(&self, command: Command) -> Vec<(When, String)> {
+        let all = self.bindings();
+        let own = all.iter().filter(|(_, c, _)| *c == command);
+        // One that something else took since isn't its key any more.
+        let last = |when: When, key: &str| {
+            let found = all.iter().rev().find(|(w, _, k)| *w == when && k == key);
+            found.is_none_or(|(_, c, _)| *c == command)
+        };
+        own.filter(|(w, _, k)| last(*w, k))
+            .map(|(w, _, k)| (*w, k.clone()))
+            .collect()
+    }
+}
+
+/// A key as people write it: `Ctrl+Shift+S`.
+pub fn spelled(keys: &str) -> String {
+    let press = |press: &str| {
+        let mut out = String::new();
+        let mut rest = press;
+        while let Some((held, after)) = rest.split_once('-').filter(|(_, a)| !a.is_empty()) {
+            out += &match held {
+                "ctrl" | "secondary" => "Ctrl".to_owned(),
+                "cmd" | "super" | "win" => "Super".to_owned(),
+                held => held[..1].to_uppercase() + &held[1..],
+            };
+            out.push('+');
+            rest = after;
+        }
+        out + &match rest {
+            "pageup" => "PgUp".to_owned(),
+            "pagedown" => "PgDn".to_owned(),
+            "escape" => "Esc".to_owned(),
+            "delete" => "Del".to_owned(),
+            "insert" => "Ins".to_owned(),
+            key => {
+                let first = key.chars().next().map_or(0, char::len_utf8);
+                key[..first].to_uppercase() + &key[first..]
+            }
+        }
+    };
+    let presses: Vec<String> = keys.split_whitespace().map(press).collect();
+    presses.join(" ")
+}
+
+/// The keys of a command, for a menu. Empty if it has none.
+pub fn key(command: Command, cx: &App) -> String {
+    let keys = cx.global::<Settings>().keys_of(command);
+    let first = keys.iter().find(|(when, _)| *when != When::Reading);
+    first
+        .or(keys.first())
+        .map(|(_, key)| spelled(key))
+        .unwrap_or_default()
+}
+
+/// GPUI wants its keys to last as long as the program. There are only so many of them.
+fn leaked(text: &str) -> &'static str {
+    use std::cell::RefCell;
+    use std::collections::HashSet;
+    thread_local!(static KEPT: RefCell<HashSet<&'static str>> = RefCell::default());
+    KEPT.with_borrow_mut(|kept| match kept.get(text) {
+        Some(same) => same,
+        None => {
+            let new: &'static str = String::from(text).leak();
+            kept.insert(new);
+            new
+        }
+    })
+}
+
+// ---- in use
+
+/// Reads the files that say how annie looks and works. Not to be done at every frame.
+pub fn read(theme: Option<String>) -> Source {
+    let text = path().and_then(|p| std::fs::read_to_string(p).ok());
+    let text = text.unwrap_or_default();
+    let theme = theme.and_then(|name| Some((name.clone(), theme::source(&name)?)));
+    Source {
+        text,
+        theme,
+        omarchy: theme::omarchy_current(),
+    }
+}
+
+/// The name of the theme in use, for `read`. None if it is the desktop's.
+pub fn theme_name(cx: &App) -> Option<String> {
+    let (settings, now) = (cx.global::<Settings>(), cx.global::<Now>());
+    let named = now.trying.as_ref().or(now.theme.as_ref());
+    if let Some(name) = named.or(settings.theme.as_ref()) {
+        return Some(name.clone());
+    }
+    let usual = Settings::default();
+    let dark = matches!(
+        cx.window_appearance(),
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    );
+    // Omarchy's own goes with the desktop, unless others were chosen for light and dark.
+    let own = (&settings.light_theme, &settings.dark_theme);
+    if own == (&usual.light_theme, &usual.dark_theme) && now.source.omarchy.is_some() {
+        return None;
+    }
+    let name = if dark {
+        &settings.dark_theme
+    } else {
+        &settings.light_theme
+    };
+    Some(name.clone())
+}
+
+pub fn start(theme: Option<String>, cx: &mut App) -> Vec<String> {
+    let zoom = state::zoom();
+    let source = read(None);
+    cx.set_global(Settings::default());
+    cx.set_global(Now {
+        source: source.clone(),
+        theme,
+        trying: None,
+        zoom,
+    });
+    let empty = Theme::read("", "", 0).0;
+    cx.set_global(empty);
+    apply(source, cx)
+}
+
+/// Whether what was read is another than what is in use.
+pub fn is_new(source: &Source, cx: &App) -> bool {
+    cx.global::<Now>().source != *source
+}
+
+/// Takes what was read into use, and says what is wrong with it.
+pub fn apply(source: Source, cx: &mut App) -> Vec<String> {
+    let (settings, mistakes) = Settings::read(&source.text);
+    let mut wrong: Vec<String> = mistakes
+        .iter()
+        .map(|m| format!("settings.toml, line {}: {}", m.line, m.what))
+        .collect();
+    cx.set_global(settings);
+    cx.global_mut::<Now>().source = source;
+    bind(cx);
+
+    // The settings may name another theme than the one that was read.
+    let name = theme_name(cx);
+    let source = &mut cx.global_mut::<Now>().source;
+    if source.theme.as_ref().map(|(name, _)| name) != name.as_ref() {
+        source.theme = name.and_then(|name| Some((name.clone(), theme::source(&name)?)));
+    }
+    let (theme, mistakes) = match (&source.theme, &source.omarchy) {
+        (Some((name, text)), _) => Theme::read(name, text, 0),
+        (None, Some(text)) => Theme::read("Omarchy's", text, 0),
+        (None, None) => Theme::named("annie-light").expect("it is in the program"),
+    };
+    let name = theme.name.clone();
+    wrong.extend(
+        mistakes
+            .iter()
+            .map(|m| format!("{name}.toml, line {}: {}", m.line, m.what)),
+    );
+    let kind = cx.global::<Settings>().kind.over(&theme.kind);
+    let fonts = [&kind.font, &kind.heading_font, &kind.code_font];
+    if fonts.iter().any(|f| f.is_some()) {
+        let known = cx.text_system().all_font_names();
+        let missing = fonts
+            .into_iter()
+            .flatten()
+            .filter(|f| !known.iter().any(|k| k == *f));
+        wrong.extend(missing.map(|font| format!("There is no font {font} on this computer")));
+    }
+    cx.set_global(theme);
+    set_type(cx);
+    wrong
+}
+
+fn set_type(cx: &mut App) {
+    let kind = cx
+        .global::<Settings>()
+        .kind
+        .over(&cx.global::<Theme>().kind);
+    theme::set_type(&kind, cx.global::<Now>().zoom);
+}
+
+fn bind(cx: &mut App) {
+    let bindings = cx.global::<Settings>().bindings();
+    cx.clear_key_bindings();
+    cx.bind_keys(bindings.iter().map(|(when, command, key)| {
+        let place = match when {
+            When::Always => "Annie",
+            When::Reading => "Annie > Reading",
+            When::Editing => "Annie > Editing",
+        };
+        KeyBinding::new(leaked(key), Run(*command), Some(place))
+    }));
+}
+
+/// Looks at a theme without choosing it, or no longer.
+pub fn try_theme(name: Option<String>, cx: &mut App) {
+    cx.global_mut::<Now>().trying = name;
+    let source = cx.global::<Now>().source.clone();
+    apply(source, cx);
+}
+
+/// Another theme than the one annie was started with was chosen since.
+pub fn free_theme(cx: &mut App) {
+    let now = cx.global_mut::<Now>();
+    (now.theme, now.trying) = (None, None);
+}
+
+pub fn zoom(cx: &App) -> f32 {
+    cx.global::<Now>().zoom
+}
+
+pub fn set_zoom(zoom: f32, cx: &mut App) {
+    let zoom = zoom.clamp(0.5, 4.);
+    cx.global_mut::<Now>().zoom = zoom;
+    state::keep_zoom(zoom);
+    set_type(cx);
+}
+
+/// Writes one setting into the file, and leaves the rest of it as it is.
+pub fn write(key: &str, value: &str, cx: &mut App) -> Result<Vec<String>, String> {
+    let path = path().ok_or("There is no folder for the settings")?;
+    let text = match path.exists() {
+        true => file::read(&path)?.0,
+        false => FIRST.to_owned(),
+    };
+    let text = with(&text, key, value);
+    let made = path.parent().map_or(Ok(()), std::fs::create_dir_all);
+    made.map_err(|e| format!("The settings can't be saved: {e}"))?;
+    file::save(&path, &text, false)?;
+    let mut source = cx.global::<Now>().source.clone();
+    source.text = text;
+    Ok(apply(source, cx))
+}
+
+/// The text with a setting in it: in place of the one that is there, or of the example of
+/// it, or at the end of the settings, which is before the keys.
+fn with(text: &str, key: &str, value: &str) -> String {
+    let plain = ["true", "false"].contains(&value) || value.parse::<f32>().is_ok();
+    let new = match plain {
+        true => format!("{key} = {value}"),
+        false => format!("{key} = \"{value}\""),
+    };
+    let mut lines: Vec<&str> = text.lines().collect();
+    let end = lines.iter().position(|l| l.trim().starts_with('['));
+    let end = end.unwrap_or(lines.len());
+    let names = |line: &str, start: &str| {
+        let line = line.trim().strip_prefix(start);
+        line.is_some_and(|l| l.split_once('=').is_some_and(|(k, _)| k.trim() == key))
+    };
+    let own = lines[..end].iter().rposition(|l| names(l, ""));
+    let example = || lines[..end].iter().position(|l| names(l, "# "));
+    match own.or_else(example) {
+        Some(at) => lines[at] = &new,
+        None => {
+            let filled = lines[..end].iter().rposition(|l| !l.trim().is_empty());
+            lines.insert(filled.map_or(0, |at| at + 1), &new);
+        }
+    }
+    lines.join("\n") + "\n"
+}
+
+/// The file as it first is, with an example of each setting.
+pub const FIRST: &str = include_str!("../assets/settings.toml");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mistakes_have_their_line() {
+        let text = "theme = \"nord\"\nautosave = yes\ntext-size = 18 # big\n\nsize = 3\n\
+                    [keys]\nbold = \"ctrl-shift-b\"\nitalic = [\"alt-i\", \"f7\"]\nfly = \"f1\"\n\
+                    save = \"s\"\n[keys.reading]\nscroll-down = \"j\"\n[mouse]\n";
+        let (settings, mistakes) = Settings::read(text);
+        let lines: Vec<usize> = mistakes.iter().map(|m| m.line).collect();
+        assert_eq!(lines, [2, 5, 9, 10, 13]);
+        assert_eq!(settings.theme.as_deref(), Some("nord"));
+        assert_eq!(settings.kind.text_size, Some(18.));
+        let keys = |c| settings.keys_of(c).into_iter().map(|(_, k)| k);
+        assert_eq!(keys(Command::Italic).collect::<Vec<_>>(), ["alt-i", "f7"]);
+        assert_eq!(
+            keys(Command::ScrollDown).collect::<Vec<_>>(),
+            ["ctrl-down", "j"]
+        );
+    }
+
+    #[test]
+    fn a_setting_goes_in_its_place() {
+        let (first, mistakes) = Settings::read(FIRST);
+        assert!(
+            mistakes.is_empty() && first == Settings::default(),
+            "{mistakes:?}"
+        );
+        let text = with(FIRST, "theme", "nord");
+        let text = with(&text, "text-size", "18");
+        let text = with(&text, "theme", "gruvbox");
+        assert_eq!(text.lines().count(), FIRST.lines().count());
+        let (settings, mistakes) = Settings::read(&text);
+        assert!(mistakes.is_empty());
+        assert_eq!(settings.theme.as_deref(), Some("gruvbox"));
+        assert_eq!(
+            with("[keys]\nnew = \"f2\"\n", "wrap", "false"),
+            "wrap = false\n[keys]\nnew = \"f2\"\n"
+        );
+    }
+
+    #[test]
+    fn every_example_is_right() {
+        let mut text = String::new();
+        for line in FIRST.lines() {
+            let example = line
+                .strip_prefix("# ")
+                .filter(|l| l.contains(" = ") || l.starts_with('['));
+            text += example.unwrap_or("");
+            text.push('\n');
+        }
+        assert_eq!(Settings::read(&text).1, []);
+    }
+}
