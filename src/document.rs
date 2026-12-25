@@ -11,7 +11,7 @@ use gpui::{App, AppContext, Context, Entity, EventEmitter, Global, Task, WeakEnt
 use crate::buffer::{Buffer, Edit, Selection};
 use crate::check::{self, Problem};
 use crate::code::{self, Tones};
-use crate::file::{self, Stamp};
+use crate::file::{self, Encoding, Stamp};
 use crate::md::Markdown;
 use crate::settings::Settings;
 use crate::state;
@@ -25,8 +25,8 @@ pub struct Document {
     /// The last version at which links began to mean something else.
     pub refs_moved: usize,
     pub path: Option<PathBuf>,
-    /// The file began with a byte order mark, and gets it back.
-    mark: bool,
+    /// How the file writes its letters.
+    pub encoding: Encoding,
     untitled: usize,
     /// What it is called while it has no file, if that isn't Untitled.
     title: Option<&'static str>,
@@ -55,7 +55,7 @@ pub struct Document {
 
 pub struct Theirs {
     pub text: String,
-    mark: bool,
+    encoding: Encoding,
     stamp: Stamp,
 }
 
@@ -104,7 +104,7 @@ impl Document {
             parsed: Vec::new(),
             refs_moved: 0,
             path,
-            mark: false,
+            encoding: Encoding::default(),
             untitled: 0,
             title: None,
             bookmarks: Vec::new(),
@@ -168,7 +168,7 @@ impl Document {
             return Ok(document);
         }
         let stamp = file::stamp(&path);
-        let (text, mark) = match stamp.is_some() {
+        let (text, encoding) = match stamp.is_some() {
             true => file::read(&path)?,
             false => match path.parent().is_none_or(Path::is_dir) {
                 true => Default::default(),
@@ -182,7 +182,7 @@ impl Document {
         };
         Ok(cx.new(|cx| {
             let mut document = Self::new(text, Some(path), cx);
-            document.mark = mark;
+            document.encoding = encoding;
             document.stamp = stamp;
             if let Some(path) = &document.path {
                 document.bookmarks = state::bookmarks_in(path);
@@ -362,7 +362,7 @@ impl Document {
                 cx.notify();
             }
         }
-        let (text, mark) = (self.buffer.text().to_owned(), self.mark);
+        let (text, encoding) = (self.buffer.text().to_owned(), self.encoding);
         let version = self.buffer.version();
         self.buffer.end_step();
         self.autosave = None;
@@ -371,24 +371,30 @@ impl Document {
         let write = cx.background_executor().spawn(async move {
             let now = file::stamp(&to);
             if now.is_some() && known.is_some_and(|known| known != now) {
-                let (theirs, mark) = file::read(&to)?;
+                let (theirs, encoding) = file::read(&to)?;
                 let stamp = now;
                 return Ok(Err(Theirs {
                     text: theirs,
-                    mark,
+                    encoding,
                     stamp,
                 }));
             }
-            file::save(&to, &text, mark)?;
-            Ok::<_, String>(Ok(file::stamp(&to)))
+            let encoding = file::save(&to, &text, encoding)?;
+            Ok::<_, String>(Ok((file::stamp(&to), encoding)))
         });
         cx.spawn(async move |this, cx| {
             let done = write.await?;
             let done = this.update(cx, |this, cx| {
                 cx.notify();
                 match done {
-                    Ok(stamp) => {
+                    Ok((stamp, went)) => {
                         this.path = Some(path);
+                        if went != encoding {
+                            this.encoding = went;
+                            let name = this.name();
+                            let why = "it has letters that its old encoding doesn't";
+                            cx.emit(Told(format!("{name} is saved as UTF-8 now: {why}")));
+                        }
                         this.stamp = stamp;
                         this.theirs = None;
                         this.keep_bookmarks();
@@ -441,7 +447,14 @@ impl Document {
                     return;
                 }
                 match read {
-                    Some((text, mark)) => this.met(Theirs { text, mark, stamp }, cx),
+                    Some((text, encoding)) => {
+                        let theirs = Theirs {
+                            text,
+                            encoding,
+                            stamp,
+                        };
+                        this.met(theirs, cx)
+                    }
                     None => {
                         this.stamp = None;
                         this.theirs = None;
@@ -461,7 +474,7 @@ impl Document {
     fn met(&mut self, theirs: Theirs, cx: &mut Context<Self>) {
         if theirs.text == self.buffer.text() {
             self.stamp = theirs.stamp;
-            self.mark = theirs.mark;
+            self.encoding = theirs.encoding;
             self.theirs = None;
             self.buffer.mark_saved();
         } else if self.buffer.is_dirty() {
@@ -474,7 +487,7 @@ impl Document {
     fn take(&mut self, theirs: Theirs, cx: &mut Context<Self>) {
         self.become_text(&theirs.text, cx);
         self.stamp = theirs.stamp;
-        self.mark = theirs.mark;
+        self.encoding = theirs.encoding;
         self.buffer.mark_saved();
     }
 

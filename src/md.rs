@@ -57,8 +57,9 @@ pub enum Kind {
     FrontMatter,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Align {
+    #[default]
     None,
     Left,
     Center,

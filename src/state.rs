@@ -36,7 +36,7 @@ fn write(name: &str, text: &str) {
     if let Some(folder) = folder()
         && fs::create_dir_all(&folder).is_ok()
     {
-        let _ = file::save(&folder.join(name), text, false);
+        let _ = file::write(&folder.join(name), text.as_bytes());
     }
 }
 
@@ -288,7 +288,7 @@ pub fn keep_recovery(at: &Path, path: Option<&Path>, text: &str) {
     let path = path.and_then(line).unwrap_or_default();
     let folder = at.parent().unwrap_or(at);
     if fs::create_dir_all(folder).is_ok() {
-        let _ = file::save(at, &format!("{path}\n{text}"), false);
+        let _ = file::write(at, format!("{path}\n{text}").as_bytes());
     }
 }
 

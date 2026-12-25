@@ -384,6 +384,10 @@ impl Workspace {
             self.open_folder(path, window, cx);
             return true;
         }
+        if crate::import::Kind::of(&path).is_some_and(|k| k.is_closed()) && path.is_file() {
+            self.import(vec![path], window, cx);
+            return true;
+        }
         if let Some(here) = self.here(cx).filter(|h| h.path.as_ref() != Some(&path)) {
             self.leave_from(here);
         }
@@ -415,6 +419,79 @@ impl Workspace {
         self.add(self.focused, document, window, cx);
         self.show_again(window, cx);
         true
+    }
+
+    fn ask_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some("Import".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = paths.await;
+            let _ = this.update_in(cx, |this, window, cx| match answer {
+                Ok(Ok(Some(paths))) => this.import(paths, window, cx),
+                Ok(Err(error)) => this.tell(format!("Files can't be chosen: {error}"), cx),
+                _ => {}
+            });
+        })
+        .detach();
+    }
+
+    /// Makes markdown documents of files in other formats, beside them, and opens those.
+    fn import(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        let folder = cx.global::<settings::Settings>().pictures.clone();
+        let work = cx.background_executor().spawn(async move {
+            let one = |path: PathBuf| {
+                let made = crate::import::file(&path, &folder);
+                (path, made)
+            };
+            paths.into_iter().map(one).collect::<Vec<_>>()
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let all = work.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                let mut said = String::new();
+                for (from, made) in all {
+                    match made {
+                        Ok(path) => {
+                            let name = |p: &Path| {
+                                p.file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .into_owned()
+                            };
+                            if said.is_empty() {
+                                said = format!("{} is now {} beside it", name(&from), name(&path));
+                            }
+                            this.open(path, window, cx);
+                        }
+                        Err(error) => said = error,
+                    }
+                }
+                this.tell(said, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn use_utf8(&mut self, cx: &mut Context<Self>) {
+        let document = self.document(cx);
+        let was = document.update(cx, |document, cx| {
+            let was = document.encoding;
+            if was != crate::file::Encoding::Utf8 {
+                document.encoding = crate::file::Encoding::Utf8;
+                document.buffer.mark_unsaved();
+                cx.notify();
+            }
+            was
+        });
+        let said = match was {
+            crate::file::Encoding::Utf8 => "This file is UTF-8 already".to_owned(),
+            was => format!("This file was {}. Saving it writes UTF-8", was.name()),
+        };
+        self.tell(said, cx);
     }
 
     /// Opens the file that a link in a document leads to.
@@ -1596,6 +1673,10 @@ impl Workspace {
             .child(div().flex_1())
             .child(part(place, Some(Command::GoTo)))
             .child(part(ends.into(), None))
+            .child(part(
+                document.encoding.name().into(),
+                (document.encoding != crate::file::Encoding::Utf8).then_some(Command::UseUtf8),
+            ))
             .child(part(editor.words(), Some(Command::Statistics)))
             .into_any_element()
     }
@@ -2088,7 +2169,7 @@ impl Workspace {
         if !path.exists() {
             let folder = path.parent().unwrap_or(&path);
             let made = std::fs::create_dir_all(folder).map_err(|e| e.to_string());
-            let made = made.and_then(|()| crate::file::save(&path, settings::FIRST, false));
+            let made = made.and_then(|()| crate::file::write(&path, settings::FIRST.as_bytes()));
             if let Err(error) = made {
                 return self.tell(error, cx);
             }
@@ -2216,6 +2297,8 @@ impl Workspace {
             NewWindow => cx.defer(windows::new),
             Open => self.ask_open(false, window, cx),
             OpenFolder => self.ask_open(true, window, cx),
+            Import => self.ask_import(window, cx),
+            UseUtf8 => self.use_utf8(cx),
             Recent => self.pick_recent(window, cx),
             OpenNamed => self.open_named(window, cx),
             Find | Replace => self.ask_find(command == Replace, window, cx),

@@ -125,7 +125,10 @@ pub fn write(doc: &Doc, theme: &Theme, decode: Decode, link: &dyn Fn(&str) -> St
         let body = std::mem::take(&mut page.out);
         files.push((
             "notes".into(),
-            framed("Notes", &format!("<h2>Notes</h2>\n{body}")),
+            framed(
+                "Notes",
+                &format!("<section epub:type=\"endnotes\">\n<h2>Notes</h2>\n{body}</section>\n"),
+            ),
             false,
         ));
     }

@@ -636,6 +636,7 @@ impl<'a> Unzip<'a> {
         Some(Unzip { data, files })
     }
 
+    #[cfg(test)]
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.files.iter().map(|f| f.0.as_str())
     }

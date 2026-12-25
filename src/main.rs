@@ -20,12 +20,12 @@ mod field;
 mod file;
 mod files;
 mod find;
-#[allow(dead_code)]
 mod flate;
 mod font;
 mod help;
 #[allow(dead_code)] // the export will use all of it
 mod html;
+mod import;
 mod markup;
 mod md;
 mod menu;

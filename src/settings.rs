@@ -509,7 +509,7 @@ pub fn write(key: &str, value: &str, cx: &mut App) -> Result<Vec<String>, String
     let text = with(&text, key, value);
     let made = path.parent().map_or(Ok(()), std::fs::create_dir_all);
     made.map_err(|e| format!("The settings can't be saved: {e}"))?;
-    file::save(&path, &text, false)?;
+    file::write(&path, text.as_bytes())?;
     let mut source = cx.global::<Now>().source.clone();
     source.text = text;
     Ok(apply(source, cx))

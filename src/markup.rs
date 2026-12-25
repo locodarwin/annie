@@ -162,7 +162,6 @@ pub fn html(text: &str) -> Vec<Node> {
     read(text, true)
 }
 
-#[cfg(test)]
 pub fn xml(text: &str) -> Vec<Node> {
     read(text, false)
 }

@@ -1651,6 +1651,7 @@ impl Editor {
             text.push('\n');
         }
         self.line_copied = whole.then(|| text.clone());
+        crate::clip::own(&text);
         cx.write_to_clipboard(ClipboardItem::new_string(text));
         if cut {
             self.replace(range, "", false, window, cx);
@@ -1838,6 +1839,7 @@ impl Editor {
             Paste => {
                 if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text())
                     && !self.paste_address(&text, window, cx)
+                    && !self.paste_page(&text, window, cx)
                 {
                     self.paste(&text, window, cx);
                 }

@@ -9,24 +9,39 @@ use std::rc::Rc;
 use crate::diagram::{Drawing, Measure};
 use crate::md::Align;
 
+mod from_docx;
+mod from_epub;
 mod from_html;
 mod from_md;
+mod from_odt;
+mod from_rtf;
+mod from_text;
+mod from_wiki;
 mod media;
 mod to_docx;
 mod to_epub;
 mod to_html;
+mod to_md;
 mod to_odt;
 mod to_pages;
 mod to_rtf;
 mod to_text;
 
+pub use from_docx::read as from_docx;
+pub use from_epub::read as from_epub;
+pub use from_html::page as from_html;
 pub use from_md::read as from_md;
+pub use from_odt::read as from_odt;
+pub use from_rtf::read as from_rtf;
+pub use from_text::{csv as from_csv, plain as from_text, sheet as from_sheet};
+pub use from_wiki::{Wiki, read as from_wiki};
 #[cfg(all(test, windows))]
 pub use media::png;
 pub use media::{Decode, Media, pixels};
 pub use to_docx::write as to_docx;
 pub use to_epub::write as to_epub;
 pub use to_html::{Wish, write as to_html};
+pub use to_md::write as to_md;
 pub use to_odt::write as to_odt;
 pub use to_pages::{Setting, write as to_pages};
 pub use to_rtf::write as to_rtf;
@@ -279,6 +294,316 @@ fn tidy(runs: Vec<Run>) -> Vec<Run> {
         }
     }
     out
+}
+
+/// A paragraph of a list, as formats say it that have no lists in lists.
+#[derive(Debug, Default)]
+struct Entry {
+    level: usize,
+    start: Option<u64>,
+    task: Option<bool>,
+    blocks: Vec<Block>,
+}
+
+/// Lists in lists, from paragraphs that only say how deep they are.
+fn nested(entries: Vec<Entry>) -> Vec<Block> {
+    let mut out: Vec<List> = Vec::new();
+    let mut entries = entries.into_iter().peekable();
+    let base = entries.peek().map_or(0, |e| e.level);
+    while let Some(entry) = entries.next() {
+        let mut blocks = entry.blocks;
+        let mut under = Vec::new();
+        while let Some(next) = entries.next_if(|next| next.level > base) {
+            under.push(next);
+        }
+        if !under.is_empty() {
+            blocks.extend(nested(under));
+        }
+        let item = Item {
+            task: entry.task,
+            blocks,
+        };
+        match out.last_mut() {
+            Some(list) if list.start.is_some() == entry.start.is_some() => list.items.push(item),
+            _ => out.push(List {
+                start: entry.start,
+                tight: true,
+                items: vec![item],
+            }),
+        }
+    }
+    for list in &mut out {
+        let single = |item: &Item| {
+            let words = |b: &&Block| !matches!(b, Block::List(_));
+            item.blocks.iter().filter(words).count() < 2
+        };
+        list.tight = list.items.iter().all(single);
+    }
+    out.into_iter().map(Block::List).collect()
+}
+
+/// What a paragraph of a word processor's document is, there being no more than those.
+enum Said {
+    Block(Block),
+    Item(Entry),
+    /// It belongs to the list's item before it, if there is one.
+    More(Block),
+    /// A line of code.
+    Code(String),
+    Quote(Box<Said>),
+}
+
+/// Puts paragraphs together that make up one thing.
+#[derive(Default)]
+struct Gather {
+    out: Vec<Block>,
+    entries: Vec<Entry>,
+    code: Vec<String>,
+    quote: Option<Box<Gather>>,
+}
+
+impl Gather {
+    fn put(&mut self, said: Said) {
+        let more = matches!(said, Said::More(_));
+        if !matches!(said, Said::Code(_)) && !self.code.is_empty() {
+            let code = Block::Code(String::new(), std::mem::take(&mut self.code).join("\n"));
+            self.out.push(code);
+        }
+        // A callout's name begins another one.
+        let begins = match &said {
+            Said::Quote(said) => match &**said {
+                Said::Block(Block::Paragraph(runs)) => titled(runs).is_some(),
+                _ => false,
+            },
+            _ => true,
+        };
+        if begins && let Some(quote) = self.quote.take() {
+            let quote = quote.done();
+            self.out
+                .push(callout_of(&quote).unwrap_or(Block::Quote(quote)));
+        }
+        // Boxes to tick are often no list, but paragraphs that begin with one.
+        let said = match said {
+            Said::Block(Block::Paragraph(mut runs)) | Said::More(Block::Paragraph(mut runs)) => {
+                match ticked(&mut runs) {
+                    Some(on) => Said::Item(Entry {
+                        level: 0,
+                        start: None,
+                        task: Some(on),
+                        blocks: vec![Block::Paragraph(runs)],
+                    }),
+                    None if more => Said::More(Block::Paragraph(runs)),
+                    None => Said::Block(Block::Paragraph(runs)),
+                }
+            }
+            said => said,
+        };
+        if !matches!(said, Said::Item(_) | Said::More(_)) && !self.entries.is_empty() {
+            self.out.extend(nested(std::mem::take(&mut self.entries)));
+        }
+        match said {
+            Said::Item(entry) => self.entries.push(entry),
+            Said::More(block) => match self.entries.last_mut() {
+                Some(entry) => entry.blocks.push(block),
+                None => self.out.push(block),
+            },
+            Said::Code(line) => self.code.push(line),
+            Said::Quote(said) => self.quote.get_or_insert_default().put(*said),
+            Said::Block(block) => self.out.push(block),
+        }
+    }
+
+    fn done(mut self) -> Vec<Block> {
+        // Ends whatever is still going on.
+        self.put(Said::Block(Block::Rule));
+        self.out.pop();
+        self.out
+    }
+}
+
+/// Makes lists of paragraphs that begin with a box to tick.
+pub fn boxes(blocks: &mut Vec<Block>) {
+    let mut gather = Gather::default();
+    blocks.drain(..).for_each(|b| gather.put(Said::Block(b)));
+    *blocks = gather.done();
+}
+
+/// Runs without the space around them, and without breaks at the end.
+fn trimmed(runs: Vec<Run>) -> Vec<Run> {
+    let mut runs = tidy(runs);
+    let empty = |run: &Run| match &run.what {
+        What::Text(text) => text.trim().is_empty(),
+        what => *what == What::Break,
+    };
+    while runs.last().is_some_and(empty) {
+        runs.pop();
+    }
+    let first = runs.iter().position(|r| !empty(r)).unwrap_or(0);
+    runs.drain(..first);
+    if let Some(What::Text(text)) = runs.first_mut().map(|r| &mut r.what) {
+        *text = text.trim_start().to_owned();
+    }
+    if let Some(What::Text(text)) = runs.last_mut().map(|r| &mut r.what) {
+        text.truncate(text.trim_end().len());
+    }
+    runs
+}
+
+/// Takes the bold away that all of it has, as headings and headers of tables do.
+fn unbold(runs: &mut [Run]) {
+    let bold = |r: &Run| r.style.bold || matches!(&r.what, What::Text(t) if t.trim().is_empty());
+    if runs.iter().all(bold) {
+        runs.iter_mut().for_each(|r| r.style.bold = false);
+    }
+}
+
+/// Does something to every run there is.
+pub fn every(blocks: &mut [Block], run: &mut dyn FnMut(&mut Run)) {
+    for block in blocks {
+        match block {
+            Block::Paragraph(runs) | Block::Heading(_, runs) => runs.iter_mut().for_each(&mut *run),
+            Block::Quote(inside) | Block::Middle(inside) => every(inside, run),
+            Block::Callout(_, title, inside) => {
+                title.iter_mut().for_each(&mut *run);
+                every(inside, run);
+            }
+            Block::List(list) => {
+                for item in &mut list.items {
+                    every(&mut item.blocks, run);
+                }
+            }
+            Block::Table(table) => {
+                let cells = table.rows.iter_mut().flatten().flatten();
+                cells.for_each(&mut *run);
+            }
+            Block::Rule | Block::Code(..) | Block::Diagram(..) => {}
+        }
+    }
+}
+
+/// Whether a font is one that code is set in.
+fn is_mono(font: &str) -> bool {
+    let font = font.to_lowercase();
+    let names = [
+        "mono",
+        "courier",
+        "consolas",
+        "menlo",
+        "monaco",
+        "fira code",
+        "source code",
+        "cascadia",
+        "lucida console",
+        "inconsolata",
+        "terminal",
+        "fixedsys",
+    ];
+    names.iter().any(|n| font.contains(n))
+}
+
+/// Takes a box from the beginning of a list's item, and says whether it is ticked.
+fn ticked(runs: &mut [Run]) -> Option<bool> {
+    let Some(What::Text(text)) = runs.first_mut().map(|r| &mut r.what) else {
+        return None;
+    };
+    let mut signs = [("☐", false), ("☑", true), ("☒", true), ("✓", true)].into_iter();
+    let (sign, on) = signs.find(|(sign, _)| text.starts_with(sign))?;
+    *text = text[sign.len()..].trim_start().to_owned();
+    // The space after it can be a piece of its own.
+    if text.is_empty()
+        && let Some(What::Text(next)) = runs.get_mut(1).map(|r| &mut r.what)
+    {
+        *next = next.trim_start().to_owned();
+    }
+    Some(on)
+}
+
+/// Adds what is in a cell to a row, as one line.
+fn put_cell(
+    table: &mut Table,
+    row: &mut Vec<Vec<Run>>,
+    blocks: &[Block],
+    align: Align,
+    wide: usize,
+) {
+    let mut runs = Vec::new();
+    for (i, block) in blocks.iter().enumerate() {
+        if i > 0 {
+            runs.push(Run {
+                what: What::Break,
+                style: Style::default(),
+                link: None,
+            });
+        }
+        from_html::lined(block.clone(), &mut runs);
+    }
+    let mut runs = trimmed(runs);
+    if table.rows.is_empty() {
+        unbold(&mut runs);
+    }
+    row.push(tidy(runs));
+    for _ in 1..wide.min(60) {
+        row.push(Vec::new());
+    }
+    // The header is often centered over what isn't.
+    match table.rows.len() {
+        0 => table.aligns.push(align),
+        1 => {
+            if let Some(first) = table.aligns.get_mut(row.len() - wide.clamp(1, 60)) {
+                *first = align;
+            }
+        }
+        _ => {}
+    }
+    while table.aligns.len() < row.len() {
+        table.aligns.push(Align::None);
+    }
+}
+
+/// A table, or what is in it if it is only a frame around that. `only` is what its last
+/// cell has.
+fn table_of(mut table: Table, only: Vec<Block>) -> Option<Block> {
+    let columns = table.aligns.len();
+    let cells = table.rows.iter_mut();
+    cells.for_each(|r| r.resize(columns, Vec::new()));
+    match (columns, table.rows.len()) {
+        (0, _) | (_, 0) => None,
+        (1, 1) if only.is_empty() => None,
+        (1, 1) if matches!(only[..], [Block::Code(..)]) => only.into_iter().next(),
+        (1, 1) => Some(callout_of(&only).unwrap_or(Block::Quote(only))),
+        _ => Some(Block::Table(table)),
+    }
+}
+
+/// A frame that begins with a callout's name in bold is one, as annie writes them.
+fn callout_of(blocks: &[Block]) -> Option<Block> {
+    let [Block::Paragraph(title), rest @ ..] = blocks else {
+        return None;
+    };
+    Some(Block::Callout(titled(title)?, title.clone(), rest.to_vec()))
+}
+
+fn titled(title: &[Run]) -> Option<crate::page::Callout> {
+    let name = words(title);
+    let mut all = crate::page::Callout::ALL.into_iter();
+    all.find(|c| c.name().eq_ignore_ascii_case(name.trim()))
+        .filter(|_| title.iter().all(|r| r.style.bold))
+}
+
+/// What the address of a picture begins with that came inside of a document.
+pub const KEPT: &str = "kept:";
+
+/// Makes links within a document lead to its headings, by the names that it has for them,
+/// and drops those that lead nowhere.
+pub fn relink(doc: &mut Doc, names: &HashMap<String, String>) {
+    let mut link = |run: &mut Run| {
+        if let Some(name) = run.link.as_deref().and_then(|l| l.strip_prefix('#')) {
+            let to = names.get(name).map(|words| crate::md::anchor(words));
+            run.link = to.map(|to| Rc::from(format!("#{to}")));
+        }
+    };
+    every(&mut doc.blocks, &mut link);
+    doc.notes.iter_mut().for_each(|n| every(n, &mut link));
 }
 
 /// The paper that a document is made for, in points.

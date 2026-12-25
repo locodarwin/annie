@@ -342,6 +342,72 @@ impl Editor {
         true
     }
 
+    /// Whether something is pasted as it is, wherever it comes from.
+    fn takes_text(&self, text: &str, cx: &gpui::App) -> bool {
+        let raw = matches!(
+            self.kind(self.selection.range().start, cx),
+            Some(Kind::Code { .. } | Kind::Html | Kind::FrontMatter)
+        );
+        raw || crate::clip::is_own(text)
+            || self.document.read(cx).language().is_some()
+            || self.for_cell(text, cx).is_some()
+    }
+
+    /// Pastes what comes from a page or a word processor as markdown, once the program it is
+    /// from has said what it is. False if it is to be pasted as it is.
+    pub(super) fn paste_page(
+        &mut self,
+        text: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.takes_text(text, cx) {
+            return false;
+        }
+        let path = self.document.read(cx).path.clone();
+        let folder = cx.global::<crate::settings::Settings>().pictures.clone();
+        let text = text.to_owned();
+        let made = crate::sys::aside(move || {
+            let made = crate::clip::html()
+                .and_then(|html| crate::import::pasted(&html, &text, path.as_deref(), &folder));
+            (made.or_else(|| crate::import::sheet(&text)), text)
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let (made, text) = made.await;
+            let _ = this.update_in(cx, |this, window, cx| match made {
+                Some(made) => this.put_blocks(&made, window, cx),
+                None => this.paste(&text, window, cx),
+            });
+        })
+        .detach();
+        true
+    }
+
+    /// Puts markdown in place of the selection, with room around it if it is more than words.
+    fn put_blocks(&mut self, made: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let range = self.selection.range();
+        let text = self.document.read(cx).buffer.text();
+        let blocks = made.contains("\n\n")
+            || made.starts_with(['#', '|', '>', '-', '`'])
+            || made.starts_with("1. ");
+        let mut out = made.to_owned();
+        if blocks {
+            let gap = |breaks: usize| "\n".repeat(2usize.saturating_sub(breaks));
+            let count = |s: &str| s.matches('\n').count();
+            let before = &text[..range.start];
+            let after = &text[range.end..];
+            let lead = &before[before.trim_end_matches([' ', '\n', '\r']).len()..];
+            let tail = &after[..after.len() - after.trim_start_matches([' ', '\n', '\r']).len()];
+            if lead.len() < before.len() {
+                out.insert_str(0, &gap(count(lead)));
+            }
+            if tail.len() < after.len() {
+                out += &gap(count(tail));
+            }
+        }
+        self.paste(&out, window, cx);
+    }
+
     /// Whether the selection has these marks around it, or in it at its ends.
     fn is_marked(&self, mark: &str, cx: &gpui::App) -> bool {
         let text = self.document.read(cx).buffer.text();

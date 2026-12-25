@@ -474,9 +474,12 @@ impl<'a> Page<'a> {
                     1 => format!("use-{number}"),
                     n => format!("use-{number}-{n}"),
                 };
-                let file = if self.wish.book { "notes.xhtml" } else { "" };
+                let (file, kind) = match self.wish.book {
+                    true => ("notes.xhtml", " epub:type=\"noteref\""),
+                    false => ("", ""),
+                };
                 self.put(&format!(
-                    "<sup><a href=\"{file}#note-{number}\" id=\"{id}\">{number}</a></sup>"
+                    "<sup><a href=\"{file}#note-{number}\" id=\"{id}\"{kind}>{number}</a></sup>"
                 ));
             }
             What::Picture(picture) => self.picture(picture),
