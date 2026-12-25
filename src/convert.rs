@@ -16,15 +16,19 @@ mod to_docx;
 mod to_epub;
 mod to_html;
 mod to_odt;
+mod to_pages;
 mod to_rtf;
 mod to_text;
 
 pub use from_md::read as from_md;
+#[cfg(all(test, windows))]
+pub use media::png;
 pub use media::{Decode, Media, pixels};
 pub use to_docx::write as to_docx;
 pub use to_epub::write as to_epub;
 pub use to_html::{Wish, write as to_html};
 pub use to_odt::write as to_odt;
+pub use to_pages::{Setting, write as to_pages};
 pub use to_rtf::write as to_rtf;
 pub use to_text::write as to_text;
 
@@ -229,7 +233,7 @@ fn escaped(text: &str) -> String {
 }
 
 /// Now, as documents say when they were made.
-fn when() -> String {
+pub fn when() -> String {
     let seconds = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
     let (year, month, day) = crate::diagram::date((seconds / 86_400) as i64);
     let (hour, minute, second) = (seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
@@ -365,9 +369,22 @@ mod tests {
             for format in Format::ALL {
                 let job = Job {
                     format,
-                    sheet: Sheet::default(),
+                    sheet: {
+                        let mut sheet = Sheet::default();
+                        let set = std::env::var("ANNIE_SHEET").unwrap_or_default();
+                        for line in set.split(',').filter_map(|l| l.split_once('=')) {
+                            sheet.read(line.0, line.1).unwrap().unwrap();
+                        }
+                        sheet
+                    },
                     theme: Theme::named(theme).unwrap().0,
-                    kind: Default::default(),
+                    kind: {
+                        let mut kind = crate::theme::Type::default();
+                        if let Ok(font) = std::env::var("ANNIE_FONT_NAME") {
+                            kind.read("font", &font).unwrap().unwrap();
+                        }
+                        kind
+                    },
                     home: path.parent().unwrap().into(),
                     renderer: gpui::SvgRenderer::new(std::sync::Arc::new(())),
                 };

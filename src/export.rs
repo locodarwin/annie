@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use gpui::SvgRenderer;
 
 use crate::commands::Command;
-use crate::convert::{self, Around, Media, Office, Paper, Wish};
+use crate::convert::{self, Around, Decode, Doc, Media, Office, Paper, Setting, Wish};
+use crate::pdf::{self, About, Print};
 use crate::theme::{Theme, Type};
 use crate::{file, files, font};
 
@@ -15,6 +16,7 @@ pub use window::{Event, Exporter};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Format {
+    Pdf,
     Docx,
     Odt,
     Rtf,
@@ -25,7 +27,8 @@ pub enum Format {
 }
 
 impl Format {
-    pub const ALL: [Format; 7] = [
+    pub const ALL: [Format; 8] = [
+        Format::Pdf,
         Format::Docx,
         Format::Odt,
         Format::Rtf,
@@ -37,18 +40,20 @@ impl Format {
 
     pub fn title(self) -> &'static str {
         match self {
+            Format::Pdf => "PDF",
             Format::Docx => "Word",
             Format::Odt => "OpenDocument",
             Format::Rtf => "Rich text",
             Format::Epub => "EPUB",
             Format::Html => "HTML",
-            Format::Plain => "HTML without styles",
+            Format::Plain => "Bare HTML",
             Format::Text => "Plain text",
         }
     }
 
     fn said(self) -> &'static str {
         match self {
+            Format::Pdf => "Pages that look the same everywhere, to send or to print.",
             Format::Docx => "For Word and Google Docs, with real headings, lists and footnotes.",
             Format::Odt => "For LibreOffice and others that open OpenDocument files.",
             Format::Rtf => "For any word processor, however old.",
@@ -61,6 +66,7 @@ impl Format {
 
     pub fn ending(self) -> &'static str {
         match self {
+            Format::Pdf => "pdf",
             Format::Docx => "docx",
             Format::Odt => "odt",
             Format::Rtf => "rtf",
@@ -72,6 +78,7 @@ impl Format {
 
     pub fn of(command: Command) -> Option<Format> {
         Some(match command {
+            Command::ExportPdf => Format::Pdf,
             Command::ExportDocx => Format::Docx,
             Command::ExportOdt => Format::Odt,
             Command::ExportRtf => Format::Rtf,
@@ -85,7 +92,7 @@ impl Format {
 
     /// Whether it has pages of some size.
     fn has_paper(self) -> bool {
-        matches!(self, Format::Docx | Format::Odt | Format::Rtf)
+        matches!(self, Format::Pdf | Format::Docx | Format::Odt | Format::Rtf)
     }
 }
 
@@ -110,6 +117,13 @@ pub struct Sheet {
     pub paper: &'static str,
     pub landscape: bool,
     pub margins: &'static str,
+    /// The number of each page at its foot, the title over the pages, a page of contents,
+    /// and the headings for a reader to show beside the pages.
+    pub numbers: bool,
+    pub header: bool,
+    pub contents: bool,
+    pub bookmarks: bool,
+    pub pdf_theme: String,
     /// The theme for web pages: `current` for the one on the screen, or a theme's name.
     pub html_theme: String,
 }
@@ -125,6 +139,11 @@ impl Default for Sheet {
             },
             landscape: false,
             margins: "normal",
+            numbers: true,
+            header: false,
+            contents: false,
+            bookmarks: true,
+            pdf_theme: "paper".into(),
             html_theme: "current".into(),
         }
     }
@@ -138,23 +157,21 @@ impl Sheet {
             let found = names.iter().find(|n| **n == value).copied();
             found.ok_or_else(|| format!("{key} is one of {}", names.join(", ")))
         };
+        let yes = || value.parse().map_err(|_| format!("{key} is true or false"));
+        let theme = || match value == "current" || crate::theme::source(value).is_some() {
+            true => Ok(value.to_owned()),
+            false => Err(format!("there is no theme {value}")),
+        };
         Some(match key {
             "paper" => named(SIZES.iter().map(|s| s.0).collect()).map(|p| self.paper = p),
             "margins" => named(MARGINS.iter().map(|m| m.0).collect()).map(|m| self.margins = m),
-            "landscape" => match value.parse() {
-                Ok(on) => {
-                    self.landscape = on;
-                    Ok(())
-                }
-                Err(_) => Err(format!("{key} is true or false")),
-            },
-            "html-theme" => match value == "current" || crate::theme::source(value).is_some() {
-                true => {
-                    self.html_theme = value.to_owned();
-                    Ok(())
-                }
-                false => Err(format!("there is no theme {value}")),
-            },
+            "landscape" => yes().map(|on| self.landscape = on),
+            "page-numbers" => yes().map(|on| self.numbers = on),
+            "page-header" => yes().map(|on| self.header = on),
+            "pdf-contents" => yes().map(|on| self.contents = on),
+            "pdf-bookmarks" => yes().map(|on| self.bookmarks = on),
+            "pdf-theme" => theme().map(|t| self.pdf_theme = t),
+            "html-theme" => theme().map(|t| self.html_theme = t),
             _ => return None,
         })
     }
@@ -176,6 +193,8 @@ impl Sheet {
         }
     }
 }
+
+type Link<'a> = &'a dyn Fn(&str) -> String;
 
 /// Everything that making a file takes, so that it can be done away from the window.
 #[derive(Clone)]
@@ -201,12 +220,27 @@ impl Job {
         theme
     }
 
-    /// The file for a text. `path` is where the text is from, for its pictures; links to
-    /// the documents in `along` lead to what those become.
-    pub fn make(&self, text: &str, path: Option<&Path>, along: &[PathBuf]) -> Vec<u8> {
-        if self.format == Format::Plain {
-            return crate::html::plain(text).into_bytes();
-        }
+    fn pages(&self, doc: &Doc, paper: Paper, decode: Decode, link: Link) -> Print {
+        let setting = Setting {
+            paper,
+            theme: &self.theme(&self.sheet.pdf_theme),
+            decode,
+            link,
+            numbers: self.sheet.numbers,
+            header: self.sheet.header,
+            contents: self.sheet.contents,
+        };
+        convert::to_pages(doc, &setting)
+    }
+
+    /// Reads a text as a document, for what is made of it.
+    fn read<T>(
+        &self,
+        text: &str,
+        path: Option<&Path>,
+        along: &[PathBuf],
+        what: impl FnOnce(&Doc, Decode, Link) -> T,
+    ) -> T {
         let faces = [font::own(0), font::own(2)];
         let measure = |text: &str, size: f32, bold: bool| faces[bold as usize].wide(text, size);
         let around = Around::new(path, &self.home, &measure);
@@ -228,28 +262,74 @@ impl Job {
             let image = media.image()?.to_image_data(self.renderer.clone()).ok()?;
             convert::pixels(&image)
         };
+        what(&doc, &decode, &link)
+    }
+
+    /// The pages of a text on some paper, for a printer.
+    #[cfg(windows)]
+    pub fn paged<T>(
+        &self,
+        text: &str,
+        path: Option<&Path>,
+        paper: Paper,
+        what: impl FnOnce(&Print, Decode) -> T,
+    ) -> T {
+        self.read(text, path, &[], |doc, decode, link| {
+            what(&self.pages(doc, paper, decode, link), decode)
+        })
+    }
+
+    /// The file for a text. `path` is where the text is from, for its pictures; links to
+    /// the documents in `along` lead to what those become.
+    pub fn make(&self, text: &str, path: Option<&Path>, along: &[PathBuf]) -> Vec<u8> {
+        if self.format == Format::Plain {
+            return crate::html::plain(text).into_bytes();
+        }
+        self.read(text, path, along, |doc, decode, link| {
+            self.write(doc, decode, link)
+        })
+    }
+
+    fn write(&self, doc: &Doc, decode: Decode, link: Link) -> Vec<u8> {
         let paper = self.theme("paper");
         let office = Office {
             paper: self.sheet.size(),
             theme: &paper,
-            decode: &decode,
-            link: &link,
+            decode,
+            link,
         };
         match self.format {
-            Format::Docx => convert::to_docx(&doc, &office),
-            Format::Odt => convert::to_odt(&doc, &office),
-            Format::Rtf => convert::to_rtf(&doc, &office),
-            Format::Epub => convert::to_epub(&doc, &paper, &decode, &link),
-            Format::Text => convert::to_text(&doc).into_bytes(),
+            Format::Pdf => {
+                let print = self.pages(doc, office.paper, decode, link);
+                let field = |name: &str| {
+                    let found = doc.fields.iter().find(|f| f.0 == name);
+                    found.map_or("", |f| f.1.as_str())
+                };
+                let about = About {
+                    title: &doc.title,
+                    author: field("author"),
+                    language: match field("lang") {
+                        "" => "en",
+                        language => language,
+                    },
+                    bookmarks: self.sheet.bookmarks,
+                };
+                pdf::write(&print, &about, decode)
+            }
+            Format::Docx => convert::to_docx(doc, &office),
+            Format::Odt => convert::to_odt(doc, &office),
+            Format::Rtf => convert::to_rtf(doc, &office),
+            Format::Epub => convert::to_epub(doc, &paper, decode, link),
+            Format::Text => convert::to_text(doc).into_bytes(),
             Format::Html | Format::Plain => {
                 let wish = Wish {
                     theme: &self.theme(&self.sheet.html_theme),
                     whole: true,
                     place: &|_| String::new(),
-                    link: &link,
+                    link,
                     book: false,
                 };
-                convert::to_html(&doc, &wish).into_bytes()
+                convert::to_html(doc, &wish).into_bytes()
             }
         }
     }

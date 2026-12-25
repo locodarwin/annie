@@ -54,6 +54,8 @@ commands! {
     }
     Export {
         Export "export" "Export…" ["ctrl-alt-e"]
+        Print "print" "Print…" ["ctrl-alt-p"]
+        ExportPdf "export-pdf" "Export as PDF…" []
         ExportDocx "export-docx" "Export as Word…" []
         ExportOdt "export-odt" "Export as OpenDocument…" []
         ExportRtf "export-rtf" "Export as rich text…" []
@@ -67,6 +69,9 @@ commands! {
         Redo "redo" "Redo" ["ctrl-shift-z", "ctrl-y"]
         Cut "cut" "Cut" ["ctrl-x", "shift-delete"]
         Copy "copy" "Copy" ["ctrl-c", "ctrl-insert"]
+        CopyFormatted "copy-formatted" "Copy with formatting" ["ctrl-shift-c"]
+        CopyText "copy-text" "Copy as plain text" []
+        CopyMarkdown "copy-markdown" "Copy as markdown" []
         Paste "paste" "Paste" ["ctrl-v", "shift-insert"]
         PastePlain "paste-plain" "Paste as plain text" ["ctrl-shift-v"]
         Find "find" "Find" ["ctrl-f"]
@@ -227,7 +232,7 @@ commands! {
 pub const BEGINS: &[Command] = {
     use Command::*;
     &[
-        Save, Close, Settings, Quit, ExportDocx, Cut, Find, SelectAll, Link, Paragraph, BulletList,
+        Save, Close, Settings, Quit, ExportPdf, Cut, Find, SelectAll, Link, Paragraph, BulletList,
         Rule, Tick, RowAbove, ColumnLeft, AlignLeft, TidyTable, Files, Fold, FocusMode, WordCount,
         ZoomIn, Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab, SplitRight, SelectLeft,
     ]

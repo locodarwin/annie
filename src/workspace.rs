@@ -184,7 +184,7 @@ impl Workspace {
             slides: None,
             dialog: None,
             exporter: None,
-            format: Format::Docx,
+            format: Format::Pdf,
             menu: None,
             picker: None,
             notice: None,
@@ -1506,10 +1506,15 @@ impl Workspace {
             }));
             items.push(None);
         }
+        let copies = all(&[CopyFormatted, CopyText, CopyMarkdown]);
         if reading {
-            items.extend(all(&[Copy, SelectAll]));
+            items.extend(all(&[Copy]));
+            items.push(menu::sub("Copy as", copies));
+            items.extend(all(&[SelectAll]));
         } else {
-            items.extend(all(&[Cut, Copy, Paste, PastePlain, SelectAll]));
+            items.extend(all(&[Cut, Copy]));
+            items.push(menu::sub("Copy as", copies));
+            items.extend(all(&[Paste, PastePlain, SelectAll]));
             if page.in_table(cx) {
                 let mut row = all(&[RowAbove, RowBelow, MoveRowUp, MoveRowDown, RemoveRow]);
                 let mut column = all(&[ColumnLeft, ColumnRight, MoveColumnLeft, MoveColumnRight]);
@@ -1715,18 +1720,102 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Asks where to, and makes a file of the document, or of every one in the folder.
-    fn export(&mut self, format: Format, whole: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.format = format;
+    fn job(&self, format: Format, cx: &App) -> Job {
         let settings = cx.global::<settings::Settings>();
-        let job = Job {
+        Job {
             format,
             sheet: settings.sheet.clone(),
             theme: cx.global::<Theme>().clone(),
             kind: settings.kind.clone(),
             home: self.folder(cx),
             renderer: cx.svg_renderer(),
+        }
+    }
+
+    /// Copies what is selected, or all of the page if nothing is.
+    fn copy_as(&mut self, command: Command, cx: &mut Context<Self>) {
+        let job = self.job(Format::Text, cx);
+        let editor = self.editor().read(cx);
+        let range = editor.selection.range();
+        let document = editor.document.read(cx);
+        let (path, text) = (document.path.clone(), document.buffer.text());
+        let what = if range.is_empty() {
+            "The page"
+        } else {
+            "The selection"
         };
+        let text = match range.is_empty() {
+            true => text.to_owned(),
+            false => text[range].to_owned(),
+        };
+        if command == Command::CopyMarkdown {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+            return self.tell(format!("{what} is copied as markdown"), cx);
+        }
+        let owner = crate::print::front();
+        let made = crate::sys::aside(move || {
+            let plain = String::from_utf8(job.make(&text, path.as_deref(), &[]));
+            let plain = plain.unwrap_or_default();
+            if command == Command::CopyText {
+                return (plain, String::new(), Ok(()));
+            }
+            let folder = path.as_deref().and_then(Path::parent);
+            let html = crate::html::placed(&crate::html::plain(&text), folder);
+            let done = match cfg!(unix) {
+                true => crate::clip::formatted(&html, &plain, owner),
+                false => Ok(()),
+            };
+            (plain, html, done)
+        });
+        cx.spawn(async move |this, cx| {
+            let (plain, html, mut done) = made.await;
+            let _ = this.update(cx, |this, cx| {
+                let how = match command {
+                    Command::CopyText => {
+                        cx.write_to_clipboard(ClipboardItem::new_string(plain));
+                        "as plain text"
+                    }
+                    _ => {
+                        if cfg!(windows) {
+                            done = crate::clip::formatted(&html, &plain, owner);
+                        }
+                        "with its formatting"
+                    }
+                };
+                match done {
+                    Ok(()) => this.tell(format!("{what} is copied {how}"), cx),
+                    Err(error) => this.tell(error, cx),
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn print(&mut self, cx: &mut Context<Self>) {
+        let job = self.job(Format::Pdf, cx);
+        let document = self.document(cx).read(cx);
+        let (path, text) = (document.path.clone(), document.buffer.text().to_owned());
+        let (title, owner) = (document.name(), crate::print::front());
+        // The system's window can wait for its answer as long as it likes, so not among
+        // the threads that other work is done on.
+        let answer = crate::sys::aside(move || {
+            crate::print::print(&job, &title, &text, path.as_deref(), owner)
+        });
+        cx.spawn(async move |this, cx| {
+            let said = match answer.await {
+                Ok(true) => "Given to the printer".to_owned(),
+                Ok(false) => return,
+                Err(error) => error,
+            };
+            let _ = this.update(cx, |this, cx| this.tell(said, cx));
+        })
+        .detach();
+    }
+
+    /// Asks where to, and makes a file of the document, or of every one in the folder.
+    fn export(&mut self, format: Format, whole: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.format = format;
+        let job = self.job(format, cx);
         if whole {
             return self.export_folder(job, window, cx);
         }
@@ -2192,8 +2281,10 @@ impl Workspace {
                 .save(self.document(cx), command == SaveAs, window, cx)
                 .detach(),
             Export => self.ask_export(window, cx),
-            ExportDocx | ExportOdt | ExportRtf | ExportEpub | ExportHtml | ExportPlain
-            | ExportText => {
+            Print => self.print(cx),
+            CopyFormatted | CopyText | CopyMarkdown => self.copy_as(command, cx),
+            ExportPdf | ExportDocx | ExportOdt | ExportRtf | ExportEpub | ExportHtml
+            | ExportPlain | ExportText => {
                 if let Some(format) = Format::of(command) {
                     self.export(format, false, window, cx);
                 }

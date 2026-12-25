@@ -95,18 +95,20 @@ impl Exporter {
     /// What there is to choose for the format.
     fn rows(&self, sheet: &Sheet, cx: &mut Context<Self>) -> Vec<(&'static str, AnyElement)> {
         let mut rows = Vec::new();
-        if self.format == Format::Html {
+        let theme = match self.format {
+            Format::Html => Some(("html-theme", &sheet.html_theme)),
+            Format::Pdf => Some(("pdf-theme", &sheet.pdf_theme)),
+            _ => None,
+        };
+        if let Some((key, now)) = theme {
             let mut all = vec![
-                ("current".to_owned(), "As on the screen".into()),
                 ("paper".to_owned(), "Paper".into()),
+                ("current".to_owned(), "As on the screen".into()),
             ];
-            if !all.iter().any(|(name, _)| *name == sheet.html_theme) {
-                all.push((sheet.html_theme.clone(), sheet.html_theme.clone().into()));
+            if !all.iter().any(|(name, _)| name == now) {
+                all.push((now.clone(), now.clone().into()));
             }
-            rows.push((
-                "Theme",
-                self.setting("html-theme", all, &sheet.html_theme, cx),
-            ));
+            rows.push(("Theme", self.setting(key, all, now, cx)));
         }
         if self.format.has_paper() {
             let all = SIZES.iter().map(|s| (s.0.to_owned(), s.1.into())).collect();
@@ -116,7 +118,40 @@ impl Exporter {
                 .map(|m| (m.0.to_owned(), m.1.into()))
                 .collect();
             rows.push(("Margins", self.setting("margins", all, sheet.margins, cx)));
-            rows.push(("Landscape", self.turned("landscape", sheet.landscape, cx)));
+        }
+        let pdf = self.format == Format::Pdf;
+        let switches = [
+            (
+                "Landscape",
+                "landscape",
+                sheet.landscape,
+                self.format.has_paper(),
+            ),
+            ("Page numbers", "page-numbers", sheet.numbers, pdf),
+            ("Title on top", "page-header", sheet.header, pdf),
+            ("Contents", "pdf-contents", sheet.contents, pdf),
+            ("Bookmarks", "pdf-bookmarks", sheet.bookmarks, pdf),
+        ];
+        let switches: Vec<_> = switches.into_iter().filter(|s| s.3).collect();
+        if !switches.is_empty() {
+            let both = |(name, key, on, _): (&'static str, &'static str, bool, bool)| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .w(px(148.))
+                    .h(px(28.))
+                    .child(self.turned(key, on, cx))
+                    .child(name)
+            };
+            let switches: Vec<_> = switches.into_iter().map(both).collect();
+            let all = div()
+                .flex()
+                .flex_wrap()
+                .flex_1()
+                .min_w_0()
+                .children(switches);
+            rows.push(("Pages", all.into_any_element()));
         }
         rows
     }
@@ -163,9 +198,17 @@ impl Render for Exporter {
         let row = |(name, control): (&'static str, AnyElement)| {
             div()
                 .flex()
-                .items_center()
+                .items_start()
                 .min_h(px(30.))
-                .child(div().w(px(104.)).flex_none().text_color(muted).child(name))
+                .child(
+                    div()
+                        .w(px(84.))
+                        .flex_none()
+                        .pt(px(8.))
+                        .line_height(px(18.))
+                        .text_color(muted)
+                        .child(name),
+                )
                 .child(control)
         };
         let close = this.clone();

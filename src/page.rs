@@ -1098,6 +1098,7 @@ impl Setting<'_> {
                 .filter(|o| (item.src.start..=item.src.end).contains(o)),
             laid: Laid::nothing(),
             within: Vec::new(),
+            beneath: false,
         };
         match &item.leaf {
             None => page.source(item.src.clone()),
@@ -1125,6 +1126,8 @@ struct Layout<'a> {
     laid: Laid,
     /// The pictures in lines of text.
     within: Vec<Shown>,
+    /// The pictures of this text are under it, so its lines only have their source.
+    beneath: bool,
 }
 
 impl Layout<'_> {
@@ -1713,7 +1716,9 @@ impl Layout<'_> {
             self.stand_in(text..src.end, x, y, height.max(line));
             return height;
         }
+        self.beneath = pictures.is_some();
         self.inlines(&nodes, &look, &mut spans);
+        self.beneath = false;
 
         // What is after the text: the space being typed, or a heading's closing marks.
         let end = flow.src(flow.text.len()).max(text);
@@ -1778,6 +1783,9 @@ impl Layout<'_> {
 
     /// A picture in a line of text.
     fn stand(&mut self, shown: Shown, look: &Look, out: &mut Vec<Span>) {
+        if self.beneath {
+            return;
+        }
         out.push(Span {
             content: Content::Thing(shown.area.size, self.within.len()),
             src: shown.src.clone().unwrap_or_default(),
@@ -1821,7 +1829,8 @@ impl Layout<'_> {
         let theme = self.set.theme;
         let shown = self
             .open
-            .is_some_and(|o| (node.src.start..=node.src.end).contains(&o));
+            .is_some_and(|o| (node.src.start..=node.src.end).contains(&o))
+            || self.beneath && matches!(node.span, Mark::Image(_) | Mark::Html);
         let mark = self.mark(look);
         let mut inner = look.clone();
         let mut link = None;

@@ -62,6 +62,14 @@
 # margins = "normal"
 # html-theme = "current"
 
+# PDF files: their theme, the number of each page, the title over the pages, a page of
+# contents, and the headings as bookmarks.
+# pdf-theme = "paper"
+# page-numbers = true
+# page-header = false
+# pdf-contents = false
+# pdf-bookmarks = true
+
 # Keys, by the name of the command, one or several. Help has all the names. A single
 # letter can only be a key while reading.
 # [keys]

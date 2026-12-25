@@ -3,6 +3,7 @@
 
 mod buffer;
 mod check;
+mod clip;
 mod code;
 mod commands;
 mod contents;
@@ -21,7 +22,6 @@ mod files;
 mod find;
 #[allow(dead_code)]
 mod flate;
-#[allow(dead_code)]
 mod font;
 mod help;
 #[allow(dead_code)] // the export will use all of it
@@ -32,8 +32,10 @@ mod menu;
 mod outline;
 mod page;
 mod panes;
+mod pdf;
 mod peek;
 mod picker;
+mod print;
 mod regex;
 mod search;
 mod settings;

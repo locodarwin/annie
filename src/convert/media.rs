@@ -11,6 +11,8 @@ pub struct Media {
     /// In pixels.
     pub wide: f32,
     pub tall: f32,
+    /// How many colors it is made of, for a JPEG.
+    pub colors: Option<u8>,
 }
 
 /// Reads a picture of any kind: its size, and the pixels as red, green, blue and how much
@@ -22,6 +24,7 @@ impl Media {
         let short =
             |at: usize| Some(u16::from_be_bytes([*data.get(at)?, *data.get(at + 1)?]) as f32);
         let little = |at: usize| Some(u16::from_le_bytes([*data.get(at)?, *data.get(at + 1)?]));
+        let mut colors = None;
         let (kind, wide, tall) = if data.starts_with(b"\x89PNG") {
             ("png", short(18)?, short(22)?)
         } else if data.starts_with(b"\xFF\xD8") {
@@ -33,6 +36,7 @@ impl Media {
                 }
                 let frame = matches!(mark, 0xC0..=0xCF) && !matches!(mark, 0xC4 | 0xC8 | 0xCC);
                 if frame {
+                    colors = Some(*data.get(at + 9)?);
                     break ("jpeg", short(at + 7)?, short(at + 5)?);
                 }
                 at += match mark {
@@ -89,6 +93,7 @@ impl Media {
             kind,
             wide,
             tall,
+            colors,
         })
     }
 
@@ -129,6 +134,7 @@ impl Media {
             kind: "png",
             wide: self.wide,
             tall: self.tall,
+            colors: None,
         }))
     }
 }

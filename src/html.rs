@@ -2,6 +2,8 @@
 
 use std::collections::HashMap;
 
+use std::path::Path;
+
 use crate::md::{Align, Block, Flow, Inline, Kind, Line, Markdown, Span, cells, inlines};
 
 /// The page's content alone, with any HTML in it left as it is.
@@ -21,6 +23,34 @@ pub fn plain(text: &str) -> String {
     }
     writer.write_notes();
     writer.out
+}
+
+/// The same with pictures by where they are on this computer, for programs that don't know
+/// what folder it is from.
+pub fn placed(html: &str, folder: Option<&Path>) -> String {
+    const PICTURE: &str = "<img src=\"";
+    let mut out = String::with_capacity(html.len());
+    let mut parts = html.split(PICTURE);
+    out.push_str(parts.next().unwrap_or_default());
+    for part in parts {
+        out.push_str(PICTURE);
+        let (link, _) = part.split_once('"').unwrap_or((part, ""));
+        if let Some(folder) = folder
+            && !link.contains(':')
+            && !link.starts_with('#')
+        {
+            let path = folder.join(crate::file::from_link(&link.replace("&amp;", "&")));
+            let path = path.to_string_lossy().replace('\\', "/");
+            let slash = if path.starts_with('/') { "" } else { "/" };
+            out.push_str("file://");
+            out.push_str(slash);
+            out.push_str(&crate::file::to_link(&path).replace('&', "&amp;"));
+            out.push_str(&part[link.len()..]);
+        } else {
+            out.push_str(part);
+        }
+    }
+    out
 }
 
 struct Writer<'a> {

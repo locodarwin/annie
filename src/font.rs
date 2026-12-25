@@ -49,28 +49,13 @@ impl Face {
         let table = |name: &[u8; 4]| tables.get(name).map(|t| t.0);
         let (head, hhea) = (table(b"head")?, table(b"hhea")?);
         let units = short(&data, head + 18)? as f32;
-        let cmap = table(b"cmap")?;
-        let mut best = (0, 0);
-        for i in 0..short(&data, cmap + 2)? as usize {
-            let entry = cmap + 4 + i * 8;
-            let (system, kind) = (short(&data, entry)?, short(&data, entry + 2)?);
-            let from = cmap + long(&data, entry + 4)? as usize;
-            let good = match (system, kind, short(&data, from)?) {
-                (3, 10, 12) | (0, 4 | 6, 12) => 3,
-                (3, 1, 4) => 2,
-                (0, _, 4) => 1,
-                _ => 0,
-            };
-            if good > best.0 {
-                best = (good, from);
-            }
-        }
+        let cmap = best_cmap(&data, table(b"cmap")?);
         let signed = |at| Some(short(&data, at)? as i16 as f32);
         let mut face = Face {
             units,
             count: short(&data, table(b"maxp")? + 4)?,
             widths: short(&data, hhea + 34)?.max(1),
-            cmap: Some(best.1).filter(|c| *c > 0)?,
+            cmap: cmap?,
             long: short(&data, head + 50)? == 1,
             ascent: signed(hhea + 4)? / units,
             descent: signed(hhea + 6)? / units,
@@ -573,71 +558,33 @@ impl Face {
     /// letter over and over, which takes next to no room once it is packed.
     fn less_cff(&self, glyphs: &BTreeSet<u16>) -> Option<Vec<u8>> {
         let mut table = self.table(b"CFF ")?.to_vec();
-        // Where a list's things begin, and the place after it.
-        fn list(table: &[u8], at: usize) -> Option<(Vec<usize>, usize)> {
-            let count = short(table, at)? as usize;
-            if count == 0 {
-                return Some((Vec::new(), at + 2));
-            }
-            let size = *table.get(at + 2)? as usize;
-            let base = at + 3 + (count + 1) * size - 1;
-            let places = (0..=count).map(|i| {
-                let from = at + 3 + i * size;
-                let bytes = table.get(from..from + size)?;
-                Some(base + bytes.iter().fold(0, |n, b| n << 8 | *b as usize))
-            });
-            let places = places.collect::<Option<Vec<_>>>()?;
-            let end = *places.last()?;
-            Some((places, end))
-        }
-        let (_, names) = list(&table, *table.get(2)? as usize)?;
-        let (tops, _) = list(&table, names)?;
-        // The place of the outlines is the number before operator 17.
-        let (mut at, end) = (*tops.first()?, *tops.get(1)?);
-        let (mut number, mut outlines) = (0i64, None);
-        while at < end {
-            let b = *table.get(at)? as i64;
-            let next = |i: usize| table.get(at + i).map(|b| *b as i64);
-            at += match b {
-                12 => 2,
-                17 => {
-                    outlines = Some(number as usize);
-                    1
-                }
-                0..=21 => 1,
-                28 => {
-                    number = next(1)? << 8 | next(2)?;
-                    3
-                }
-                29 => {
-                    number = next(1)? << 24 | next(2)? << 16 | next(3)? << 8 | next(4)?;
-                    5
-                }
-                30 => {
-                    let ends = |b: &u8| b & 15 == 15 || b >> 4 == 15;
-                    2 + table.get(at + 1..)?.iter().position(ends)?
-                }
-                32..=246 => {
-                    number = b - 139;
-                    1
-                }
-                247..=250 => {
-                    number = (b - 247) * 256 + next(1)? + 108;
-                    2
-                }
-                _ => {
-                    number = -(b - 251) * 256 - next(1)? - 108;
-                    2
-                }
-            };
-        }
-        let (places, _) = list(&table, outlines?)?;
+        let outlines = cff_top(&table)?.outlines;
+        let (places, _) = cff_list(&table, outlines)?;
         for (i, place) in places.windows(2).enumerate() {
             if i > 0 && !glyphs.contains(&(i as u16)) {
                 table.get_mut(place[0]..place[1])?.fill(14);
             }
         }
         Some(table)
+    }
+
+    /// The numbers that glyphs go by in a PDF, for the fonts where those are others.
+    pub fn numbers(&self) -> Option<Vec<u16>> {
+        let table = self.table(b"CFF ")?;
+        let at = cff_top(table)?.charset?;
+        let kind = *table.get(at)?;
+        let (mut out, mut at) = (vec![0], at + 1);
+        while out.len() < self.count as usize {
+            let first = short(table, at)?;
+            let more = match kind {
+                0 => 0,
+                1 => *table.get(at + 2)? as u16,
+                _ => short(table, at + 2)?,
+            };
+            at += 2 + kind.min(2) as usize;
+            out.extend((0..=more).map(|i| first.wrapping_add(i)));
+        }
+        Some(out)
     }
 
     /// The name in its name table with this number, such as 1 for its family.
@@ -647,6 +594,85 @@ impl Face {
             .find(|n| n.0 == which)
             .map(|n| n.1)
     }
+}
+
+/// What is needed of the first part of PostScript outlines.
+struct Top {
+    outlines: usize,
+    /// Where the numbers of the glyphs are, for a font that has them.
+    charset: Option<usize>,
+}
+
+/// Where the things in a list begin and the last ends, and the place after it.
+fn cff_list(table: &[u8], at: usize) -> Option<(Vec<usize>, usize)> {
+    let count = short(table, at)? as usize;
+    if count == 0 {
+        return Some((Vec::new(), at + 2));
+    }
+    let size = *table.get(at + 2)? as usize;
+    let base = at + 3 + (count + 1) * size - 1;
+    let places = (0..=count).map(|i| {
+        let from = at + 3 + i * size;
+        let bytes = table.get(from..from + size)?;
+        Some(base + bytes.iter().fold(0, |n, b| n << 8 | *b as usize))
+    });
+    let places = places.collect::<Option<Vec<_>>>()?;
+    let end = *places.last()?;
+    Some((places, end))
+}
+
+fn cff_top(table: &[u8]) -> Option<Top> {
+    let (_, names) = cff_list(table, *table.get(2)? as usize)?;
+    let (tops, _) = cff_list(table, names)?;
+    let (mut at, end) = (*tops.first()?, *tops.get(1)?);
+    let (mut number, mut outlines, mut charset, mut numbered) = (0i64, None, None, false);
+    while at < end {
+        let b = *table.get(at)? as i64;
+        let next = |i: usize| table.get(at + i).map(|b| *b as i64);
+        at += match b {
+            12 => {
+                numbered |= next(1)? == 30;
+                2
+            }
+            15 => {
+                charset = Some(number as usize);
+                1
+            }
+            17 => {
+                outlines = Some(number as usize);
+                1
+            }
+            0..=21 => 1,
+            28 => {
+                number = next(1)? << 8 | next(2)?;
+                3
+            }
+            29 => {
+                number = next(1)? << 24 | next(2)? << 16 | next(3)? << 8 | next(4)?;
+                5
+            }
+            30 => {
+                let ends = |b: &u8| b & 15 == 15 || b >> 4 == 15;
+                2 + table.get(at + 1..)?.iter().position(ends)?
+            }
+            32..=246 => {
+                number = b - 139;
+                1
+            }
+            247..=250 => {
+                number = (b - 247) * 256 + next(1)? + 108;
+                2
+            }
+            _ => {
+                number = -(b - 251) * 256 - next(1)? - 108;
+                2
+            }
+        };
+    }
+    Some(Top {
+        outlines: outlines?,
+        charset: charset.filter(|_| numbered),
+    })
 }
 
 /// The names in a name table: which each is, and itself.
@@ -679,6 +705,26 @@ pub fn names(table: &[u8]) -> Vec<(u16, String)> {
     };
     read(&mut out);
     out
+}
+
+/// Where the list of letters is that has the most of them.
+fn best_cmap(data: &[u8], cmap: usize) -> Option<usize> {
+    let mut best = (0, 0);
+    for i in 0..short(data, cmap + 2)? as usize {
+        let entry = cmap + 4 + i * 8;
+        let (system, kind) = (short(data, entry)?, short(data, entry + 2)?);
+        let from = cmap + long(data, entry + 4)? as usize;
+        let good = match (system, kind, short(data, from)?) {
+            (3, 10, 12) | (0, 4 | 6, 12) => 3,
+            (3, 1, 4) => 2,
+            (0, _, 4) => 1,
+            _ => 0,
+        };
+        if good > best.0 {
+            best = (good, from);
+        }
+    }
+    Some(best.1).filter(|b| *b > 0)
 }
 
 fn short(data: &[u8], at: usize) -> Option<u16> {
@@ -819,6 +865,192 @@ pub const OWN: &[(&str, u16, bool, &[u8])] = &[
 
 pub fn own(at: usize) -> Face {
     Face::new(Cow::Borrowed(OWN[at].3), 0).expect("the fonts in the program are sound")
+}
+
+/// A font of the system, as far as its file's first part tells.
+#[derive(Debug)]
+pub struct Known {
+    path: std::path::PathBuf,
+    index: usize,
+    /// In small letters.
+    family: String,
+    weight: u16,
+    leans: bool,
+}
+
+/// Every font of the system that has outlines.
+pub fn system() -> Vec<Known> {
+    let named = |name: &str| std::env::var_os(name).map(std::path::PathBuf::from);
+    let home = std::env::home_dir().unwrap_or_default();
+    let folders = match cfg!(windows) {
+        true => vec![
+            named("WINDIR")
+                .unwrap_or_else(|| "C:\\Windows".into())
+                .join("Fonts"),
+            named("LOCALAPPDATA")
+                .unwrap_or_default()
+                .join("Microsoft\\Windows\\Fonts"),
+        ],
+        false => vec![
+            "/usr/share/fonts".into(),
+            "/usr/local/share/fonts".into(),
+            home.join(".local/share/fonts"),
+            home.join(".fonts"),
+        ],
+    };
+    fn walk(folder: &std::path::Path, depth: u8, out: &mut Vec<Known>) {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let ending = path.extension().map(|e| e.to_string_lossy().to_lowercase());
+            match ending.as_deref() {
+                Some("ttf" | "otf" | "ttc" | "otc") => {
+                    let count = Part::open(&path).map_or(0, |p| p.count);
+                    out.extend((0..count).filter_map(|i| known(&path, i)));
+                }
+                _ if depth < 6 && path.is_dir() => walk(&path, depth + 1, out),
+                _ => {}
+            }
+        }
+    }
+    let mut out = Vec::new();
+    folders.iter().for_each(|f| walk(f, 0, &mut out));
+    out
+}
+
+/// A font's file of which only some tables are read.
+struct Part {
+    file: std::fs::File,
+    count: usize,
+    starts: Vec<u32>,
+}
+
+impl Part {
+    fn open(path: &std::path::Path) -> Option<Part> {
+        let mut part = Part {
+            file: std::fs::File::open(path).ok()?,
+            count: 1,
+            starts: vec![0],
+        };
+        let head = part.bytes(0, 12)?;
+        if head.starts_with(b"ttcf") {
+            part.count = (long(&head, 8)? as usize).min(64);
+            let starts = part.bytes(12, part.count * 4)?;
+            part.starts = (0..part.count)
+                .filter_map(|i| long(&starts, i * 4))
+                .collect();
+        }
+        Some(part)
+    }
+
+    fn bytes(&mut self, at: u64, len: usize) -> Option<Vec<u8>> {
+        use std::io::{Read, Seek, SeekFrom};
+        self.file.seek(SeekFrom::Start(at)).ok()?;
+        let mut out = vec![0; len.min(8 << 20)];
+        self.file.read_exact(&mut out).ok()?;
+        Some(out)
+    }
+
+    /// Where a table is, and how long.
+    fn find(&mut self, index: usize, name: &[u8; 4]) -> Option<(u64, usize)> {
+        let start = *self.starts.get(index)? as u64;
+        let count = short(&self.bytes(start + 4, 2)?, 0)? as usize;
+        let list = self.bytes(start + 12, count * 16)?;
+        let entry = list.chunks(16).find(|e| e.starts_with(name))?;
+        Some((long(entry, 8)? as u64, long(entry, 12)? as usize))
+    }
+
+    fn table(&mut self, index: usize, name: &[u8; 4]) -> Option<Vec<u8>> {
+        let (at, len) = self.find(index, name)?;
+        self.bytes(at, len)
+    }
+}
+
+fn known(path: &std::path::Path, index: usize) -> Option<Known> {
+    let mut part = Part::open(path)?;
+    // Without outlines that a PDF can have, it is of no use here.
+    part.find(index, b"glyf")
+        .or_else(|| part.find(index, b"CFF "))?;
+    let names = names(&part.table(index, b"name")?);
+    let name = |which| {
+        names
+            .iter()
+            .find(|n| n.0 == which)
+            .map(|n| n.1.to_lowercase())
+    };
+    let about = part.table(index, b"OS/2")?;
+    Some(Known {
+        path: path.to_owned(),
+        index,
+        family: name(16).or_else(|| name(1))?,
+        weight: short(&about, 4)?,
+        leans: short(&about, 62)? & 1 != 0,
+    })
+}
+
+impl Known {
+    pub fn load(&self) -> Option<Face> {
+        Face::new(std::fs::read(&self.path).ok()?.into(), self.index)
+    }
+
+    /// Whether it has a letter, from its list of them alone.
+    fn has(&self, c: char) -> bool {
+        let look = || {
+            let table = Part::open(&self.path)?.table(self.index, b"cmap")?;
+            let face = Face {
+                units: 1.,
+                count: 0,
+                widths: 1,
+                cmap: best_cmap(&table, 0)?,
+                long: false,
+                ascent: 0.,
+                descent: 0.,
+                cff: false,
+                pairs: Vec::new(),
+                near: RefCell::default(),
+                known: RefCell::default(),
+                tables: HashMap::new(),
+                data: table.into(),
+            };
+            face.look_up(c as u32).filter(|g| *g > 0)
+        };
+        look().is_some()
+    }
+}
+
+/// The font of a family that is nearest to a weight.
+pub fn nearest<'a>(all: &'a [Known], family: &str, weight: u16, leans: bool) -> Option<&'a Known> {
+    let family = family.to_lowercase();
+    let own = all.iter().filter(|k| k.family == family);
+    own.min_by_key(|k| (k.leans != leans, k.weight.abs_diff(weight)))
+}
+
+/// A font that has a letter which the page's own fonts don't.
+pub fn for_letter(all: &[Known], c: char, bold: bool) -> Option<&Known> {
+    // The ones that look like the page's come first.
+    const LIKED: &[&str] = &[
+        "segoe ui",
+        "noto sans",
+        "microsoft yahei",
+        "noto sans cjk sc",
+        "yu gothic",
+        "malgun gothic",
+        "segoe ui symbol",
+        "dejavu sans",
+        "noto sans symbols",
+    ];
+    let place = |k: &Known| {
+        let liked = LIKED.iter().position(|l| *l == k.family);
+        let close = LIKED.iter().position(|l| k.family.starts_with(l));
+        let plain = !k.family.contains("mono") && !k.family.contains("serif");
+        let weight = if bold { 700 } else { 400 };
+        let place = liked
+            .or(close.map(|c| c + 20))
+            .unwrap_or(if plain { 50 } else { 60 });
+        (place, k.leans, k.weight.abs_diff(weight))
+    };
+    let mut all: Vec<&Known> = all.iter().filter(|k| !k.family.contains("emoji")).collect();
+    all.sort_by_key(|k| place(k));
+    all.into_iter().find(|k| k.has(c))
 }
 
 #[cfg(test)]

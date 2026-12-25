@@ -46,6 +46,32 @@ impl Mailbox {
     }
 }
 
+/// Does work on a thread of its own, for what may wait long.
+pub fn aside<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> impl Future<Output = T> {
+    let place = Arc::new(Mutex::new((None, None::<Waker>)));
+    let theirs = place.clone();
+    std::thread::spawn(move || {
+        let done = work();
+        let mut place = theirs.lock().unwrap_or_else(|e| e.into_inner());
+        place.0 = Some(done);
+        if let Some(waker) = place.1.take() {
+            waker.wake();
+        }
+    });
+    std::future::poll_fn(move |cx| {
+        let mut place = place.lock().unwrap_or_else(|e| e.into_inner());
+        match place.0.take() {
+            Some(done) => Poll::Ready(done),
+            None => {
+                place.1 = Some(cx.waker().clone());
+                Poll::Pending
+            }
+        }
+    })
+}
+
 /// Hands the paths to an annie that already runs. False if there is none.
 pub fn send(paths: &[PathBuf]) -> bool {
     let message: Vec<String> = paths
