@@ -76,9 +76,12 @@ jobs:
         run: |
           version=$(sed -nE 's/^version = "(.*)"$/\1/p' Cargo.toml | head -1)
           [ "$TAG" = "v$version" ] || { echo "::error::The tag is $TAG, but Cargo.toml says $version."; exit 1; }
+          # What CHANGELOG.md says of this version.
+          awk -v v="$version" '/^## /{on=($2==v);next} on' CHANGELOG.md | sed '/./,$!d' > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || { echo "::error::CHANGELOG.md says nothing of $version."; exit 1; }
           cp LICENSE dist/LICENSE.txt
           cd dist
           chmod 0755 annie-x86_64.AppImage
           sha256sum annie-x86_64.AppImage annie.exe > SHA256SUMS
-          gh release create "$TAG" --verify-tag --title "annie $version" --generate-notes \
+          gh release create "$TAG" --verify-tag --title "annie $version" --notes-file "$RUNNER_TEMP/notes.md" \
             annie-x86_64.AppImage annie.exe LICENSE.txt THIRD-PARTY-linux.txt THIRD-PARTY-windows.txt SHA256SUMS

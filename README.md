@@ -2,6 +2,11 @@
 
 A fast, good-looking markdown viewer and editor for Linux and Windows, written in Rust on [GPUI](https://github.com/zed-industries/gpui).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/annie-dark.png">
+  <img src="docs/annie-light.png" alt="annie with a folder of notes open: headings, a callout, a task list, a table and a diagram, edited on the page">
+</picture>
+
 Write on the page itself, on the source with the page beside it, or on the source alone, and change between them with the cursor and the page staying where they are. The file is the only copy of the text: what you don't touch stays the same to the byte.
 
 - CommonMark and GitHub's markdown, with footnotes, callouts, front matter, Mermaid diagrams, wiki links and embedded notes
@@ -15,6 +20,15 @@ It is one program. It has no accounts and no telemetry, and goes online only to 
 
 [FEATURES.md](FEATURES.md) lists all of it, and [ROADMAP.md](ROADMAP.md) the order it was built in.
 
+## Installing
+
+Get the newest version from the [releases](https://github.com/locodarwin/annie/releases). There is nothing to install: put the file where you keep programs, and run it.
+
+- **Windows 10 and 11**: `annie.exe`. It isn't signed, so Windows may say that it protected your PC: choose **More info**, then **Run anyway**. To open markdown files with it, go to Settings, Window, Markdown files.
+- **Linux**: `annie-x86_64.AppImage`, after `chmod +x annie-x86_64.AppImage`. It runs on Wayland and X11, with glibc 2.35 or later (Ubuntu 22.04, Debian 12).
+
+annie can look for a new version once a day, if you turn that on in Settings, and puts it in place when you say so. [CHANGELOG.md](CHANGELOG.md) says what is new in each.
+
 ## Building
 
 You need [Podman](https://podman.io); everything else is in the containers.
@@ -24,7 +38,7 @@ packaging/in-container.sh linux packaging/build-linux.sh        # dist/annie-x86
 packaging/in-container.sh windows packaging/build-windows.sh    # dist/annie.exe
 ```
 
-The Linux build checks the code and tests it first. It runs on Wayland and X11, with glibc 2.35 or later (Ubuntu 22.04, Debian 12). The Windows build is one program with nothing to install, for 64-bit Windows 10 and 11. It is built on Linux with [cargo-xwin](https://github.com/rust-cross/cargo-xwin), which downloads Microsoft's C runtime and Windows SDK, under [Microsoft's license](https://visualstudio.microsoft.com/license-terms/mlt031519/).
+The Linux build checks the code and tests it first. The Windows build is made on Linux with [cargo-xwin](https://github.com/rust-cross/cargo-xwin), which downloads Microsoft's C runtime and Windows SDK, under [Microsoft's license](https://visualstudio.microsoft.com/license-terms/mlt031519/).
 
 To work on it on Linux, with Rust and [GPUI's system packages](https://gpui.rs/docs/platforms/linux/) installed, `cargo run` is enough.
 

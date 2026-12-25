@@ -4,7 +4,7 @@
   "build": ["packaging/stage.sh", "mv dist/* ."],
   "exclude": [
     ".github/*", ".gitignore", ".stage.json", "*.md", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml",
-    "assets/*", "packaging/*", "src/*", "themes/*"
+    "assets/*", "docs/*", "packaging/*", "src/*", "themes/*"
   ],
   "entry": "annie.exe || ./annie-x86_64.AppImage"
 }

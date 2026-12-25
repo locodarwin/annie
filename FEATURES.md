@@ -1,6 +1,6 @@
 # Features
 
-What is checked gets built, in the order of the [roadmap](ROADMAP.md). Check or add a line at any time.
+What is checked is in annie. What isn't may come later.
 
 The tag is the size of the work, given that annie writes everything itself:
 
