@@ -12,6 +12,7 @@ mod media;
 mod picture;
 mod slide;
 mod suggest;
+mod vim;
 mod write;
 
 use std::collections::HashMap;
@@ -93,6 +94,8 @@ pub enum Event {
     Menu(Point<Pixels>, Option<String>, bool),
     /// Something to tell.
     Say(String),
+    /// To be closed, saved or not.
+    Quit(bool),
     /// A picture was clicked.
     Picture(PathBuf),
     Diagram(Rc<Drawing>),
@@ -175,6 +178,7 @@ pub struct Editor {
     tally: count::Tally,
     /// The digits of the last line's number, where the lines have numbers.
     digits: usize,
+    pub vim: vim::Vim,
     /// A place and what comes before it in UTF-16, to count from.
     counted: std::cell::Cell<(usize, usize, usize)>,
 }
@@ -235,6 +239,7 @@ impl Editor {
             folds: Default::default(),
             tally: Default::default(),
             digits: 0,
+            vim: Default::default(),
             counted: Default::default(),
         };
         editor.rebuild(cx);
@@ -505,6 +510,7 @@ impl Editor {
             Event::Follow(link) => cx.emit(Event::Follow(link.clone())),
             Event::Menu(at, link, _) => cx.emit(Event::Menu(*at, link.clone(), true)),
             Event::Say(what) => cx.emit(Event::Say(what.clone())),
+            Event::Quit(save) => cx.emit(Event::Quit(*save)),
             Event::Picture(path) => cx.emit(Event::Picture(path.clone())),
             Event::Diagram(drawing) => cx.emit(Event::Diagram(drawing.clone())),
         })
@@ -1720,6 +1726,19 @@ impl Editor {
         if self.run_suggest(command, window, cx) {
             return true;
         }
+        if self.has_vim(cx) && self.vim_run(command, window, cx) {
+            return true;
+        }
+        self.run_plainly(command, window, cx)
+    }
+
+    fn run_plainly(
+        &mut self,
+        command: Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        use Command::*;
         let suggested = self.suggest.is_some();
         let Selection { head, .. } = self.selection;
         let range = self.selection.range();
@@ -1750,6 +1769,12 @@ impl Editor {
             }
             Up | SelectUp => self.go_vertically(false, None, command == SelectUp, window, cx),
             Down | SelectDown => self.go_vertically(true, None, command == SelectDown, window, cx),
+            HalfUp | HalfDown => {
+                let half = self.page() / 2.;
+                let down = command == HalfDown;
+                self.scroll_by(if down { half } else { -half }, window, cx);
+                self.go_vertically(down, Some(half), false, window, cx)
+            }
             PageUp | SelectPageUp => {
                 let page = self.page();
                 self.scroll_by(-page, window, cx);
@@ -2488,11 +2513,15 @@ impl EntityInputHandler for Editor {
         if self.mode == Mode::Reading {
             return;
         }
+        if self.is_vim_on(cx) {
+            return self.vim_type(new, window, cx);
+        }
         let range = range
             .map(|range| self.range_from_utf16(&range, cx))
             .or(self.marked.take())
             .unwrap_or(self.selection.range());
         self.replace(range, new, true, window, cx);
+        self.vim_note(new);
         if new != ":" || !self.name_emoji(window, cx) {
             self.suggest(cx);
         }
@@ -2507,7 +2536,7 @@ impl EntityInputHandler for Editor {
         cx: &mut Context<Self>,
     ) {
         self.sync(cx);
-        if self.mode == Mode::Reading {
+        if self.mode == Mode::Reading || self.is_vim_on(cx) {
             return;
         }
         let range = range
@@ -2576,10 +2605,14 @@ impl Focusable for Editor {
 
 impl Render for Editor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.is_vim_on(cx) {
+            self.vim_meet(cx);
+        }
         div()
             .size_full()
             .key_context(match self.mode {
                 Mode::Reading => "Reading",
+                _ if self.is_vim_on(cx) => "Editing Normal",
                 _ => "Editing",
             })
             .track_focus(&self.focus)
@@ -2588,12 +2621,14 @@ impl Render for Editor {
                     cx.propagate();
                 }
             }))
-            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key != "escape" {
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                let leaves = event.keystroke.key == "[" && event.keystroke.modifiers.control;
+                if event.keystroke.key != "escape" && !(leaves && this.has_vim(cx)) {
                     return;
                 }
                 let card = std::mem::take(&mut this.tally.open);
-                if this.no_suggest(cx) || this.tools || card {
+                let vim = this.vim_escape(window, cx);
+                if this.no_suggest(cx) || this.tools || card || vim {
                     this.tools = false;
                     cx.notify();
                     cx.stop_propagation();
@@ -2631,6 +2666,7 @@ impl Render for Editor {
                     .child(div().flex_1().min_w_0().h_full().child(preview))
             })
             .children(self.corner(cx))
+            .children(self.vim_bar(cx))
     }
 }
 
@@ -2839,10 +2875,14 @@ impl Element for Page {
         let works = editor.works_at(window.mouse_position(), follows);
         let on_picture = editor.over_picture(window.mouse_position());
         let handle = editor.handle(window, cx);
-        let cursor = (focus.is_focused(window) && editor.blink && !reading)
-            .then(|| editor.window_position(selection.head))
-            .flatten()
-            .filter(|_| !editor.blind_at(selection.head));
+        // With Vim's keys it covers a letter, and doesn't blink.
+        let covers = editor.is_vim_on(cx);
+        let cursor = match focus.is_focused(window) && (editor.blink || covers) && !reading {
+            true if covers => editor.vim_cursor(cx),
+            true => editor.window_position(selection.head),
+            false => None,
+        };
+        let cursor = cursor.filter(|_| !editor.blind_at(selection.head));
         let bar = editor.bar();
         let dragging_bar = matches!(editor.drag, Some(Drag::Bar { .. }));
         let theme = cx.global::<Theme>();
@@ -2975,7 +3015,8 @@ impl Element for Page {
                 let tall = at.size.height * 0.84;
                 at.origin.y += (at.size.height - tall) / 2.;
                 at.size.height = tall;
-                window.paint_quad(fill(at, accent).corner_radii(px(1.)));
+                let color = if covers { accent.opacity(0.42) } else { accent };
+                window.paint_quad(fill(at, color).corner_radii(px(if covers { 2. } else { 1. })));
             }
             for (y, hit) in along {
                 let at = point(bounds.right() - px(11.), bounds.top() + y);

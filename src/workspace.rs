@@ -364,6 +364,14 @@ impl Workspace {
                         this.page_menu(editor, *at, link.clone(), *reading, window, cx)
                     }
                     Event::Say(what) => this.tell(what.clone(), cx),
+                    Event::Quit(save) => {
+                        this.dialog = Some(Dialog {
+                            title: "".into(),
+                            detail: "".into(),
+                            leave: Leave::Tabs(vec![editor.entity_id()]),
+                        });
+                        this.answer(Some(*save), window, cx);
+                    }
                     Event::Leapt(selection, top) => {
                         let place = this.place(editor, *selection, *top, cx);
                         this.leave_from(place);

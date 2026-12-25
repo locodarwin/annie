@@ -296,6 +296,12 @@ impl Preferences {
                         settings.autosave,
                     ),
                     turned(
+                        "vim",
+                        "Vim keys",
+                        "Modes, motions, operators, registers and “:” lines.",
+                        settings.vim,
+                    ),
+                    turned(
                         "toolbar",
                         "Buttons over what is selected",
                         "For bold, links and the like.",

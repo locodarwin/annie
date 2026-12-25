@@ -55,6 +55,7 @@ impl Editor {
             || self.mode == Mode::Reading
             || document.language().is_some()
             || !cx.global::<Settings>().toolbar
+            || self.is_vim_on(cx)
         {
             return;
         }

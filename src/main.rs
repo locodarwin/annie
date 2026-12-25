@@ -56,6 +56,7 @@ mod unicode;
 mod unicode_data;
 mod update;
 mod viewer;
+mod vim;
 mod windows;
 mod workspace;
 

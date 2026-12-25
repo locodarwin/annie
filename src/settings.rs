@@ -24,6 +24,8 @@ pub enum When {
     Always,
     Reading,
     Editing,
+    /// With Vim's keys, while letters are keys.
+    Normal,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +52,7 @@ pub struct Settings {
     pub word_count: bool,
     /// Broken links and the like are underlined.
     pub checks: bool,
+    pub vim: bool,
     /// Looks for a new version once a day.
     pub updates: bool,
     /// Links lead on to what is moved in the Files panel.
@@ -83,6 +86,7 @@ impl Default for Settings {
             line_numbers: true,
             word_count: true,
             checks: true,
+            vim: false,
             updates: false,
             follow_links: true,
             status_bar: false,
@@ -242,6 +246,7 @@ impl Settings {
             "line-numbers" => self.line_numbers = yes()?,
             "word-count" => self.word_count = yes()?,
             "checks" => self.checks = yes()?,
+            "vim" => self.vim = yes()?,
             "updates" => self.updates = yes()?,
             "follow-links" => self.follow_links = yes()?,
             "status-bar" => self.status_bar = yes()?,
@@ -286,6 +291,12 @@ impl Settings {
                 out.extend(keys.iter().map(|k| (When::Always, *command, k.to_string())));
             }
         }
+        if self.vim {
+            let keys = VIM
+                .iter()
+                .map(|(key, command)| (When::Normal, *command, key.to_string()));
+            out.extend(keys);
+        }
         for (when, command, keys) in &self.keys {
             out.extend(keys.iter().map(|k| (*when, *command, k.clone())));
         }
@@ -313,6 +324,19 @@ impl Settings {
             .collect()
     }
 }
+
+/// The keys that Vim has something of its own for.
+const VIM: &[(&str, Command)] = &[
+    ("ctrl-r", Command::Redo),
+    ("ctrl-d", Command::HalfDown),
+    ("ctrl-u", Command::HalfUp),
+    ("ctrl-f", Command::PageDown),
+    ("ctrl-b", Command::PageUp),
+    ("ctrl-e", Command::ScrollDown),
+    ("ctrl-y", Command::ScrollUp),
+    ("ctrl-o", Command::Back),
+    ("ctrl-i", Command::Forward),
+];
 
 /// A key as people write it: `Ctrl+Shift+S`.
 pub fn spelled(keys: &str) -> String {
@@ -489,6 +513,7 @@ fn bind(cx: &mut App) {
             When::Always => "Annie",
             When::Reading => "Annie > Reading",
             When::Editing => "Annie > Editing",
+            When::Normal => "Annie > Normal",
         };
         KeyBinding::new(leaked(key), Run(*command), Some(place))
     }));

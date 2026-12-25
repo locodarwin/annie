@@ -207,6 +207,8 @@ commands! {
         WordRight "word-right" "Move a word right" ["ctrl-right"]
         LineStart "line-start" "Go to the start of the line" ["home"]
         LineEnd "line-end" "Go to the end of the line" ["end"]
+        HalfUp "half-page-up" "Move half a page up" []
+        HalfDown "half-page-down" "Move half a page down" []
         PageUp "page-up" "Move a page up" ["pageup"]
         PageDown "page-down" "Move a page down" ["pagedown"]
         SelectLeft "select-left" "Select left" ["shift-left"]

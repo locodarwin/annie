@@ -39,6 +39,7 @@ pub fn text(cx: &App) -> String {
                     When::Always => key,
                     When::Reading => format!("{key} while reading"),
                     When::Editing => format!("{key} while editing"),
+                    When::Normal => format!("{key} in Vim's normal mode"),
                 }
             });
             let keys = keys.collect::<Vec<_>>().join(", ");

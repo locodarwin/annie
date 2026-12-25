@@ -626,6 +626,11 @@ fn is_at(text: &str, at: usize, place: Place) -> bool {
     }
 }
 
+/// All of what was found.
+pub fn whole(found: &Found) -> Range<usize> {
+    found[0].clone().unwrap_or_default()
+}
+
 /// What a match is replaced with, where `$1` is its first group and `$0` all of it.
 pub fn filled(with: &str, text: &str, found: &Found, eol: &str) -> String {
     let mut out = String::new();

@@ -65,6 +65,9 @@
 # of the network.
 # updates = false
 
+# Vim's keys: modes, motions, operators, registers, and lines after a colon.
+# vim = false
+
 # Exports: the paper is a4, letter, legal, a3 or a5, and the margins narrow, normal or
 # wide. Web pages have the theme on the screen, or one by its name, such as "paper".
 # paper = "a4"

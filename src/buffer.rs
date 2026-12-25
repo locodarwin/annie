@@ -169,6 +169,35 @@ impl Buffer {
         self.typing = None;
     }
 
+    /// How many steps undo can take.
+    pub fn steps(&self) -> usize {
+        self.undo.len()
+    }
+
+    /// Makes one step of all since there were this many.
+    pub fn join_steps(&mut self, since: usize) {
+        if self.undo.len() <= since + 1 {
+            return;
+        }
+        self.typing = None;
+        let all = self.undo.len();
+        let mut later = self.undo.drain(since + 1..);
+        let mut changes = Vec::new();
+        let mut after = None;
+        for step in &mut later {
+            changes.extend(step.changes);
+            after = Some(step.after);
+        }
+        drop(later);
+        let first = &mut self.undo[since];
+        first.changes.extend(changes);
+        first.after = after.unwrap_or(first.after);
+        self.saved = match self.saved {
+            Some(saved) if saved == all => Some(since + 1),
+            saved => saved.filter(|saved| *saved <= since),
+        };
+    }
+
     /// The text as it was last saved, if undo can go back there.
     pub fn saved_text(&self) -> Option<String> {
         let steps = self.undo.get(self.saved?..)?;
@@ -326,6 +355,9 @@ mod tests {
             let changes = vec![(a..b, new.to_owned())];
             buffer.edit(changes, Selection::at(a), Selection::at(a), i % 2 == 0);
             whole(&buffer);
+            if i % 9 == 0 {
+                buffer.join_steps(buffer.steps().saturating_sub(4));
+            }
             if let Some(edit) = buffer.since(version) {
                 assert_eq!(edit.carry(len), buffer.len());
             }
