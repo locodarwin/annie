@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, MouseButton, Role,
-    SharedString, Subscription, Task, Toggled, WeakEntity, Window, div, prelude::*, px, svg,
+    SharedString, Subscription, Task, Toggled, WeakEntity, Window, div, prelude::*, svg,
 };
 
 use crate::commands::{Command, Run};
@@ -13,7 +13,7 @@ use crate::editor::Editor;
 use crate::field::{Changed, Field};
 use crate::regex::{Regex, filled};
 use crate::spoken::aloud;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 /// More than this aren't lit, or counted.
 const MOST: usize = 50_000;
@@ -380,20 +380,20 @@ pub fn button(
         .when(matches!(id, "regex" | "folder" | "open"), |d| {
             d.aria_toggled(Toggled::from(lit))
         })
-        .h(px(24.))
-        .min_w(px(24.))
+        .h(ui(24.))
+        .min_w(ui(24.))
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(6.))
-        .text_size(px(12.))
+        .rounded(ui(6.))
+        .text_size(ui(12.))
         .text_color(if lit { accent } else { muted })
         .when(lit, |d| d.bg(accent.opacity(0.13)))
         .hover(move |d| d.bg(hover).text_color(if lit { accent } else { text }))
         .map(|d| match icon {
-            Some(icon) => d.child(svg().path(icon).size(px(13.)).text_color(muted)),
-            None => d.px(px(7.)).child(word),
+            Some(icon) => d.child(svg().path(icon).size(ui(13.)).text_color(muted)),
+            None => d.px(ui(7.)).child(word),
         })
 }
 
@@ -403,11 +403,11 @@ pub fn boxed(field: &Entity<Field>, cx: &App) -> AnyElement {
     div()
         .flex_1()
         .min_w_0()
-        .h(px(26.))
-        .px(px(8.))
+        .h(ui(26.))
+        .px(ui(8.))
         .flex()
         .items_center()
-        .rounded(px(6.))
+        .rounded(ui(6.))
         .bg(theme.background)
         .border_1()
         .border_color(theme.line)
@@ -432,17 +432,17 @@ impl Render for Bar {
         };
         let count = aloud(div().id("count"), heard)
             .flex_none()
-            .max_w(px(if wrong { 190. } else { 90. }))
+            .max_w(ui(if wrong { 190. } else { 90. }))
             .truncate()
-            .text_size(px(12.))
+            .text_size(ui(12.))
             .text_color(if wrong { red } else { muted })
             .child(SharedString::from(said));
         let first = div()
             .flex()
             .items_center()
-            .gap(px(4.))
+            .gap(ui(4.))
             .child(boxed(&self.field, cx))
-            .child(count.px(px(5.)))
+            .child(count.px(ui(5.)))
             .child(
                 button("regex", None, ".*", self.regex, cx).on_click(cx.listener(
                     |this, _, window, cx| {
@@ -468,7 +468,7 @@ impl Render for Bar {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(4.))
+                    .gap(ui(4.))
                     .child(boxed(&self.with, cx))
                     .child(button("one", None, "Replace", false, cx).on_click(
                         cx.listener(|this, _, window, cx| this.replace(false, window, cx)),
@@ -482,12 +482,13 @@ impl Render for Bar {
             .role(Role::Search)
             .aria_label("Find")
             .occlude()
-            .w(px(400.))
-            .p(px(7.))
+            .w(ui(400.))
+            .min_w_0()
+            .p(ui(7.))
             .flex()
             .flex_col()
-            .gap(px(5.))
-            .rounded(px(10.))
+            .gap(ui(5.))
+            .rounded(ui(10.))
             .bg(panel)
             .border_1()
             .border_color(line)

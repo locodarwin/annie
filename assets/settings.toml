@@ -33,8 +33,15 @@
 # A small map of the document along the scroll bar.
 # map = false
 
-# Buttons for bold and the like over what is selected.
+# The toolbar under the title.
 # toolbar = true
+
+# Buttons for bold and the like over what is selected.
+# selection-bar = true
+
+# How large menus, panels, tabs and the toolbar are, in percent. The document's text has
+# text-size, and the zoom.
+# interface-size = 100
 
 # The lines of source have numbers.
 # line-numbers = true

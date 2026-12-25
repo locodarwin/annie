@@ -44,8 +44,12 @@ pub struct Settings {
     pub swap_panels: bool,
     /// A small map of the document along the scroll bar.
     pub map: bool,
-    /// The bar over a selection.
+    /// The bar under the title.
     pub toolbar: bool,
+    /// The bar over a selection.
+    pub selection_bar: bool,
+    /// How large menus, panels and the like are, of a hundred.
+    pub interface_size: f32,
     /// The lines of source have numbers.
     pub line_numbers: bool,
     /// The count of words in the corner.
@@ -71,6 +75,9 @@ pub struct Settings {
     keys: Vec<(When, Command, Vec<String>)>,
 }
 
+/// The least and the most that `interface-size` can be.
+pub const INTERFACE: (f32, f32) = (70., 200.);
+
 impl Default for Settings {
     fn default() -> Self {
         Settings {
@@ -83,6 +90,8 @@ impl Default for Settings {
             swap_panels: false,
             map: false,
             toolbar: true,
+            selection_bar: true,
+            interface_size: 100.,
             line_numbers: true,
             word_count: true,
             checks: true,
@@ -243,6 +252,14 @@ impl Settings {
             "swap-panels" => self.swap_panels = yes()?,
             "map" => self.map = yes()?,
             "toolbar" => self.toolbar = yes()?,
+            "selection-bar" => self.selection_bar = yes()?,
+            "interface-size" => {
+                let size = value.trim_end_matches('%').parse().ok();
+                let size = size.filter(|size| (INTERFACE.0..=INTERFACE.1).contains(size));
+                let (least, most) = INTERFACE;
+                self.interface_size =
+                    size.ok_or(format!("{key} is a number from {least} to {most}"))?;
+            }
             "line-numbers" => self.line_numbers = yes()?,
             "word-count" => self.word_count = yes()?,
             "checks" => self.checks = yes()?,
@@ -461,6 +478,7 @@ pub fn apply(source: Source, cx: &mut App) -> Vec<String> {
         .iter()
         .map(|m| format!("settings.toml, line {}: {}", m.line, m.what))
         .collect();
+    theme::set_ui_scale(settings.interface_size / 100.);
     cx.set_global(settings);
     cx.global_mut::<Now>().source = source;
     bind(cx);

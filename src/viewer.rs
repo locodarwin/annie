@@ -13,7 +13,7 @@ use gpui::{
 use crate::diagram::Drawing;
 use crate::page::diagram;
 use crate::spoken::aloud;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 pub struct Closed;
 
@@ -201,11 +201,11 @@ impl Render for Viewer {
             .child(
                 div()
                     .absolute()
-                    .bottom(px(20.))
+                    .bottom(ui(20.))
                     .w_full()
                     .flex()
                     .justify_center()
-                    .text_size(px(12.5))
+                    .text_size(ui(12.5))
                     .text_color(white().opacity(0.72))
                     .child(said),
             )

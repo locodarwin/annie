@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, Context, HighlightStyle, MouseButton, Role, ScrollStrategy, SharedString,
-    StyledText, UniformListScrollHandle, Window, anchored, deferred, div, point, prelude::*, px,
+    StyledText, UniformListScrollHandle, Window, anchored, deferred, div, point, prelude::*,
     uniform_list,
 };
 
@@ -16,7 +16,7 @@ use crate::buffer::Selection;
 use crate::commands::Command;
 use crate::md::{self, Kind, Markdown};
 use crate::page::Mode;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 use crate::{emoji, file, files, picker};
 
 const ROW: f32 = 30.;
@@ -460,33 +460,33 @@ impl Editor {
         });
         let list = uniform_list("suggestions", count, rows)
             .track_scroll(&suggest.scroll)
-            .h(px(tall));
+            .h(ui(tall));
         let card = div()
             .id("suggest")
             .role(Role::ListBox)
             .aria_label("Suggestions")
             .occlude()
-            .w(px(wide))
-            .p(px(5.))
-            .rounded(px(10.))
+            .w(ui(wide))
+            .p(ui(5.))
+            .rounded(ui(10.))
             .bg(theme.panel)
             .border_1()
             .border_color(theme.line)
             .shadow_lg()
-            .text_size(px(12.5))
+            .text_size(ui(12.5))
             .font_family("Inter")
             .child(list);
-        let below = point(at.left() - px(12.), at.bottom() + px(6.));
+        let below = point(at.left() - ui(12.), at.bottom() + ui(6.));
         // Where there is no room below, it goes above the line instead of over it.
         let room = self.bounds.bottom() - below.y;
-        let above = room < px(tall + 24.) && at.top() - self.bounds.top() > room;
+        let above = room < ui(tall + 24.) && at.top() - self.bounds.top() > room;
         let place = match above {
             true => anchored()
                 .anchor(gpui::Anchor::BottomLeft)
-                .position(point(below.x, at.top() - px(6.))),
+                .position(point(below.x, at.top() - ui(6.))),
             false => anchored().position(below),
         };
-        let place = place.snap_to_window_with_margin(px(10.)).child(card);
+        let place = place.snap_to_window_with_margin(ui(10.)).child(card);
         Some(deferred(place).with_priority(1).into_any_element())
     }
 
@@ -511,20 +511,20 @@ impl Editor {
             .role(Role::ListBoxOption)
             .aria_label(row.title.clone())
             .aria_selected(i == suggest.at)
-            .h(px(ROW))
+            .h(ui(ROW))
             .w_full()
-            .px(px(8.))
+            .px(ui(8.))
             .flex()
             .items_center()
-            .gap(px(8.))
-            .rounded(px(6.))
+            .gap(ui(8.))
+            .rounded(ui(6.))
             .when(i == suggest.at, |d| d.bg(hover))
             .hover(move |d| d.bg(hover))
             .when(!row.sign.is_empty(), |d| {
                 d.child(
                     div()
                         .flex_none()
-                        .w(px(22.))
+                        .w(ui(22.))
                         .text_center()
                         .text_color(muted)
                         .child(row.sign.clone()),

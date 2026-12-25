@@ -14,7 +14,7 @@ mod slide;
 mod spoken;
 mod suggest;
 mod vim;
-mod write;
+pub mod write;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -1355,10 +1355,10 @@ impl Editor {
             }
             // Nothing here changes the document.
             Undo | Redo | Cut | Paste | PastePlain | BulletList | NumberedList | TaskList
-            | Quote | CodeBlock | Table | Rule | Contents | DeleteLine | Newline | LineBreak
-            | Indent | Outdent | Backspace | Delete | BackspaceWord | DeleteWord | Tick | Bold
-            | Italic | Code | Strike | Link | Paragraph | Heading1 | Heading2 | Heading3
-            | Heading4 | Heading5 | Heading6 | JumpNote => return true,
+            | Quote | CodeBlock | Table | Picture | Rule | Contents | DeleteLine | Newline
+            | LineBreak | Indent | Outdent | Backspace | Delete | BackspaceWord | DeleteWord
+            | Tick | Bold | Italic | Code | Strike | Link | Paragraph | Heading1 | Heading2
+            | Heading3 | Heading4 | Heading5 | Heading6 | JumpNote => return true,
             _ => return false,
         };
         self.scroll_by(by, window, cx);
@@ -1368,6 +1368,9 @@ impl Editor {
 
     /// Puts marks around the selection, or the word the cursor is in, or takes them away.
     fn surround(&mut self, mark: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.unmark(mark, window, cx) {
+            return;
+        }
         let text = self.document.read(cx).buffer.text();
         let mut range = self.selection.range();
         if range.is_empty() {
@@ -1927,6 +1930,7 @@ impl Editor {
             | AlignCenter | AlignRight | TidyTable => self.change_grid(command, window, cx),
             Rule => self.insert_block("---\n\n§", window, cx),
             Contents => self.contents(window, cx),
+            Picture => self.ask_picture(window, cx),
             Link => self.link(window, cx),
             Paragraph => self.heading(0, window, cx),
             Heading1 => self.heading(1, window, cx),

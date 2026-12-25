@@ -12,7 +12,7 @@ use gpui::{
 use crate::editor::Editor;
 use crate::page::Slide;
 use crate::spoken::{self, aloud};
-use crate::theme::{self, Theme};
+use crate::theme::{self, Theme, ui};
 
 /// They are over; the slide that was shown is here in the document.
 pub struct Ended(pub usize);
@@ -200,13 +200,13 @@ impl Render for Slides {
                         |d, t| d.opacity(t),
                     ),
             )
-            .child(bar.absolute().bottom_0().left_0().w_full().h(px(3.)))
+            .child(bar.absolute().bottom_0().left_0().w_full().h(ui(3.)))
             .child(
                 div()
                     .absolute()
-                    .bottom(px(14.))
-                    .right(px(20.))
-                    .text_size(px(12.5))
+                    .bottom(ui(14.))
+                    .right(ui(20.))
+                    .text_size(ui(12.5))
                     .text_color(muted)
                     .child(format!("{} / {count}", self.at + 1)),
             )

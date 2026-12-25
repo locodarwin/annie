@@ -11,7 +11,7 @@ use crate::buffer::Selection;
 use crate::commands::Command;
 use crate::document::Document;
 use crate::editor::Editor;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 const WIDE: Pixels = px(470.);
 const TALL: Pixels = px(230.);
@@ -114,7 +114,7 @@ impl Render for Peek {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .rounded(px(10.))
+            .rounded(ui(10.))
             .bg(if small { theme.panel } else { theme.background })
             .border_1()
             .border_color(theme.line)
@@ -123,10 +123,10 @@ impl Render for Peek {
                 d.child(
                     div()
                         .flex_none()
-                        .px(px(12.))
-                        .py(px(7.))
+                        .px(ui(12.))
+                        .py(ui(7.))
                         .truncate()
-                        .text_size(px(12.))
+                        .text_size(ui(12.))
                         .text_color(theme.muted)
                         .child(self.said.clone()),
                 )

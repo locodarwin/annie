@@ -15,7 +15,7 @@ use crate::buffer::Selection;
 use crate::commands::{Command, Run};
 use crate::spoken::{self, Line, Offer, Told};
 use crate::text::{Look, shape};
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 use crate::unicode;
 
 /// Its text is another.
@@ -29,7 +29,7 @@ pub struct Field {
     marked: Option<Range<usize>>,
     hint: SharedString,
     focus: FocusHandle,
-    size: Pixels,
+    size: f32,
     /// How far it is scrolled, when the text is longer than the room.
     aside: Pixels,
     bounds: Bounds<Pixels>,
@@ -56,7 +56,7 @@ impl Field {
             marked: None,
             hint: hint.into(),
             focus: cx.focus_handle(),
-            size: px(size),
+            size,
             aside: px(0.),
             bounds: Bounds::default(),
             line: None,
@@ -397,7 +397,7 @@ impl Element for Text {
     ) -> (LayoutId, ()) {
         let mut style = Style::default();
         style.size.width = relative(1.).into();
-        style.size.height = (self.0.read(cx).size * 1.5).into();
+        style.size.height = ui(self.0.read(cx).size * 1.5).into();
         (window.request_layout(style, [], cx), ())
     }
 
@@ -421,7 +421,7 @@ impl Element for Text {
             };
             let look = Look {
                 font: gpui::font("Inter"),
-                size: field.size,
+                size: ui(field.size),
                 color: if empty { muted.opacity(0.8) } else { ink },
                 back: None,
                 underline: None,

@@ -9,7 +9,7 @@ use std::time::Duration;
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     HighlightStyle, Role, ScrollStrategy, SharedString, StyledText, Subscription, Task, Toggled,
-    UniformListScrollHandle, WeakEntity, Window, div, prelude::*, px, svg, uniform_list,
+    UniformListScrollHandle, WeakEntity, Window, div, prelude::*, svg, uniform_list,
 };
 
 use crate::buffer::Selection;
@@ -20,7 +20,7 @@ use crate::files;
 use crate::find::{boxed, button, made, places};
 use crate::regex::{Regex, filled};
 use crate::spoken::{Offer, aloud};
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 /// More than this are too many to read.
 const MOST: usize = 5000;
@@ -455,15 +455,15 @@ impl Search {
                 .aria_label("Replace here")
                 .aria_toggled(Toggled::from(ticked))
                 .flex_none()
-                .size(px(14.))
-                .rounded(px(4.))
+                .size(ui(14.))
+                .rounded(ui(4.))
                 .flex()
                 .items_center()
                 .justify_center()
                 .map(|d| match ticked {
                     true => d
                         .bg(accent)
-                        .child(svg().path("icons/check.svg").size(px(11.)).text_color(page)),
+                        .child(svg().path("icons/check.svg").size(ui(11.)).text_color(page)),
                     false => d.border_1().border_color(muted.opacity(0.6)),
                 })
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -476,14 +476,14 @@ impl Search {
             .role(Role::ListBoxOption)
             .aria_label(self.row_said(at))
             .aria_selected(at == self.at)
-            .h(px(ROW))
+            .h(ui(ROW))
             .w_full()
-            .px(px(8.))
+            .px(ui(8.))
             .flex()
             .items_center()
-            .gap(px(7.))
-            .rounded(px(6.))
-            .text_size(px(12.5))
+            .gap(ui(7.))
+            .rounded(ui(6.))
+            .text_size(ui(12.5))
             .when(at == self.at, |d| d.bg(hover))
             .hover(move |d| d.bg(hover.opacity(0.6)))
             .children(tick)
@@ -501,7 +501,7 @@ impl Search {
                 .child(
                     div()
                         .flex_none()
-                        .text_size(px(11.5))
+                        .text_size(ui(11.5))
                         .text_color(muted)
                         .child(group.hits.len().to_string()),
                 )
@@ -515,13 +515,13 @@ impl Search {
                 };
                 let lit = (!hit.lit.is_empty()).then(|| (hit.lit.clone(), style));
                 let shown = StyledText::new(hit.shown.clone()).with_highlights(lit);
-                row.when(!self.open, |d| d.pl(px(14.)))
+                row.when(!self.open, |d| d.pl(ui(14.)))
                     .text_color(muted)
                     .child(div().flex_1().min_w_0().truncate().child(shown))
                     .child(
                         div()
                             .flex_none()
-                            .text_size(px(11.))
+                            .text_size(ui(11.))
                             .text_color(muted.opacity(0.7))
                             .child((hit.line + 1).to_string()),
                     )
@@ -616,14 +616,14 @@ impl Render for Search {
             .child(
                 div()
                     .flex_none()
-                    .p(px(8.))
+                    .p(ui(8.))
                     .flex()
                     .flex_col()
-                    .gap(px(6.))
+                    .gap(ui(6.))
                     .child(
                         div()
                             .flex()
-                            .gap(px(2.))
+                            .gap(ui(2.))
                             .child(where_from("folder", "Folder", false, cx))
                             .child(where_from("open", "Open files", true, cx)),
                     )
@@ -631,7 +631,7 @@ impl Render for Search {
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(4.))
+                            .gap(ui(4.))
                             .child(boxed(&self.field, cx))
                             .child(button("regex", None, ".*", self.regex, cx).on_click(
                                 cx.listener(|this, _, _, cx| {
@@ -645,7 +645,7 @@ impl Render for Search {
                             div()
                                 .flex()
                                 .items_center()
-                                .gap(px(4.))
+                                .gap(ui(4.))
                                 .child(boxed(&self.with, cx))
                                 .child(
                                     button("replace", None, "Replace", ticked > 0, cx)
@@ -655,8 +655,8 @@ impl Render for Search {
                     })
                     .child(
                         aloud(div().id("said"), said.clone())
-                            .px(px(4.))
-                            .text_size(px(12.))
+                            .px(ui(4.))
+                            .text_size(ui(12.))
                             .text_color(ink)
                             .child(said),
                     ),
@@ -664,7 +664,7 @@ impl Render for Search {
             .child(
                 uniform_list("found", self.rows.len(), rows)
                     .track_scroll(&self.scroll)
-                    .px(px(6.))
+                    .px(ui(6.))
                     .flex_1()
                     .min_h_0(),
             )

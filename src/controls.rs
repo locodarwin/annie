@@ -11,7 +11,7 @@ use gpui::{
 };
 
 use crate::commands::{Command, Run};
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 /// Makes something that can be pressed, and reached with Tab.
 pub fn pressable(
@@ -41,9 +41,9 @@ pub fn pressable(
 fn ring(accent: gpui::Hsla) -> Vec<BoxShadow> {
     vec![BoxShadow {
         color: accent.opacity(0.6),
-        offset: point(px(0.), px(0.)),
-        blur_radius: px(0.),
-        spread_radius: px(2.),
+        offset: point(ui(0.), ui(0.)),
+        blur_radius: ui(0.),
+        spread_radius: ui(2.),
         inset: true,
     }]
 }
@@ -77,9 +77,9 @@ pub fn choices(
         let pick = pick.clone();
         let it = div()
             .id(ElementId::from((id, i)))
-            .px(px(11.))
-            .py(px(4.))
-            .rounded(px(6.))
+            .px(ui(11.))
+            .py(ui(4.))
+            .rounded(ui(6.))
             .border_1()
             .map(|d| match i == chosen {
                 true => d.bg(page).border_color(line).shadow_xs(),
@@ -102,9 +102,9 @@ pub fn choices(
         .aria_label(id.replace('-', " "))
         .flex()
         .flex_wrap()
-        .p(px(2.))
+        .p(ui(2.))
         .gap(px(1.))
-        .rounded(px(8.))
+        .rounded(ui(8.))
         .bg(text.opacity(0.055))
         .children(labels.iter().enumerate().map(one))
 }
@@ -121,15 +121,15 @@ pub fn switch(
     let (accent, text, page) = (theme.accent, theme.text, theme.background);
     let it = div()
         .id(id)
-        .w(px(32.))
-        .h(px(18.))
-        .p(px(2.))
+        .w(ui(32.))
+        .h(ui(18.))
+        .p(ui(2.))
         .flex()
         .flex_none()
         .rounded_full()
         .bg(if on { accent } else { text.opacity(0.2) })
         .when(on, |d| d.justify_end())
-        .child(div().size(px(14.)).rounded_full().bg(page).shadow_xs());
+        .child(div().size(ui(14.)).rounded_full().bg(page).shadow_xs());
     pressable(it, Role::Switch, label, cx, move |w, cx| turn(!on, w, cx))
         .aria_toggled(Toggled::from(on))
 }
@@ -146,9 +146,9 @@ pub fn button(
     let label = label.into();
     let it = div()
         .id(ElementId::from(label.clone()))
-        .px(px(14.))
-        .py(px(6.))
-        .rounded(px(7.))
+        .px(ui(14.))
+        .py(ui(6.))
+        .rounded(ui(7.))
         .font_weight(gpui::FontWeight::MEDIUM)
         .map(|d| match first {
             true => d
@@ -174,13 +174,13 @@ pub fn opener(
     let (label, value) = (label.into(), value.into());
     let it = div()
         .id(id)
-        .max_w(px(250.))
-        .px(px(11.))
-        .py(px(5.))
+        .max_w(ui(250.))
+        .px(ui(11.))
+        .py(ui(5.))
         .flex()
         .items_center()
-        .gap(px(9.))
-        .rounded(px(7.))
+        .gap(ui(9.))
+        .rounded(ui(7.))
         .border_1()
         .border_color(line)
         .hover(move |d| d.bg(hover))
@@ -189,7 +189,7 @@ pub fn opener(
             div()
                 .flex_none()
                 .text_color(text.opacity(0.5))
-                .text_size(px(9.))
+                .text_size(ui(9.))
                 .child("▾"),
         );
     pressable(it, Role::Button, format!("{label}: {value}"), cx, open)
@@ -209,12 +209,12 @@ pub fn stepper(
         let step = step.clone();
         let it = div()
             .id(ElementId::from((id, (by + 2.) as usize)))
-            .w(px(26.))
-            .h(px(24.))
+            .w(ui(26.))
+            .h(ui(24.))
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(6.))
+            .rounded(ui(6.))
             .text_color(text.opacity(0.7))
             .hover(move |d| d.bg(hover).text_color(text))
             .child(sign);
@@ -225,11 +225,11 @@ pub fn stepper(
     div()
         .flex()
         .items_center()
-        .p(px(2.))
-        .rounded(px(8.))
+        .p(ui(2.))
+        .rounded(ui(8.))
         .bg(text.opacity(0.055))
         .child(less)
-        .child(div().min_w(px(52.)).flex().justify_center().child(shown))
+        .child(div().min_w(ui(52.)).flex().justify_center().child(shown))
         .child(more)
 }
 

@@ -2,7 +2,7 @@
 //! use, one `name = "value"` a line, which can also say how the page's type is set and how
 //! code looks. Everything drawn takes its colors from here.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 
 use gpui::{Font, FontFeatures, FontStyle, FontWeight, Global, Hsla, Pixels, SharedString, rgb};
@@ -151,6 +151,8 @@ struct InUse {
 thread_local! {
     // The page asks for it at every measure, and only on the window's thread.
     static TYPE: RefCell<InUse> = RefCell::new(InUse::of(&Type::default(), 1.));
+    // What everything around the page is multiplied by.
+    static UI: Cell<f32> = const { Cell::new(1.) };
 }
 
 const TEXT_SIZE: f32 = 16.5;
@@ -210,6 +212,20 @@ pub fn heading() -> Font {
 /// A measure on the page, at the size the text has.
 pub fn px(measure: f32) -> Pixels {
     gpui::px(measure * TYPE.with_borrow(|t| t.scale))
+}
+
+/// A measure of what is around the page: menus, panels, tabs, the toolbar and windows that
+/// ask. It has a size of its own.
+pub fn ui(measure: f32) -> Pixels {
+    gpui::px(measure * ui_scale())
+}
+
+pub fn ui_scale() -> f32 {
+    UI.get()
+}
+
+pub fn set_ui_scale(scale: f32) {
+    UI.set(scale);
 }
 
 /// The height of a line of text.

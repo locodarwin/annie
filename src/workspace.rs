@@ -40,10 +40,12 @@ use crate::spoken::{aloud, called};
 use crate::state::{self, Layout};
 use crate::templates;
 use crate::theme::editor::{self as colors, Colors};
-use crate::theme::{self, Theme};
+use crate::theme::{self, Theme, ui};
 use crate::update::{self, News};
 use crate::viewer::{self, Seen, Viewer};
 use crate::windows;
+
+mod toolbar;
 
 struct Tab {
     editor: Entity<Editor>,
@@ -67,6 +69,8 @@ pub struct Workspace {
     files: Option<Entity<Files>>,
     files_shown: bool,
     files_width: Pixels,
+    /// Where the buttons of the toolbar are that open a menu.
+    openers: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     /// Shows in place of the Files panel.
     search: Option<Entity<Search>>,
     search_shown: bool,
@@ -182,6 +186,7 @@ impl Workspace {
             files: None,
             files_shown: false,
             files_width: px(230.),
+            openers: Rc::default(),
             search: None,
             search_shown: false,
             peek: None,
@@ -522,17 +527,17 @@ impl Workspace {
         };
         let bar = aloud(div().id("news"), said.clone())
             .flex_none()
-            .px(px(16.))
-            .py(px(6.))
+            .px(ui(16.))
+            .py(ui(6.))
             .flex()
             .items_center()
-            .gap(px(6.))
+            .gap(ui(6.))
             .bg(accent.opacity(0.1))
             .border_b_1()
             .border_color(line)
-            .text_size(px(12.5));
+            .text_size(ui(12.5));
         if getting {
-            return Some(bar.py(px(12.)).child(said).into_any_element());
+            return Some(bar.py(ui(12.)).child(said).into_any_element());
         }
         let (this, page, new) = (cx.entity(), update::page(&version), version.clone());
         let bar = bar
@@ -1914,14 +1919,14 @@ impl Workspace {
         };
         called(div().id("status-bar"), Role::Group, "Status bar")
             .flex_none()
-            .h(px(26.))
-            .px(px(14.))
+            .h(ui(26.))
+            .px(ui(14.))
             .flex()
             .items_center()
-            .gap(px(20.))
+            .gap(ui(20.))
             .border_t_1()
             .border_color(theme.line)
-            .text_size(px(12.))
+            .text_size(ui(12.))
             .text_color(muted)
             .child(part(shown, Some(Command::NextMode)))
             .child(div().flex_1())
@@ -2627,7 +2632,7 @@ impl Workspace {
             menu::sub(group, items)
         };
         let items = commands::groups().iter().map(menu).collect();
-        self.show_menu(gpui::point(px(20.), px(40.)), &items, window, cx);
+        self.show_menu(gpui::point(ui(20.), ui(40.)), &items, window, cx);
     }
 
     fn command_item(&self, command: Command, cx: &App) -> Option<menu::Item> {
@@ -2694,8 +2699,8 @@ impl Workspace {
                     false => self.ask_search(command == ReplaceOpen, window, cx),
                 }
             }
-            Map | SwapPanels | LineNumbers | FocusMode | Typewriter | WordCount | StatusBar
-            | Checks => {
+            Map | SwapPanels | LineNumbers | FocusMode | Typewriter | WordCount | Toolbar
+            | StatusBar | Checks => {
                 let settings = cx.global::<settings::Settings>();
                 let on = match command {
                     Map => settings.map,
@@ -2705,6 +2710,7 @@ impl Workspace {
                     Typewriter => settings.typewriter,
                     WordCount => settings.word_count,
                     Checks => settings.checks,
+                    Toolbar => settings.toolbar,
                     _ => settings.status_bar,
                 };
                 let to = if on { "false" } else { "true" };
@@ -2806,6 +2812,18 @@ impl Workspace {
             ZoomIn => self.zoom(settings::zoom(cx) * 1.1, cx),
             ZoomOut => self.zoom(settings::zoom(cx) / 1.1, cx),
             ZoomReset => self.zoom(1., cx),
+            UiLarger | UiSmaller | UiReset => {
+                let now = cx.global::<settings::Settings>().interface_size;
+                let to = match command {
+                    UiLarger => now + 10.,
+                    UiSmaller => now - 10.,
+                    _ => 100.,
+                };
+                let (least, most) = settings::INTERFACE;
+                let to = to.clamp(least, most).round();
+                self.set("interface-size", &to.to_string(), cx);
+                self.tell(format!("Menus and panels: {to}%"), cx);
+            }
             NextTheme => self.change_theme(1, cx),
             PreviousTheme => self.change_theme(-1, cx),
             // Asked for from a panel.
@@ -2852,14 +2870,14 @@ impl Workspace {
             .occlude()
             .flex()
             .items_center()
-            .gap(px(4.))
-            .h(px(26.))
-            .pl(px(11.))
-            .pr(px(4.))
-            .max_w(px(190.))
-            .min_w(px(0.))
-            .rounded(px(7.))
-            .text_size(px(12.5))
+            .gap(ui(4.))
+            .h(ui(26.))
+            .pl(ui(11.))
+            .pr(ui(4.))
+            .max_w(ui(190.))
+            .min_w(ui(0.))
+            .rounded(ui(7.))
+            .text_size(ui(12.5))
             .text_color(if bright { text } else { muted })
             .when(active, |d| d.bg(hover))
             .when(!active, |d| d.hover(move |d| d.text_color(text)))
@@ -2870,8 +2888,8 @@ impl Workspace {
                     .role(Role::Button)
                     .aria_label(if pinned { "Unpin" } else { "Close" })
                     .flex_none()
-                    .size(px(18.))
-                    .rounded(px(5.))
+                    .size(ui(18.))
+                    .rounded(ui(5.))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -2879,7 +2897,7 @@ impl Workspace {
                     .child(
                         svg()
                             .path(icon)
-                            .size(px(12.5))
+                            .size(ui(12.5))
                             .text_color(match active || dirty || pinned {
                                 true => muted,
                                 false => muted.opacity(0.),
@@ -2935,8 +2953,8 @@ impl Workspace {
         let count = self.panes[&id].tabs.len();
         called(div().id(("tabs", id)), Role::TabList, "Tabs")
             .flex()
-            .min_w(px(0.))
-            .gap(px(2.))
+            .min_w(ui(0.))
+            .gap(ui(2.))
             .children((0..count).map(|i| self.tab(id, i, cx)))
     }
 
@@ -2956,16 +2974,16 @@ impl Workspace {
         div()
             .flex()
             .items_center()
-            .min_w(px(0.))
-            .gap(px(2.))
-            .text_size(px(12.5))
+            .min_w(ui(0.))
+            .gap(ui(2.))
+            .text_size(ui(12.5))
             .text_color(theme.muted)
             .child(div().truncate().child(document.name()))
             .when(document.buffer.is_dirty(), |d| {
                 d.child(
                     svg()
                         .path("icons/dot.svg")
-                        .size(px(12.5))
+                        .size(ui(12.5))
                         .text_color(theme.accent),
                 )
             })
@@ -2999,9 +3017,9 @@ impl Workspace {
                 .role(Role::Button)
                 .aria_label(label)
                 .flex_none()
-                .px(px(10.))
-                .py(px(4.))
-                .rounded(px(6.))
+                .px(ui(10.))
+                .py(ui(4.))
+                .rounded(ui(6.))
                 .cursor_pointer()
                 .hover(move |d| d.bg(hover))
                 .font_weight(gpui::FontWeight::MEDIUM)
@@ -3018,15 +3036,15 @@ impl Workspace {
         });
         aloud(div().id("conflict"), said.clone())
             .flex_none()
-            .px(px(16.))
-            .py(px(6.))
+            .px(ui(16.))
+            .py(ui(6.))
             .flex()
             .items_center()
-            .gap(px(6.))
+            .gap(ui(6.))
             .bg(accent.opacity(0.1))
             .border_b_1()
             .border_color(line)
-            .text_size(px(12.5))
+            .text_size(ui(12.5))
             .child(div().flex_1().min_w_0().child(said))
             .child(show)
             .child(button("Keep mine", false, cx))
@@ -3095,14 +3113,14 @@ impl Workspace {
             .map(|d| match across {
                 true => d
                     .top_0()
-                    .left(px(-4.))
-                    .w(px(9.))
+                    .left(ui(-4.))
+                    .w(ui(9.))
                     .h_full()
                     .cursor_col_resize(),
                 false => d
                     .left_0()
-                    .top(px(-4.))
-                    .h(px(9.))
+                    .top(ui(-4.))
+                    .h(ui(9.))
                     .w_full()
                     .cursor_row_resize(),
             })
@@ -3140,7 +3158,7 @@ impl Workspace {
                     true => at.right() - event.position.x,
                     false => event.position.x - at.left(),
                 };
-                let width = width.clamp(px(140.), px(600.));
+                let width = (width / theme::ui_scale()).clamp(px(140.), px(600.));
                 match which {
                     Sizing::Files => self.files_width = width,
                     _ => self.outline_width = width,
@@ -3184,8 +3202,8 @@ impl Workspace {
         let strip = (self.panes.len() > 1).then(|| {
             div()
                 .flex_none()
-                .h(px(34.))
-                .px(px(8.))
+                .h(ui(34.))
+                .px(ui(8.))
                 .flex()
                 .items_center()
                 .overflow_hidden()
@@ -3212,8 +3230,8 @@ impl Workspace {
                     .when_some(
                         self.find.clone().filter(|_| id == self.focused),
                         |d, bar| {
-                            let corner = div().absolute().top(px(6.)).right(px(18.));
-                            d.child(corner.max_w_full().child(bar))
+                            let corner = div().absolute().top(ui(6.)).right(ui(18.)).left(ui(8.));
+                            d.child(corner.flex().justify_end().child(bar))
                         },
                     ),
             )
@@ -3232,26 +3250,27 @@ impl Workspace {
                 .aria_expanded(lit)
                 .group(name)
                 .occlude()
-                .size(px(30.))
+                .size(ui(30.))
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(6.))
+                .rounded(ui(6.))
                 .hover(move |d| d.bg(hover))
                 .child(
                     svg()
                         .path(icon)
-                        .size(px(16.))
+                        .size(ui(16.))
                         .text_color(if lit { text } else { muted })
                         .group_hover(name, move |s| s.text_color(text)),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| this.run(command, window, cx)))
+                .map(|button| toolbar::tipped(button, command))
         };
         let menu = self.menu.is_some();
         let shown = self.files_shown && !self.search_shown;
         div()
             .flex()
-            .ml(px(6.))
+            .ml(ui(6.))
             .child(button("menu", "icons/menu.svg", menu, Command::Menu))
             .child(button("files", "icons/files.svg", shown, Command::Files))
             .child(button(
@@ -3272,9 +3291,9 @@ impl Workspace {
                     .id(label)
                     .role(Role::Button)
                     .aria_label(label)
-                    .px(px(14.))
-                    .py(px(6.))
-                    .rounded(px(7.))
+                    .px(ui(14.))
+                    .py(ui(6.))
+                    .rounded(ui(7.))
                     .cursor_pointer()
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .map(|d| match first {
@@ -3296,7 +3315,7 @@ impl Workspace {
             .bg(black().opacity(0.22))
             .flex()
             .justify_center()
-            .pt(px(110.))
+            .pt(ui(110.))
             .child(
                 div()
                     .id("dialog")
@@ -3305,27 +3324,27 @@ impl Workspace {
                     .aria_description(dialog.detail.clone())
                     .aria_active_descendant()
                     .h_auto()
-                    .w(px(400.))
+                    .w(ui(400.))
                     .self_start()
-                    .p(px(22.))
+                    .p(ui(22.))
                     .flex()
                     .flex_col()
-                    .gap(px(8.))
-                    .rounded(px(12.))
+                    .gap(ui(8.))
+                    .rounded(ui(12.))
                     .bg(theme.panel)
                     .border_1()
                     .border_color(line)
                     .shadow_lg()
                     .child(
                         div()
-                            .text_size(px(15.))
+                            .text_size(ui(15.))
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .child(dialog.title.clone()),
                     )
                     .child(
                         div()
-                            .text_size(px(12.5))
-                            .line_height(px(20.))
+                            .text_size(ui(12.5))
+                            .line_height(ui(20.))
                             .text_color(theme.muted)
                             .child(dialog.detail.clone()),
                     )
@@ -3333,9 +3352,9 @@ impl Workspace {
                         div()
                             .flex()
                             .justify_end()
-                            .gap(px(6.))
-                            .mt(px(12.))
-                            .text_size(px(12.5))
+                            .gap(ui(6.))
+                            .mt(ui(12.))
+                            .text_size(ui(12.5))
                             .child(button("Cancel", false, None, cx))
                             .map(|d| match dialog.leave {
                                 Leave::Begin(_) => {
@@ -3360,21 +3379,21 @@ impl Workspace {
         div()
             .absolute()
             .left_0()
-            .bottom(px(22.))
+            .bottom(ui(22.))
             .w_full()
-            .px(px(40.))
+            .px(ui(40.))
             .flex()
             .justify_center()
             .child(
                 aloud(div().id("notice"), text.clone())
-                    .px(px(14.))
-                    .py(px(8.))
-                    .rounded(px(9.))
+                    .px(ui(14.))
+                    .py(ui(8.))
+                    .rounded(ui(9.))
                     .bg(theme.panel)
                     .border_1()
                     .border_color(theme.line)
                     .shadow_md()
-                    .text_size(px(12.5))
+                    .text_size(ui(12.5))
                     .child(text),
             )
             .with_animation(
@@ -3422,7 +3441,7 @@ impl Render for Workspace {
             );
             div()
                 .relative()
-                .w(width)
+                .w(width * theme::ui_scale())
                 .h_full()
                 .flex_none()
                 .child(place.absolute().size_full())
@@ -3462,7 +3481,7 @@ impl Render for Workspace {
             row = row.child(self.divider(true, sizing, line, cx)).child(panel);
         }
         if let Some(colors) = &self.colors {
-            let colors = div().w(px(286.)).h_full().flex_none().child(colors.clone());
+            let colors = div().w(ui(286.)).h_full().flex_none().child(colors.clone());
             row = row
                 .child(div().w(px(1.)).h_full().flex_none().bg(line))
                 .child(colors);
@@ -3478,6 +3497,7 @@ impl Render for Workspace {
             .role(Role::Group)
             .aria_label("annie")
             .track_focus(&self.focus)
+            .children(self.toolbar(window, cx))
             .children(self.news(cx).filter(|_| self.bare.is_none()))
             .child(div().flex_1().min_h_0().w_full().child(row))
             .children(bar)
@@ -3489,8 +3509,8 @@ impl Render for Workspace {
                         .top_0()
                         .left_0()
                         .size_full()
-                        .px(px(24.))
-                        .pt(px(46.))
+                        .px(ui(24.))
+                        .pt(ui(46.))
                         .flex()
                         .items_start()
                         .map(|d| match what {

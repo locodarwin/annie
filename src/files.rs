@@ -11,14 +11,14 @@ use std::time::Duration;
 use gpui::{
     AnyElement, App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable,
     MouseButton, MouseDownEvent, Pixels, Point, Role, ScrollStrategy, SharedString, Task,
-    UniformListScrollHandle, Window, div, prelude::*, px, svg, uniform_list,
+    UniformListScrollHandle, Window, div, prelude::*, svg, uniform_list,
 };
 
 use crate::commands::{Command, Run};
 use crate::field::Field;
 use crate::menu::{Items, item};
 use crate::sys;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 pub enum Event {
     Open(PathBuf),
@@ -702,15 +702,15 @@ impl Files {
         let (accent, back, page) = (theme.accent, theme.selection, theme.background);
         let line = |depth: usize| {
             div()
-                .h(px(ROW))
+                .h(ui(ROW))
                 .w_full()
-                .pl(px(8. + 14. * depth as f32))
-                .pr(px(8.))
+                .pl(ui(8. + 14. * depth as f32))
+                .pr(ui(8.))
                 .flex()
                 .items_center()
-                .gap(px(5.))
-                .rounded(px(6.))
-                .text_size(px(12.5))
+                .gap(ui(5.))
+                .rounded(ui(6.))
+                .text_size(ui(12.5))
         };
         let icon = |open: bool| {
             svg()
@@ -719,16 +719,16 @@ impl Files {
                 } else {
                     "icons/right.svg"
                 })
-                .size(px(12.))
+                .size(ui(12.))
                 .flex_none()
                 .text_color(muted)
         };
         let field = |field: &Entity<Field>| {
             div()
                 .flex_1()
-                .px(px(4.))
-                .ml(px(-5.))
-                .rounded(px(4.))
+                .px(ui(4.))
+                .ml(ui(-5.))
+                .rounded(ui(4.))
                 .bg(page)
                 .border_1()
                 .border_color(accent)
@@ -741,7 +741,7 @@ impl Files {
             };
             let above = self.rows.iter().find(|r| r.path == naming.at);
             return line(above.map_or(0, |r| r.depth + 1))
-                .child(div().w(px(12.)).flex_none())
+                .child(div().w(ui(12.)).flex_none())
                 .child(field(&naming.field))
                 .into_any_element();
         };
@@ -777,7 +777,7 @@ impl Files {
             .when(!chosen, |d| d.hover(move |d| d.bg(hover.opacity(0.5))))
             .map(|d| match folder {
                 true => d.child(icon(self.open.contains(&path))),
-                false => d.child(div().w(px(12.)).flex_none()),
+                false => d.child(div().w(ui(12.)).flex_none()),
             })
             .map(|d| match renaming {
                 Some(naming) => d.child(field(&naming.field)),
@@ -828,15 +828,15 @@ impl Render for Ghost {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.global::<Theme>();
         div()
-            .px(px(10.))
-            .py(px(4.))
-            .rounded(px(6.))
+            .px(ui(10.))
+            .py(ui(4.))
+            .rounded(ui(6.))
             .bg(theme.panel)
             .border_1()
             .border_color(theme.line)
             .text_color(theme.text)
             .font_family("Inter")
-            .text_size(px(12.5))
+            .text_size(ui(12.5))
             .child(self.0.clone())
     }
 }
@@ -872,13 +872,13 @@ impl Render for Files {
                     What::Folder => "New folder",
                     _ => "New file",
                 })
-                .size(px(24.))
+                .size(ui(24.))
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(6.))
+                .rounded(ui(6.))
                 .hover(move |d| d.bg(hover))
-                .child(svg().path(icon).size(px(15.)).text_color(muted))
+                .child(svg().path(icon).size(ui(15.)).text_color(muted))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.name_new(what, this.target(), window, cx)
                 }))
@@ -916,12 +916,12 @@ impl Render for Files {
             .child(
                 div()
                     .flex_none()
-                    .h(px(34.))
-                    .pl(px(16.))
-                    .pr(px(8.))
+                    .h(ui(34.))
+                    .pl(ui(16.))
+                    .pr(ui(8.))
                     .flex()
                     .items_center()
-                    .text_size(px(12.))
+                    .text_size(ui(12.))
                     .text_color(muted)
                     .child(
                         div()
@@ -942,7 +942,7 @@ impl Render for Files {
             .child(
                 uniform_list("files", count, rows)
                     .track_scroll(&self.scroll)
-                    .px(px(6.))
+                    .px(ui(6.))
                     .flex_1()
                     .min_h_0(),
             )

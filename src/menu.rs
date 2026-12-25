@@ -4,11 +4,11 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Context, EventEmitter, FocusHandle, Focusable, MouseButton, Pixels, Point,
-    Role, SharedString, Window, anchored, deferred, div, point, prelude::*, px, svg,
+    Role, ScrollHandle, SharedString, Window, anchored, deferred, div, point, prelude::*, px, svg,
 };
 
 use crate::commands::{Command, Run};
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 #[derive(Clone)]
 pub struct Item {
@@ -50,7 +50,16 @@ pub struct Menu {
     chosen: Option<usize>,
     /// The one chosen in the menu that is open inside this one.
     within: Option<usize>,
+    /// How far down a menu is that is taller than the window.
+    scroll: ScrollHandle,
     focus: FocusHandle,
+}
+
+/// The room a menu keeps to the sides of the window, whose shadow is a part of it.
+const AROUND: Pixels = px(18.);
+
+fn kept(panel: AnyElement) -> impl IntoElement {
+    div().p(AROUND).child(panel)
 }
 
 /// The next item that isn't a line.
@@ -75,6 +84,7 @@ impl Menu {
             items,
             chosen: nested.then_some(0),
             within: None,
+            scroll: ScrollHandle::new(),
             focus: cx.focus_handle(),
         }
     }
@@ -119,10 +129,24 @@ impl Menu {
             (Command::Menu, ..) => cx.emit(Closed),
             _ => {}
         }
+        match self.within {
+            // Another menu came to be beside this one.
+            None if self.inside().is_some() => self.scroll.set_offset(point(px(0.), px(0.))),
+            within => {
+                let at = within.or(self.chosen).unwrap_or(0);
+                self.scroll.scroll_to_item(at)
+            }
+        }
         cx.notify();
     }
 
-    fn panel(&self, items: &Items, within: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn panel(
+        &self,
+        items: &Items,
+        within: bool,
+        most: Pixels,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.global::<Theme>();
         let (hover, line, muted) = (theme.hover, theme.line, theme.muted);
         let (panel, text) = (theme.panel, theme.text);
@@ -130,7 +154,7 @@ impl Menu {
         let mut rows = Vec::new();
         for (at, item) in items.iter().enumerate() {
             let Some(item) = item else {
-                let rule = div().h(px(1.)).mx(px(8.)).my(px(5.)).bg(line);
+                let rule = div().h(px(1.)).mx(ui(8.)).my(ui(5.)).bg(line);
                 rows.push(rule.into_any_element());
                 continue;
             };
@@ -149,27 +173,27 @@ impl Menu {
                     d.aria_active_descendant()
                 })
                 .relative()
-                .px(px(11.))
-                .h(px(if within { 26. } else { 28. }))
+                .px(ui(11.))
+                .h(ui(if within { 26. } else { 28. }))
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap(px(28.))
-                .rounded(px(6.))
+                .gap(ui(28.))
+                .rounded(ui(6.))
                 .when(chosen == Some(at), |d| d.bg(hover))
                 .child(div().whitespace_nowrap().child(item.label.clone()))
                 .map(|d| match item.inside.is_empty() {
                     true => d.child(
                         div()
                             .whitespace_nowrap()
-                            .text_size(px(12.))
+                            .text_size(ui(12.))
                             .text_color(muted)
                             .child(item.keys.clone()),
                     ),
                     false => d.child(
                         svg()
                             .path("icons/right.svg")
-                            .size(px(12.))
+                            .size(ui(12.))
                             .text_color(muted),
                     ),
                 })
@@ -178,7 +202,8 @@ impl Menu {
                     match within {
                         true => this.within = Some(at),
                         false if this.chosen != Some(at) => {
-                            (this.chosen, this.within) = (Some(at), None)
+                            (this.chosen, this.within) = (Some(at), None);
+                            this.scroll.set_offset(point(px(0.), px(0.)));
                         }
                         false => {}
                     }
@@ -190,28 +215,35 @@ impl Menu {
                     cx.listener(move |this, _, window, cx| this.choose(act.clone(), window, cx)),
                 )
                 .when(open, |d| {
-                    let inside = self.panel(&item.inside, true, cx);
+                    let inside = self.panel(&item.inside, true, most, cx);
                     d.child(
-                        div().absolute().top(px(-6.)).left_full().child(
-                            anchored()
-                                .snap_to_window_with_margin(px(18.))
-                                .child(div().pl(px(3.)).child(inside)),
-                        ),
+                        div()
+                            .absolute()
+                            .top(ui(-6.) - AROUND)
+                            .left_full()
+                            .ml(ui(3.) - AROUND)
+                            .child(anchored().snap_to_window().child(kept(inside))),
                     )
                 });
             rows.push(row.into_any_element());
         }
+        // One that has another menu beside it is short, and would cut that off.
+        let last = within || self.inside().is_none();
         div()
+            .id(if within { "inside" } else { "items" })
             .occlude()
-            .min_w(px(if within { 230. } else { 170. }))
-            .p(px(5.))
-            .rounded(px(10.))
+            .when(last, |d| {
+                d.max_h(most).overflow_y_scroll().track_scroll(&self.scroll)
+            })
+            .min_w(ui(if within { 230. } else { 170. }))
+            .p(ui(5.))
+            .rounded(ui(10.))
             .bg(panel)
             .text_color(text)
             .border_1()
             .border_color(line)
             .shadow_lg()
-            .text_size(px(12.5))
+            .text_size(ui(12.5))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .children(rows)
             .into_any_element()
@@ -227,6 +259,7 @@ impl Focusable for Menu {
 impl Render for Menu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let size = window.viewport_size();
+        let most = size.height - AROUND * 2.;
         // A click anywhere else only closes it.
         let around = div()
             .id("menu")
@@ -246,11 +279,11 @@ impl Render for Menu {
             .on_any_mouse_down(cx.listener(|_, _, _, cx| cx.emit(Closed)))
             .child(
                 anchored()
-                    .position(self.at)
-                    .snap_to_window_with_margin(px(18.))
-                    .child(self.panel(&self.items, false, cx)),
+                    .position(self.at - point(AROUND, AROUND))
+                    .snap_to_window()
+                    .child(kept(self.panel(&self.items, false, most, cx))),
             );
-        let corner = anchored().position(point(px(0.), px(0.))).child(around);
+        let corner = anchored().position(point(ui(0.), ui(0.))).child(around);
         deferred(corner).with_priority(1)
     }
 }

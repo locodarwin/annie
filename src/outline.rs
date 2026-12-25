@@ -6,14 +6,14 @@ use std::time::Duration;
 use gpui::{
     AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, Role,
     ScrollStrategy, SharedString, Stateful, Subscription, Task, UniformListScrollHandle,
-    WeakEntity, Window, div, prelude::*, px, uniform_list,
+    WeakEntity, Window, div, prelude::*, uniform_list,
 };
 
 use crate::commands::{Command, Run};
 use crate::editor::Editor;
 use crate::files::Ghost;
 use crate::md::Heading;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 pub enum Event {
     /// To a place in the text.
@@ -159,21 +159,21 @@ impl Outline {
             .aria_selected(chosen)
             .when(chosen, |d| d.aria_active_descendant())
             .relative()
-            .h(px(ROW))
+            .h(ui(ROW))
             .w_full()
-            .pl(px(12. + 13. * depth as f32))
-            .pr(px(8.))
+            .pl(ui(12. + 13. * depth as f32))
+            .pr(ui(8.))
             .flex()
             .items_center()
-            .rounded(px(6.))
-            .text_size(px(12.5))
+            .rounded(ui(6.))
+            .text_size(ui(12.5))
             .text_color(if here || depth == 0 { text } else { muted })
             .when(here, |d| d.font_weight(FontWeight::MEDIUM))
             .when(chosen, |d| d.bg(hover))
             .hover(move |d| d.bg(hover.opacity(0.5)))
             .when(here, |d| {
-                let mark = div().absolute().left_0().top(px(6.)).w(px(3.)).h(px(15.));
-                d.child(mark.rounded(px(2.)).bg(accent))
+                let mark = div().absolute().left_0().top(ui(6.)).w(ui(3.)).h(ui(15.));
+                d.child(mark.rounded(ui(2.)).bg(accent))
             })
             .child(div().truncate().child(heading.text.clone()))
             .on_click(cx.listener(move |this, _, _, cx| this.go(at, cx)))
@@ -219,7 +219,7 @@ impl Render for Outline {
             let rows = range.map(|at| match at == this.headings.len() {
                 // Under the last one is where the end is.
                 true => {
-                    let end = div().id(at).h(px(ROW)).w_full();
+                    let end = div().id(at).h(ui(ROW)).w_full();
                     this.takes(end, None, cx).into_any_element()
                 }
                 false => this.row(at, least, chosen == Some(at), cx),
@@ -245,11 +245,11 @@ impl Render for Outline {
             .child(
                 div()
                     .flex_none()
-                    .h(px(34.))
-                    .px(px(18.))
+                    .h(ui(34.))
+                    .px(ui(18.))
                     .flex()
                     .items_center()
-                    .text_size(px(12.))
+                    .text_size(ui(12.))
                     .text_color(muted)
                     .font_weight(FontWeight::SEMIBOLD)
                     .child("Headings"),
@@ -257,16 +257,16 @@ impl Render for Outline {
             .map(|d| match none {
                 true => d.child(
                     div()
-                        .px(px(18.))
-                        .py(px(4.))
-                        .text_size(px(12.5))
+                        .px(ui(18.))
+                        .py(ui(4.))
+                        .text_size(ui(12.5))
                         .text_color(muted)
                         .child("There are none yet"),
                 ),
                 false => d.child(
                     uniform_list("headings", self.headings.len() + 1, rows)
                         .track_scroll(&self.scroll)
-                        .px(px(6.))
+                        .px(ui(6.))
                         .flex_1()
                         .min_h_0(),
                 ),

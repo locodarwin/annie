@@ -5,14 +5,14 @@ use std::ops::Range;
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, Entity, EventEmitter, FocusHandle,
     Focusable, HighlightStyle, ListAlignment, ListState, Role, SharedString, StyledText, Window,
-    black, div, ease_out_quint, list, prelude::*, px,
+    black, div, ease_out_quint, list, prelude::*,
 };
 
 use crate::commands::Run;
 use crate::controls::{button, pressable, tabbed};
 use crate::diff::{self, Hunk, diff, lines};
 use crate::document::Document;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 pub struct Closed;
 
@@ -137,7 +137,7 @@ impl Compare {
             mine: String::new(),
             other: String::new(),
             parts: Vec::new(),
-            list: ListState::new(0, ListAlignment::Top, px(400.)),
+            list: ListState::new(0, ListAlignment::Top, ui(400.)),
         };
         this.read(cx);
         this
@@ -209,10 +209,10 @@ impl Compare {
             .flex_1()
             .min_w_0()
             .flex()
-            .gap(px(9.))
-            .px(px(10.))
-            .py(px(8.))
-            .rounded(px(8.))
+            .gap(ui(9.))
+            .px(ui(10.))
+            .py(ui(8.))
+            .rounded(ui(8.))
             .border_1()
             .border_color(if chosen { accent } else { line })
             .bg(match chosen {
@@ -223,8 +223,8 @@ impl Compare {
             .hover(move |d| d.border_color(accent.opacity(0.6)))
             .child(
                 div()
-                    .size(px(13.))
-                    .mt(px(3.))
+                    .size(ui(13.))
+                    .mt(ui(3.))
                     .flex_none()
                     .rounded_full()
                     .border_1()
@@ -233,7 +233,7 @@ impl Compare {
                     .items_center()
                     .justify_center()
                     .when(chosen, |d| {
-                        d.child(div().size(px(7.)).rounded_full().bg(accent))
+                        d.child(div().size(ui(7.)).rounded_full().bg(accent))
                     }),
             )
             .child(match shown {
@@ -241,11 +241,11 @@ impl Compare {
                     .flex_1()
                     .min_w_0()
                     .font_family(code)
-                    .text_size(px(12.5))
-                    .line_height(px(19.))
+                    .text_size(ui(12.5))
+                    .line_height(ui(19.))
                     .child(shown),
                 None => div()
-                    .line_height(px(19.))
+                    .line_height(ui(19.))
                     .text_color(muted)
                     .child("Nothing here"),
             });
@@ -277,13 +277,13 @@ impl Compare {
         };
         div()
             .id(("part", at))
-            .px(px(22.))
-            .pb(px(18.))
+            .px(ui(22.))
+            .pb(ui(18.))
             .child(
                 div()
                     .flex()
-                    .gap(px(8.))
-                    .text_size(px(11.5))
+                    .gap(ui(8.))
+                    .text_size(ui(11.5))
                     .text_color(theme.muted)
                     .child(format!("Line {}", part.line))
                     .child("·")
@@ -296,19 +296,19 @@ impl Compare {
             .when(!part.before.is_empty(), |d| {
                 d.child(
                     div()
-                        .pt(px(4.))
+                        .pt(ui(4.))
                         .font_family(code)
-                        .text_size(px(11.5))
-                        .line_height(px(18.))
+                        .text_size(ui(11.5))
+                        .line_height(ui(18.))
                         .text_color(theme.muted.opacity(0.75))
                         .child(part.before.clone()),
                 )
             })
             .child(
                 div()
-                    .pt(px(6.))
+                    .pt(ui(6.))
                     .flex()
-                    .gap(px(10.))
+                    .gap(ui(10.))
                     .child(self.side(at, false, cx))
                     .child(self.side(at, true, cx)),
             )
@@ -328,7 +328,7 @@ impl Render for Compare {
             (_, 1) => "One place was changed by both. Choose which stays there.".into(),
             (_, n) => format!("{n} places were changed by both. Choose which stays there."),
         };
-        let tall = (window.viewport_size().height - px(140.)).clamp(px(260.), px(720.));
+        let tall = (window.viewport_size().height - ui(140.)).clamp(ui(260.), ui(720.));
         let does = |act: fn(&mut Self, &mut Context<Self>)| {
             let this = cx.entity();
             move |_: &mut Window, cx: &mut App| this.update(cx, act)
@@ -351,8 +351,8 @@ impl Render for Compare {
             .bg(black().opacity(0.22))
             .flex()
             .justify_center()
-            .px(px(24.))
-            .pt(px(52.))
+            .px(ui(24.))
+            .pt(ui(52.))
             .track_focus(&self.focus)
             .on_action(cx.listener(|_, Run(command): &Run, window, cx| {
                 if !tabbed(*command, window, cx) {
@@ -367,39 +367,39 @@ impl Render for Compare {
             }))
             .child(
                 div()
-                    .w(px(960.))
+                    .w(ui(960.))
                     .max_w_full()
                     .max_h(tall)
                     .h(tall)
                     .self_start()
                     .flex()
                     .flex_col()
-                    .rounded(px(12.))
+                    .rounded(ui(12.))
                     .overflow_hidden()
                     .bg(panel)
                     .border_1()
                     .border_color(line)
                     .shadow_lg()
-                    .text_size(px(12.5))
+                    .text_size(ui(12.5))
                     .child(
                         div()
-                            .px(px(22.))
-                            .pt(px(18.))
-                            .pb(px(14.))
+                            .px(ui(22.))
+                            .pt(ui(18.))
+                            .pb(ui(14.))
                             .child(
                                 div()
-                                    .text_size(px(15.))
+                                    .text_size(ui(15.))
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
                                     .child(format!("What changed in {name}")),
                             )
-                            .child(div().pt(px(5.)).text_color(muted).child(said)),
+                            .child(div().pt(ui(5.)).text_color(muted).child(said)),
                     )
                     .child(
                         div()
-                            .px(px(22.))
-                            .pb(px(10.))
+                            .px(ui(22.))
+                            .pb(ui(10.))
                             .flex()
-                            .gap(px(10.))
+                            .gap(ui(10.))
                             .child(head("Mine"))
                             .child(head("Theirs, on the disk")),
                     )
@@ -415,8 +415,8 @@ impl Render for Compare {
                     .child(
                         div()
                             .flex()
-                            .gap(px(6.))
-                            .p(px(12.))
+                            .gap(ui(6.))
+                            .p(ui(12.))
                             .border_t_1()
                             .border_color(line)
                             .child(button(

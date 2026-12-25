@@ -6,10 +6,10 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, Hsla, Rgba, Role,
-    SharedString, Task, Window, div, linear_color_stop, linear_gradient, prelude::*, px,
+    SharedString, Task, Window, div, linear_color_stop, linear_gradient, prelude::*,
 };
 
-use super::{TINTS, Theme};
+use super::{TINTS, Theme, ui};
 use crate::commands::Run;
 use crate::controls::{button, pad, pressable, tabbed};
 use crate::field::{Changed, Field};
@@ -244,9 +244,9 @@ impl Colors {
                 .absolute()
                 .left(gpui::relative(x))
                 .top(gpui::relative(y))
-                .size(px(12.))
-                .mt(px(-6.))
-                .ml(px(-6.))
+                .size(ui(12.))
+                .mt(ui(-6.))
+                .ml(ui(-6.))
                 .rounded_full()
                 .border_2()
                 .border_color(white)
@@ -259,14 +259,14 @@ impl Colors {
                 .top_0()
                 .left_0()
                 .size_full()
-                .rounded(px(6.))
+                .rounded(ui(6.))
                 .bg(linear_gradient(angle, from, to))
         };
         let (square, strip) = (cx.entity(), cx.entity());
         let square = div()
             .relative()
-            .h(px(HIGH))
-            .rounded(px(6.))
+            .h(ui(HIGH))
+            .rounded(ui(6.))
             .bg(full)
             .child(layer(90., white, clear(white)))
             .child(layer(0., black, clear(black)))
@@ -287,13 +287,13 @@ impl Colors {
             div()
                 .flex_1()
                 .h_full()
-                .when(i == 0, |d| d.rounded_l(px(5.)))
-                .when(i == 5, |d| d.rounded_r(px(5.)))
+                .when(i == 0, |d| d.rounded_l(ui(5.)))
+                .when(i == 5, |d| d.rounded_r(ui(5.)))
                 .bg(linear_gradient(90., stops.0, stops.1))
         };
         let hues = div()
             .relative()
-            .h(px(12.))
+            .h(ui(12.))
             .child(div().size_full().flex().children((0..6).map(sixth)))
             .child(knob(hue, 0.5))
             .child(pad("hue", move |at, _, _, cx| {
@@ -307,11 +307,11 @@ impl Colors {
             let this = cx.entity();
             let it = div()
                 .id(name)
-                .size(px(26.))
+                .size(ui(26.))
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(6.))
+                .rounded(ui(6.))
                 .when(on, |d| d.bg(text.opacity(0.13)))
                 .hover(move |d| d.bg(hover))
                 .child(letter);
@@ -332,9 +332,9 @@ impl Colors {
             let this = cx.entity();
             let it = div()
                 .id("back")
-                .px(px(7.))
-                .py(px(4.))
-                .rounded(px(6.))
+                .px(ui(7.))
+                .py(ui(4.))
+                .rounded(ui(6.))
                 .text_color(muted)
                 .hover(move |d| d.bg(hover))
                 .child("Reset");
@@ -345,23 +345,23 @@ impl Colors {
         div()
             .flex()
             .flex_col()
-            .gap(px(12.))
-            .px(px(8.))
-            .pt(px(8.))
-            .pb(px(12.))
+            .gap(ui(12.))
+            .px(ui(8.))
+            .pt(ui(8.))
+            .pb(ui(12.))
             .child(square)
             .child(hues)
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(6.))
+                    .gap(ui(6.))
                     .child(
                         div()
-                            .w(px(86.))
-                            .px(px(8.))
-                            .py(px(4.))
-                            .rounded(px(6.))
+                            .w(ui(86.))
+                            .px(ui(8.))
+                            .py(ui(4.))
+                            .rounded(ui(6.))
                             .border_1()
                             .border_color(line)
                             .child(self.hex.clone()),
@@ -382,18 +382,18 @@ impl Colors {
         let this = cx.entity();
         let it = div()
             .id(key)
-            .h(px(32.))
-            .px(px(8.))
+            .h(ui(32.))
+            .px(ui(8.))
             .flex()
             .items_center()
-            .gap(px(10.))
-            .rounded(px(7.))
+            .gap(ui(10.))
+            .rounded(ui(7.))
             .hover(move |d| d.bg(hover))
             .child(
                 div()
-                    .size(px(18.))
+                    .size(ui(18.))
                     .flex_none()
-                    .rounded(px(5.))
+                    .rounded(ui(5.))
                     .border_1()
                     .border_color(line)
                     .bg(color),
@@ -401,7 +401,7 @@ impl Colors {
             .child(div().flex_1().min_w_0().truncate().child(name))
             .child(
                 div()
-                    .text_size(px(11.5))
+                    .text_size(ui(11.5))
                     .text_color(match self.given(key) {
                         true => theme.text,
                         false => muted,
@@ -491,12 +491,12 @@ impl Render for Colors {
                 .map(|(key, name)| self.row(key, name, cx))
                 .collect();
             div()
-                .pt(px(14.))
+                .pt(ui(14.))
                 .child(
                     div()
-                        .px(px(8.))
-                        .pb(px(4.))
-                        .text_size(px(11.5))
+                        .px(ui(8.))
+                        .pb(ui(4.))
+                        .text_size(ui(11.5))
                         .text_color(muted)
                         .child(*title),
                 )
@@ -515,7 +515,7 @@ impl Render for Colors {
             .size_full()
             .flex()
             .flex_col()
-            .text_size(px(12.5))
+            .text_size(ui(12.5))
             .track_focus(&self.focus)
             .on_action(cx.listener(|_, Run(command): &Run, window, cx| {
                 if !tabbed(*command, window, cx) {
@@ -530,18 +530,18 @@ impl Render for Colors {
             }))
             .child(
                 div()
-                    .px(px(16.))
-                    .pt(px(12.))
+                    .px(ui(16.))
+                    .pt(ui(12.))
                     .child(
                         div()
-                            .text_size(px(14.))
+                            .text_size(ui(14.))
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .child("Colors"),
                     )
                     .child(
                         div()
-                            .pt(px(4.))
-                            .line_height(px(18.))
+                            .pt(ui(4.))
+                            .line_height(ui(18.))
                             .text_color(muted)
                             .child(said),
                     ),
@@ -552,16 +552,16 @@ impl Render for Colors {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .px(px(8.))
-                    .pb(px(12.))
+                    .px(ui(8.))
+                    .pb(ui(12.))
                     .children(parts),
             )
             .child(
                 div()
                     .flex()
                     .justify_end()
-                    .gap(px(6.))
-                    .p(px(10.))
+                    .gap(ui(6.))
+                    .p(ui(10.))
                     .border_t_1()
                     .border_color(line)
                     .when(!self.new, |d| {

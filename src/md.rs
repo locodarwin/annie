@@ -304,6 +304,48 @@ impl Markdown {
         Some((top.start, block))
     }
 
+    /// What is marked around a place or a piece of text, from the outermost in, by places in
+    /// the document and without what is inside it.
+    pub fn around(&self, text: &str, range: &Range<usize>) -> Vec<Inline> {
+        // What is this long is no text that anyone marks.
+        const MOST: usize = 30_000;
+        let Some((base, block)) = self.leaf_at(range.start) else {
+            return Vec::new();
+        };
+        let flow = match block.kind {
+            _ if block.src.len() > MOST => return Vec::new(),
+            Kind::Paragraph | Kind::Heading { .. } => Flow::new(text, base, &block.lines),
+            Kind::Table { .. } => {
+                let within = |r: &Range<usize>| r.start <= range.start && range.end <= r.end;
+                let lines = block.lines.iter();
+                let mut lines = lines.map(|l| base + l.src.start..base + l.src.end);
+                let cell = lines.find(within).and_then(|line| {
+                    let cells = cells(&text[line.clone()]).into_iter();
+                    let mut cells = cells.map(|c| line.start + c.start..line.start + c.end);
+                    cells.find(within)
+                });
+                match cell {
+                    Some(cell) => Flow::cell(text, cell),
+                    None => return Vec::new(),
+                }
+            }
+            _ => return Vec::new(),
+        };
+        let mut out = Vec::new();
+        let mut level = inlines(&flow, &self.refs);
+        let around = |i: &Inline| {
+            let marked = i.open > i.src.start;
+            let inside = i.open <= range.start && range.end <= i.close;
+            marked && (inside || i.src == *range && !range.is_empty())
+        };
+        while let Some(at) = level.iter().position(around) {
+            let mut one = level.swap_remove(at);
+            level = std::mem::take(&mut one.children);
+            out.push(one);
+        }
+        out
+    }
+
     /// The headings, in order.
     pub fn headings(&self, text: &str) -> Vec<Heading> {
         fn find(block: &Block, base: usize, text: &str, refs: &Refs, out: &mut Vec<Heading>) {
@@ -2865,6 +2907,28 @@ pub fn unescape(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_around_a_place() {
+        let around = |text: &str, what: &str| {
+            let at = text.find(what).unwrap();
+            let all = Markdown::new(text).around(text, &(at..at + what.len()));
+            let all = all.iter().map(|i| text[i.src.clone()].to_owned());
+            all.collect::<Vec<_>>()
+        };
+        assert_eq!(around("a **b *c d* e** f", "c"), ["**b *c d* e**", "*c d*"]);
+        assert_eq!(
+            around("a **b *c d* e** f", "**b *c d* e**"),
+            ["**b *c d* e**"]
+        );
+        assert!(around("a **b** c", "a").is_empty());
+        assert_eq!(
+            around("> # x\n> two **words\n> on** lines", "on"),
+            ["**words\n> on**"]
+        );
+        assert_eq!(around("| a |\n| - |\n| x `y\\|z` |", "z"), ["`y\\|z`"]);
+        assert!(around("```\n**b**\n```", "b").is_empty());
+    }
 
     /// Whatever is typed, parsing only what changed gives what parsing it all would.
     #[test]

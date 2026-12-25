@@ -9,9 +9,9 @@ use gpui::{
 };
 
 use crate::commands::{Command, Run};
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
-const TITLE_BAR: Pixels = px(38.);
+const TITLE_BAR: f32 = 38.;
 /// The room around the window that its shadow falls on and its edges are dragged by.
 const EDGE: Pixels = px(12.);
 const CORNER: Pixels = px(10.);
@@ -113,7 +113,7 @@ fn title_bar(
     };
     div()
         .id("title-bar")
-        .h(TITLE_BAR)
+        .h(ui(TITLE_BAR))
         .flex_none()
         .flex()
         .items_center()
@@ -130,7 +130,7 @@ fn title_bar(
             })
         })
         // As wide as the buttons, so that the title is in the middle of the window.
-        .child(div().w(px(120.)).flex_none().child(left))
+        .child(div().w(ui(120.)).flex_none().child(left))
         .child(
             div()
                 .flex_1()
@@ -141,13 +141,13 @@ fn title_bar(
         )
         .child(
             div()
-                .w(px(120.))
+                .w(ui(120.))
                 .h_full()
                 .flex_none()
                 .flex()
                 .justify_end()
                 .items_center()
-                .pr(px(6.))
+                .pr(ui(6.))
                 .when(buttons && controls.minimize, |d| {
                     d.child(button(
                         "Minimize",
@@ -191,11 +191,11 @@ fn button(
         .role(Role::Button)
         .aria_label(name)
         .group(name)
-        .size(px(30.))
+        .size(ui(30.))
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(6.))
+        .rounded(ui(6.))
         .hover(move |d| d.bg(hover))
         // Keeps the title bar under it from being dragged. Stopping the press instead would
         // keep Windows from hearing of it, and the button from working.
@@ -208,7 +208,7 @@ fn button(
         .child(
             svg()
                 .path(SharedString::from(format!("icons/{icon}.svg")))
-                .size(px(16.))
+                .size(ui(16.))
                 .text_color(theme.muted)
                 .group_hover(name, move |s| s.text_color(text)),
         )

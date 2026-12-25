@@ -2,14 +2,14 @@
 
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, EventEmitter, FocusHandle, Focusable,
-    KeyDownEvent, SharedString, Window, black, div, ease_out_quint, prelude::*, px,
+    KeyDownEvent, SharedString, Window, black, div, ease_out_quint, prelude::*,
 };
 
 use super::{Format, MARGINS, SIZES, Sheet};
 use crate::commands::Run;
 use crate::controls::{button, choices, switch};
 use crate::settings::Settings;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 pub enum Event {
     /// Makes it, of every document in the folder if that is true.
@@ -145,9 +145,9 @@ impl Exporter {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.))
-                    .w(px(148.))
-                    .h(px(28.))
+                    .gap(ui(8.))
+                    .w(ui(148.))
+                    .h(ui(28.))
                     .child(self.turned(key, name, on, cx))
                     .child(name)
             };
@@ -165,7 +165,7 @@ impl Exporter {
 }
 
 impl Render for Exporter {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let sheet = cx.global::<Settings>().sheet.clone();
         let rows = self.rows(&sheet, cx);
         let this = cx.entity();
@@ -206,13 +206,13 @@ impl Render for Exporter {
             div()
                 .flex()
                 .items_start()
-                .min_h(px(30.))
+                .min_h(ui(30.))
                 .child(
                     div()
-                        .w(px(84.))
+                        .w(ui(84.))
                         .flex_none()
-                        .pt(px(8.))
-                        .line_height(px(18.))
+                        .pt(ui(8.))
+                        .line_height(ui(18.))
                         .text_color(muted)
                         .child(name),
                 )
@@ -220,6 +220,8 @@ impl Render for Exporter {
         };
         let close = this.clone();
         let make = this.clone();
+        // Under the title bar, and with some room around it.
+        let most = window.viewport_size().height - ui(38. + 76.) - gpui::px(40.);
         div()
             .absolute()
             .top_0()
@@ -229,7 +231,7 @@ impl Render for Exporter {
             .bg(black().opacity(0.22))
             .flex()
             .justify_center()
-            .pt(px(76.))
+            .pt(ui(76.))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
             .on_action(cx.listener(|_, Run(command): &Run, window, cx| {
@@ -239,33 +241,36 @@ impl Render for Exporter {
             }))
             .child(
                 div()
-                    .w(px(660.))
+                    .id("export")
+                    .w(ui(660.))
                     .max_w_full()
+                    .max_h(most)
+                    .overflow_y_scroll()
                     .self_start()
-                    .p(px(24.))
+                    .p(ui(24.))
                     .flex()
                     .flex_col()
-                    .gap(px(8.))
-                    .rounded(px(12.))
+                    .gap(ui(8.))
+                    .rounded(ui(12.))
                     .bg(theme.panel)
                     .border_1()
                     .border_color(theme.line)
                     .shadow_lg()
-                    .text_size(px(12.5))
+                    .text_size(ui(12.5))
                     .child(
                         div()
-                            .text_size(px(15.))
+                            .text_size(ui(15.))
                             .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .mb(px(6.))
+                            .mb(ui(6.))
                             .child("Export"),
                     )
                     .child(div().flex().child(formats))
                     .child(
                         div()
                             .text_color(muted)
-                            .line_height(px(20.))
-                            .mt(px(4.))
-                            .mb(px(8.))
+                            .line_height(ui(20.))
+                            .mt(ui(4.))
+                            .mb(ui(8.))
                             .child(self.format.said()),
                     )
                     .children(which.map(|w| row(("Of", w))))
@@ -274,8 +279,8 @@ impl Render for Exporter {
                         div()
                             .flex()
                             .justify_end()
-                            .gap(px(6.))
-                            .mt(px(14.))
+                            .gap(ui(6.))
+                            .mt(ui(14.))
                             .child(button("Cancel", false, cx, move |_, cx| {
                                 close.update(cx, |_, cx| cx.emit(Event::Closed))
                             }))

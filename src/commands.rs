@@ -110,6 +110,7 @@ commands! {
         TaskList "task-list" "Checklist" ["ctrl-shift-9", "ctrl-("]
         Quote "quote" "Quote" ["ctrl-shift-q"]
         CodeBlock "code-block" "Code block" ["ctrl-alt-c"]
+        Picture "picture" "Picture from a file…" []
         Rule "rule" "Insert a rule" []
         Contents "contents" "Table of contents" []
         Tick "tick" "Tick a checkbox" ["ctrl-enter"]
@@ -156,10 +157,14 @@ commands! {
         WordCount "word-count" "Word count" []
         Statistics "statistics" "Statistics" ["ctrl-alt-w"]
         Checks "checks" "Underline broken links and other problems" []
+        Toolbar "toolbar" "Toolbar" []
         StatusBar "status-bar" "Status bar" []
         ZoomIn "zoom-in" "Larger" ["ctrl-=", "ctrl-+", "ctrl-shift-="]
         ZoomOut "zoom-out" "Smaller" ["ctrl--"]
         ZoomReset "zoom-reset" "Usual size" ["ctrl-alt-0"]
+        UiLarger "interface-larger" "Larger menus and panels" ["ctrl-alt-=", "ctrl-alt-+"]
+        UiSmaller "interface-smaller" "Smaller menus and panels" ["ctrl-alt--"]
+        UiReset "interface-usual" "Menus and panels at their usual size" []
         Themes "themes" "Choose a theme…" ["ctrl-alt-t"]
         LightTheme "light-theme" "Choose the theme for light…" []
         DarkTheme "dark-theme" "Choose the theme for dark…" []
@@ -244,8 +249,9 @@ pub const BEGINS: &[Command] = {
     use Command::*;
     &[
         Save, Close, Settings, Quit, ExportPdf, Cut, Find, SelectAll, Link, Paragraph, BulletList,
-        Rule, Tick, RowAbove, ColumnLeft, AlignLeft, TidyTable, Files, Fold, FocusMode, WordCount,
-        ZoomIn, Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab, SplitRight, SelectLeft,
+        Picture, Tick, RowAbove, ColumnLeft, AlignLeft, TidyTable, Files, Fold, FocusMode,
+        WordCount, ZoomIn, UiLarger, Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab,
+        SplitRight, SelectLeft,
     ]
 };
 

@@ -8,14 +8,26 @@ use gpui::{
     point, prelude::*, px, svg,
 };
 
-use super::{Editor, carried};
+use super::media::Taken;
+use super::{Editor, Event, carried};
 use crate::buffer::Selection;
 use crate::commands::{self, Command};
 use crate::contents;
-use crate::md::{self, Kind};
+use crate::md::{self, Kind, Span};
 use crate::page::Mode;
 use crate::settings::Settings;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
+
+/// A paragraph and the headings, by their level.
+pub const HEADINGS: [Command; 7] = [
+    Command::Paragraph,
+    Command::Heading1,
+    Command::Heading2,
+    Command::Heading3,
+    Command::Heading4,
+    Command::Heading5,
+    Command::Heading6,
+];
 
 /// The buttons of the bar; None is a line between them.
 const TOOLS: &[Option<(Command, &str)>] = {
@@ -45,7 +57,151 @@ fn is_address(text: &str) -> bool {
         && !text.contains(|c: char| c.is_whitespace() || matches!(c, '<' | '>'))
 }
 
+/// What the toolbar shows of an editor, and of the place in it where the cursor is.
+pub struct Here {
+    /// How the document is shown.
+    pub mode: Command,
+    /// Whether it can be changed, and whether what is typed is markdown.
+    pub writes: bool,
+    pub marks: bool,
+    pub undo: bool,
+    pub redo: bool,
+    /// What the text is: a heading, or a paragraph.
+    pub kind: Command,
+    /// What would be taken away again.
+    pub on: Vec<Command>,
+}
+
 impl Editor {
+    pub fn here(&self, cx: &gpui::App) -> Here {
+        let document = self.document.read(cx);
+        let buffer = &document.buffer;
+        let writes = self.mode != Mode::Reading;
+        let mut here = Here {
+            mode: self.place().0,
+            writes,
+            marks: writes && document.language().is_none(),
+            undo: writes && buffer.can_undo(),
+            redo: writes && buffer.can_redo(),
+            kind: Command::Paragraph,
+            on: Vec::new(),
+        };
+        let range = self.selection.range();
+        // Another view may have made the document shorter a moment ago.
+        if !here.marks || buffer.text().get(range.clone()).is_none() {
+            return here;
+        }
+        let text = buffer.text();
+        for inline in document.markdown.around(text, &range) {
+            here.on.extend(match inline.span {
+                Span::Strong => Some(Command::Bold),
+                Span::Emphasis => Some(Command::Italic),
+                Span::Strike => Some(Command::Strike),
+                Span::Code => Some(Command::Code),
+                Span::Link(_) => Some(Command::Link),
+                _ => None,
+            });
+        }
+        match document.markdown.leaf_at(range.start).map(|(_, b)| &b.kind) {
+            Some(Kind::Heading { level, .. }) => {
+                here.kind = HEADINGS[*level as usize];
+            }
+            Some(Kind::Code { .. }) => {
+                here.on.push(Command::CodeBlock);
+                return here;
+            }
+            Some(Kind::Table { .. }) => here.on.push(Command::Table),
+            _ => {}
+        }
+        let line = &text[buffer.line(buffer.line_of(range.start))];
+        let marks = md::marks(line);
+        let mark = &line[marks.last..marks.text];
+        match mark.trim_start().as_bytes() {
+            _ if marks.next.is_none() => {}
+            _ if mark.contains('[') => here.on.push(Command::TaskList),
+            [b'0'..=b'9', ..] => here.on.push(Command::NumberedList),
+            _ => here.on.push(Command::BulletList),
+        }
+        if line.trim_start().starts_with('>') {
+            here.on.push(Command::Quote);
+        }
+        here
+    }
+
+    /// Takes the marks away that are around the cursor, or from what is selected inside of
+    /// them. False if there are none.
+    pub(super) fn unmark(
+        &mut self,
+        mark: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let document = self.document.read(cx);
+        let text = document.buffer.text();
+        let range = self.selection.range();
+        let around = document.markdown.around(text, &range);
+        let found = around.iter().rfind(|i| match mark {
+            "**" => i.span == Span::Strong,
+            "*" => i.span == Span::Emphasis,
+            "~~" => i.span == Span::Strike,
+            _ => i.span == Span::Code,
+        });
+        let Some(found) = found else { return false };
+        let (opens, closes) = (found.src.start..found.open, found.close..found.src.end);
+        // At the end of what it marks, it means to go on without.
+        if range.is_empty() && range.end == found.close {
+            self.select(Selection::at(found.src.end), window, cx);
+            return true;
+        }
+        let (mut opens, mut closes) = ((opens, String::new()), (closes, String::new()));
+        if !range.is_empty() && range != found.src {
+            // What isn't selected keeps its marks.
+            let chosen = &text[range.clone()];
+            let start = range.start + chosen.len() - chosen.trim_start().len();
+            let end = range.start + chosen.trim_end().len();
+            let before = &text[found.open..start.max(found.open)];
+            let after = &text[end.max(found.open)..found.close];
+            if !before.trim().is_empty() {
+                let at = found.open + before.trim_end().len();
+                opens = (at..at, text[found.close..found.src.end].to_owned());
+            }
+            if !after.trim().is_empty() {
+                let at = found.close - after.trim_start().len();
+                closes = (at..at, text[found.src.start..found.open].to_owned());
+            }
+        }
+        let changes = vec![opens, closes];
+        let after = carried(&changes, self.selection);
+        self.edit(changes, after, false, window, cx);
+        true
+    }
+
+    /// Asks for a picture, and puts it in as if it was dropped here.
+    pub fn ask_picture(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.document.read(cx).path.is_none() {
+            // It says what to do first.
+            return self.take(Vec::new(), window, cx);
+        }
+        let paths = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some("Insert".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = paths.await;
+            let _ = this.update_in(cx, |this, window, cx| match answer {
+                Ok(Ok(Some(paths))) => {
+                    let all = paths.into_iter().map(Taken::File).collect();
+                    this.take(all, window, cx)
+                }
+                Ok(Err(error)) => cx.emit(Event::Say(format!("Pictures can't be chosen: {error}"))),
+                _ => {}
+            });
+        })
+        .detach();
+    }
+
     /// Shows the bar once the selection has stood for a moment.
     pub(super) fn show_tools(&mut self, pause: u64, cx: &mut Context<Self>) {
         self.tools = false;
@@ -54,7 +210,7 @@ impl Editor {
         if self.selection.is_empty()
             || self.mode == Mode::Reading
             || document.language().is_some()
-            || !cx.global::<Settings>().toolbar
+            || !cx.global::<Settings>().selection_bar
             || self.is_vim_on(cx)
         {
             return;
@@ -92,31 +248,26 @@ impl Editor {
         let within = |y| y > view.top() && y < view.bottom();
         let top = first.filter(|b| within(b.bottom()));
         let end = last.filter(|b| within(b.top()));
-        let above = top.filter(|b| b.top() - view.top() > px(44.));
+        let above = top.filter(|b| b.top() - view.top() > ui(44.));
         let left = |b: gpui::Bounds<gpui::Pixels>| match (first, last) {
             // One that goes on over rows is as wide as the text.
             (Some(a), Some(z)) if a.top() == z.top() => b.left(),
-            _ => self.left().max(view.left() + px(12.)),
+            _ => self.left().max(view.left() + ui(12.)),
         };
         let place = match (above, end) {
             (Some(b), _) => anchored()
                 .anchor(gpui::Anchor::BottomLeft)
-                .position(point(left(b) - px(6.), b.top() - px(7.))),
-            (None, Some(b)) => anchored().position(point(left(b) - px(6.), b.bottom() + px(7.))),
+                .position(point(left(b) - ui(6.), b.top() - ui(7.))),
+            (None, Some(b)) => anchored().position(point(left(b) - ui(6.), b.bottom() + ui(7.))),
             _ => return None,
         };
         let theme = cx.global::<Theme>();
         let (hover, line, text, accent) = (theme.hover, theme.line, theme.text, theme.accent);
-        let lit = |command| match command {
-            Command::Bold => self.is_marked("**", cx),
-            Command::Italic => self.is_marked("*", cx),
-            Command::Strike => self.is_marked("~~", cx),
-            Command::Code => self.is_marked("`", cx),
-            _ => false,
-        };
+        let here = self.here(cx);
+        let lit = |command| here.on.contains(&command);
         let buttons = TOOLS.iter().enumerate().map(|(i, tool)| {
             let Some((command, sign)) = *tool else {
-                let line = div().w(px(1.)).h(px(16.)).mx(px(3.)).bg(line);
+                let line = div().w(px(1.)).h(ui(16.)).mx(ui(3.)).bg(line);
                 return line.into_any_element();
             };
             let ink = if lit(command) { accent } else { text };
@@ -125,23 +276,23 @@ impl Editor {
                 .role(Role::Button)
                 .aria_label(commands::info(command).title)
                 .aria_toggled(Toggled::from(lit(command)))
-                .size(px(28.))
+                .size(ui(28.))
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(6.))
+                .rounded(ui(6.))
                 .text_color(ink)
                 .hover(move |d| d.bg(hover))
                 .map(|d| match command {
                     Command::Bold => d.font_weight(FontWeight::BOLD),
                     Command::Italic => d.italic(),
                     Command::Strike => d.line_through(),
-                    _ => d.text_size(px(12.5)).font_weight(FontWeight::MEDIUM),
+                    _ => d.text_size(ui(12.5)).font_weight(FontWeight::MEDIUM),
                 })
                 .child(match sign.ends_with(".svg") {
                     true => svg()
                         .path(sign)
-                        .size(px(15.))
+                        .size(ui(15.))
                         .text_color(ink)
                         .into_any_element(),
                     false => sign.into_any_element(),
@@ -163,20 +314,20 @@ impl Editor {
             .role(Role::Toolbar)
             .aria_label("Format")
             .occlude()
-            .h(px(36.))
-            .px(px(4.))
+            .h(ui(36.))
+            .px(ui(4.))
             .flex()
             .items_center()
             .gap(px(1.))
-            .rounded(px(10.))
+            .rounded(ui(10.))
             .bg(theme.panel)
             .border_1()
             .border_color(line)
             .shadow_lg()
-            .text_size(px(14.5))
+            .text_size(ui(14.5))
             .font_family("Inter")
             .children(buttons.collect::<Vec<_>>());
-        let place = place.snap_to_window_with_margin(px(10.)).child(bar);
+        let place = place.snap_to_window_with_margin(ui(10.)).child(bar);
         Some(deferred(place).with_priority(1).into_any_element())
     }
 
@@ -412,25 +563,5 @@ impl Editor {
             }
         }
         self.paste(&out, window, cx);
-    }
-
-    /// Whether the selection has these marks around it, or in it at its ends.
-    fn is_marked(&self, mark: &str, cx: &gpui::App) -> bool {
-        let text = self.document.read(cx).buffer.text();
-        let range = self.selection.range();
-        let sign = mark.as_bytes()[0] as char;
-        let has = |count: usize| match mark {
-            "*" => count % 2 == 1,
-            _ => count >= mark.len(),
-        };
-        let (before, chosen, after) = (
-            &text[..range.start],
-            &text[range.clone()],
-            &text[range.end..],
-        );
-        let ends = |s: &str| s.len() - s.trim_end_matches(sign).len();
-        let starts = |s: &str| s.len() - s.trim_start_matches(sign).len();
-        has(ends(before)) && has(starts(after))
-            || chosen.len() > mark.len() * 2 && has(starts(chosen)) && has(ends(chosen))
     }
 }

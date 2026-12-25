@@ -12,7 +12,7 @@ use crate::controls::{button, choices, opener, pressable, stepper, switch, tabbe
 use crate::export::{MARGINS, SIZES};
 use crate::field::{Changed, Field};
 use crate::settings::{self, Settings};
-use crate::theme::{Theme, Type};
+use crate::theme::{Theme, Type, ui};
 
 pub enum Event {
     Set(&'static str, String),
@@ -217,6 +217,13 @@ impl Preferences {
                         self.many("dark-theme", "Theme when the system is dark", dark, cx),
                     ));
                 }
+                let (least, most) = settings::INTERFACE;
+                let size = Number::new(settings.interface_size, 10., least, most);
+                rows.push(row(
+                    "Size of menus and panels",
+                    "In percent, with the tabs, the toolbar and this window.",
+                    self.number("interface-size", "Size of menus and panels", size, cx),
+                ));
                 rows.push(row(
                     "Colors",
                     "Make the theme your own, with the page beside it.",
@@ -281,10 +288,10 @@ impl Preferences {
                 let tab = Number::new(settings.kind.tab_width.unwrap_or(4.), 1., 1., 16.);
                 let line = theme.line;
                 let pictures = div()
-                    .w(px(210.))
-                    .px(px(10.))
-                    .py(px(5.))
-                    .rounded(px(7.))
+                    .w(ui(210.))
+                    .px(ui(10.))
+                    .py(ui(5.))
+                    .rounded(ui(7.))
                     .border_1()
                     .border_color(line)
                     .child(self.pictures.clone());
@@ -302,10 +309,10 @@ impl Preferences {
                         settings.vim,
                     ),
                     turned(
-                        "toolbar",
+                        "selection-bar",
                         "Buttons over what is selected",
                         "For bold, links and the like.",
-                        settings.toolbar,
+                        settings.selection_bar,
                     ),
                     turned(
                         "checks",
@@ -372,6 +379,12 @@ impl Preferences {
                     "Open what was open",
                     "When annie starts without a file.",
                     settings.restore,
+                ),
+                turned(
+                    "toolbar",
+                    "Toolbar",
+                    "Under the title, with what is done most to text.",
+                    settings.toolbar,
                 ),
                 turned(
                     "word-count",
@@ -513,12 +526,12 @@ impl Preferences {
         let it = div()
             .id(info.name)
             .w_full()
-            .h(px(34.))
-            .px(px(12.))
+            .h(ui(34.))
+            .px(ui(12.))
             .flex()
             .items_center()
-            .gap(px(8.))
-            .rounded(px(7.))
+            .gap(ui(8.))
+            .rounded(ui(7.))
             .hover(move |d| d.bg(hover))
             .child(div().flex_1().min_w_0().truncate().child(info.title))
             .when(settings.has_own_keys(info.command) && !listening, |d| {
@@ -526,8 +539,8 @@ impl Preferences {
                 let command = info.command;
                 let it = div()
                     .id("usual")
-                    .px(px(6.))
-                    .rounded(px(5.))
+                    .px(ui(6.))
+                    .rounded(ui(5.))
                     .text_color(muted)
                     .hover(move |d| d.bg(hover))
                     .child("As usual");
@@ -545,13 +558,13 @@ impl Preferences {
                 ),
                 false => d.children(keys.into_iter().map(|key| {
                     div()
-                        .px(px(7.))
+                        .px(ui(7.))
                         .py(px(1.))
-                        .rounded(px(5.))
+                        .rounded(ui(5.))
                         .border_1()
                         .border_color(line)
                         .text_color(muted)
-                        .text_size(px(11.5))
+                        .text_size(ui(11.5))
                         .child(key)
                 })),
             });
@@ -582,13 +595,13 @@ impl Preferences {
             .size_full()
             .flex()
             .flex_col()
-            .gap(px(8.))
+            .gap(ui(8.))
             .child(
                 div()
-                    .mx(px(12.))
-                    .px(px(10.))
-                    .py(px(6.))
-                    .rounded(px(7.))
+                    .mx(ui(12.))
+                    .px(ui(10.))
+                    .py(ui(6.))
+                    .rounded(ui(7.))
                     .border_1()
                     .border_color(line)
                     .child(self.filter.clone()),
@@ -596,7 +609,7 @@ impl Preferences {
             .map(|d| match none {
                 true => d.child(
                     div()
-                        .px(px(12.))
+                        .px(ui(12.))
                         .text_color(muted)
                         .child("There is none like that"),
                 ),
@@ -655,9 +668,9 @@ impl Render for Preferences {
             let now = part == self.part;
             let it = div()
                 .id(("part", i))
-                .px(px(11.))
-                .py(px(6.))
-                .rounded(px(7.))
+                .px(ui(11.))
+                .py(ui(6.))
+                .rounded(ui(7.))
                 .map(|d| match now {
                     true => d.bg(text.opacity(0.09)),
                     false => d.text_color(text.opacity(0.7)).hover(move |d| d.bg(hover)),
@@ -679,17 +692,17 @@ impl Render for Preferences {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(18.))
-                    .min_h(px(46.))
-                    .py(px(7.))
+                    .gap(ui(18.))
+                    .min_h(ui(46.))
+                    .py(ui(7.))
                     .when(i < last, |d| d.border_b_1().border_color(line))
                     .child(div().flex_1().min_w_0().child(row.name).when(
                         !row.said.is_empty(),
                         |d| {
                             d.child(
                                 div()
-                                    .text_size(px(11.5))
-                                    .line_height(px(16.))
+                                    .text_size(ui(11.5))
+                                    .line_height(ui(16.))
                                     .text_color(muted)
                                     .child(row.said),
                             )
@@ -698,14 +711,14 @@ impl Render for Preferences {
                     .child(div().flex_none().child(row.control))
             };
         let (close, file) = (this.clone(), this.clone());
-        let tall = (window.viewport_size().height - px(120.)).clamp(px(260.), px(560.));
+        let tall = (window.viewport_size().height - ui(120.)).clamp(ui(260.), ui(560.));
         let page = match self.part {
             Part::Keys => self.keys(cx),
             part => div()
                 .id(("rows", part as usize))
                 .size_full()
                 .overflow_y_scroll()
-                .px(px(12.))
+                .px(ui(12.))
                 .children(rows.into_iter().enumerate().map(row))
                 .into_any_element(),
         };
@@ -721,8 +734,8 @@ impl Render for Preferences {
             .bg(black().opacity(0.22))
             .flex()
             .justify_center()
-            .px(px(24.))
-            .pt(px(56.))
+            .px(ui(24.))
+            .pt(ui(56.))
             .track_focus(&self.focus)
             .on_action(cx.listener(|_, Run(command): &Run, window, cx| {
                 // What annie does as a whole can be done from here, and nothing on the page.
@@ -751,34 +764,34 @@ impl Render for Preferences {
             }))
             .child(
                 div()
-                    .w(px(740.))
+                    .w(ui(740.))
                     .max_w_full()
                     .h(tall)
                     .self_start()
                     .flex()
-                    .rounded(px(12.))
+                    .rounded(ui(12.))
                     .overflow_hidden()
                     .bg(panel)
                     .border_1()
                     .border_color(line)
                     .shadow_lg()
-                    .text_size(px(12.5))
+                    .text_size(ui(12.5))
                     .child(
                         div()
-                            .w(px(168.))
+                            .w(ui(168.))
                             .flex_none()
                             .h_full()
-                            .p(px(12.))
+                            .p(ui(12.))
                             .flex()
                             .flex_col()
                             .border_r_1()
                             .border_color(line)
                             .child(
                                 div()
-                                    .px(px(11.))
-                                    .pt(px(6.))
-                                    .pb(px(12.))
-                                    .text_size(px(15.))
+                                    .px(ui(11.))
+                                    .pt(ui(6.))
+                                    .pb(ui(12.))
+                                    .text_size(ui(15.))
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
                                     .child("Settings"),
                             )
@@ -789,7 +802,7 @@ impl Render for Preferences {
                                     .aria_label("Parts")
                                     .flex()
                                     .flex_col()
-                                    .gap(px(2.))
+                                    .gap(ui(2.))
                                     .children(parts),
                             )
                             .child(div().flex_1())
@@ -804,12 +817,12 @@ impl Render for Preferences {
                             .h_full()
                             .flex()
                             .flex_col()
-                            .child(div().flex_1().min_h_0().px(px(12.)).pt(px(14.)).child(page))
+                            .child(div().flex_1().min_h_0().px(ui(12.)).pt(ui(14.)).child(page))
                             .child(
                                 div()
                                     .flex()
                                     .justify_end()
-                                    .p(px(12.))
+                                    .p(ui(12.))
                                     .border_t_1()
                                     .border_color(line)
                                     .child(button("Done", true, cx, move |_, cx| {

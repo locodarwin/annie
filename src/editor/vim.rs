@@ -14,7 +14,7 @@ use crate::page::Mode;
 use crate::regex::{self, Regex};
 use crate::settings::Settings;
 use crate::spoken;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 use crate::unicode;
 use crate::vim::{self, Key, Keys, Op, Read, What};
 
@@ -1249,15 +1249,15 @@ impl Editor {
         };
         let bar = div()
             .absolute()
-            .left(px(16.))
-            .bottom(px(8.))
-            .px(px(8.))
-            .py(px(3.))
+            .left(ui(16.))
+            .bottom(ui(8.))
+            .px(ui(8.))
+            .py(ui(3.))
             .flex()
             .items_center()
-            .gap(px(10.))
-            .rounded(px(7.))
-            .text_size(px(12.))
+            .gap(ui(10.))
+            .rounded(ui(7.))
+            .text_size(ui(12.))
             .text_color(theme.muted);
         let bar = match line {
             true => bar
@@ -1265,16 +1265,16 @@ impl Editor {
                 .border_1()
                 .border_color(theme.line)
                 .shadow_md()
-                .min_w(px(280.))
-                .px(px(12.))
-                .py(px(7.))
-                .text_size(px(13.))
+                .min_w(ui(280.))
+                .px(ui(12.))
+                .py(ui(7.))
+                .text_size(ui(13.))
                 .text_color(theme.text)
                 .child(
                     div()
                         .flex()
                         .child(pressed.replace(' ', "\u{A0}"))
-                        .child(div().w(px(1.5)).h(px(16.)).bg(theme.accent)),
+                        .child(div().w(px(1.5)).h(ui(16.)).bg(theme.accent)),
                 ),
             false => bar
                 .bg(theme.background.opacity(0.86))

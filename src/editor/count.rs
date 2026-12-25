@@ -8,7 +8,7 @@ use gpui::{AnyElement, Context, FontWeight, MouseButton, Role, Task, div, prelud
 use super::Editor;
 use crate::count::{Count, number, words};
 use crate::settings::Settings;
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 #[derive(Default)]
 pub(super) struct Tally {
@@ -91,11 +91,11 @@ impl Editor {
                 .role(Role::Button)
                 .aria_label(self.words())
                 .aria_expanded(self.tally.open)
-                .px(px(8.))
-                .py(px(3.))
-                .rounded(px(7.))
+                .px(ui(8.))
+                .py(ui(3.))
+                .rounded(ui(7.))
                 .bg(back.opacity(0.86))
-                .text_size(px(12.))
+                .text_size(ui(12.))
                 .text_color(muted)
                 .hover(move |d| d.text_color(text))
                 .child(self.words())
@@ -114,12 +114,12 @@ impl Editor {
         Some(
             div()
                 .absolute()
-                .right(px(16. + map))
-                .bottom(px(8.))
+                .right(ui(16.) + px(map))
+                .bottom(ui(8.))
                 .flex()
                 .flex_col()
                 .items_end()
-                .gap(px(6.))
+                .gap(ui(6.))
                 .children(card)
                 .children(said)
                 .into_any_element(),
@@ -131,7 +131,7 @@ impl Editor {
         let (all, part) = (self.tally.all, self.tally.part);
         let muted = theme.muted;
         let row = |name: &'static str, each: &dyn Fn(&Count) -> String| {
-            let value = |of: &Count| div().w(px(108.)).text_right().child(each(of));
+            let value = |of: &Count| div().w(ui(108.)).text_right().child(each(of));
             let said = match &part {
                 Some(part) => format!("{name}: {} of {}", each(part), each(&all)),
                 None => format!("{name}: {}", each(&all)),
@@ -141,20 +141,20 @@ impl Editor {
                 .role(Role::ListItem)
                 .aria_label(said)
                 .flex()
-                .h(px(24.))
+                .h(ui(24.))
                 .items_center()
-                .child(div().w(px(150.)).text_color(muted).child(name))
+                .child(div().w(ui(150.)).text_color(muted).child(name))
                 .children(part.as_ref().map(value))
                 .child(value(&all))
         };
         let head = part.map(|_| {
-            let name = |name: &'static str| div().w(px(108.)).text_right().child(name);
+            let name = |name: &'static str| div().w(ui(108.)).text_right().child(name);
             div()
                 .flex()
-                .h(px(24.))
+                .h(ui(24.))
                 .items_center()
                 .font_weight(FontWeight::MEDIUM)
-                .child(div().w(px(150.)))
+                .child(div().w(ui(150.)))
                 .child(name("Selected"))
                 .child(name("All"))
         });
@@ -163,14 +163,14 @@ impl Editor {
             .role(Role::List)
             .aria_label("Statistics")
             .occlude()
-            .px(px(16.))
-            .py(px(10.))
-            .rounded(px(10.))
+            .px(ui(16.))
+            .py(ui(10.))
+            .rounded(ui(10.))
             .bg(theme.panel)
             .border_1()
             .border_color(theme.line)
             .shadow_lg()
-            .text_size(px(12.5))
+            .text_size(ui(12.5))
             .children(head)
             .child(row("Words", &|c| number(c.words)))
             .child(row("Characters", &|c| number(c.letters)))

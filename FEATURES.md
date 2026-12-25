@@ -121,6 +121,7 @@ The tag is the size of the work, given that annie writes everything itself:
 - [x] `S` Set a picture's size by dragging its corner
 - [x] `M` Slash menu: `/` at the start of a line offers headings, tables, callouts and so on
 - [x] `S` Floating toolbar over a selection
+- [x] `M` Toolbar across the top: undo, the kind of text, marks, lists, tables, pictures, and how the document is shown; it can be hidden
 - [x] `S` Insert a table of contents that stays up to date
 - [x] `S` Emoji by name, `:smile:`, with suggestions
 - [x] `S` Suggestions for wikilinks, headings and file paths while typing a link
@@ -139,6 +140,7 @@ The tag is the size of the work, given that annie writes everything itself:
 - [x] `S` Word count always in view, for a selection too
 - [ ] `S` A writing goal, with progress
 - [x] `S` Zoom the text with Ctrl and the wheel
+- [x] `M` A size for menus, panels, tabs and windows that ask, apart from the text's
 - [x] `S` Choose the fonts, the text size and the line length in settings
 - [x] `S` Good fonts included, so that pages look the same on every computer
 - [x] `S` Line numbers in source mode

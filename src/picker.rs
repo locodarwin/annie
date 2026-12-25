@@ -4,14 +4,14 @@ use std::ops::Range;
 
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle, Role,
-    ScrollStrategy, SharedString, StyledText, UniformListScrollHandle, Window, div, prelude::*, px,
+    ScrollStrategy, SharedString, StyledText, UniformListScrollHandle, Window, div, prelude::*,
     uniform_list,
 };
 
 use crate::commands::{Command, Run};
 use crate::field::{Changed, Field};
 use crate::spoken::{Offer, aloud};
-use crate::theme::Theme;
+use crate::theme::{Theme, ui};
 
 #[derive(Clone, Default)]
 pub struct Choice {
@@ -205,10 +205,10 @@ impl Picker {
         };
         let key = |key: &str| {
             div()
-                .px(px(5.))
-                .rounded(px(4.))
+                .px(ui(5.))
+                .rounded(ui(4.))
                 .bg(hover)
-                .text_size(px(11.5))
+                .text_size(ui(11.5))
                 .child(key.to_owned())
         };
         div()
@@ -218,14 +218,14 @@ impl Picker {
             .aria_selected(at == self.at)
             .aria_position_in_set(at)
             .aria_size_of_set(self.shown.len())
-            .h(px(ROW))
+            .h(ui(ROW))
             .w_full()
-            .px(px(10.))
+            .px(ui(10.))
             .flex()
             .items_center()
-            .gap(px(10.))
-            .rounded(px(7.))
-            .text_size(px(14.))
+            .gap(ui(10.))
+            .rounded(ui(7.))
+            .text_size(ui(14.))
             .when(at == self.at, |d| d.bg(hover))
             .child(div().flex_none().child(lit(&choice.title, &shown.title)))
             .child(
@@ -233,14 +233,14 @@ impl Picker {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(12.5))
+                    .text_size(ui(12.5))
                     .text_color(muted)
                     .child(lit(&choice.detail, &shown.detail)),
             )
             .child(
                 div()
                     .flex()
-                    .gap(px(3.))
+                    .gap(ui(3.))
                     .text_color(muted)
                     .children(choice.keys.split_whitespace().map(key)),
             )
@@ -326,7 +326,9 @@ impl Focusable for Picker {
 }
 
 impl Render for Picker {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Under the title bar, with the field over it and some room below.
+        let most = window.viewport_size().height - ui(38. + 46. + 48.) - gpui::px(40.);
         let theme = cx.global::<Theme>();
         let (panel, line, muted) = (theme.panel, theme.line, theme.muted);
         let count = self.shown.len();
@@ -337,9 +339,9 @@ impl Render for Picker {
             .id("picker")
             .role(Role::Dialog)
             .aria_label(self.field.read(cx).hint())
-            .w(px(self.width))
+            .w(ui(self.width))
             .max_w_full()
-            .rounded(px(12.))
+            .rounded(ui(12.))
             .bg(panel)
             .border_1()
             .border_color(line)
@@ -356,8 +358,8 @@ impl Render for Picker {
             .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(Event::Cancelled)))
             .child(
                 div()
-                    .px(px(16.))
-                    .py(px(12.))
+                    .px(ui(16.))
+                    .py(ui(12.))
                     .border_b_1()
                     .border_color(line)
                     .child(self.field.clone()),
@@ -365,32 +367,32 @@ impl Render for Picker {
             .map(|d| match count {
                 _ if self.number.is_some() => d.child(
                     div()
-                        .p(px(16.))
-                        .text_size(px(14.))
+                        .p(ui(16.))
+                        .text_size(ui(14.))
                         .child(format!("Line {}", self.number.unwrap_or(1))),
                 ),
                 0 => d.child(
                     aloud(div().id("none"), self.none.clone())
-                        .p(px(16.))
-                        .text_size(px(12.5))
+                        .p(ui(16.))
+                        .text_size(ui(12.5))
                         .text_color(muted)
                         .child(self.none.clone()),
                 ),
                 _ => d.child(
                     uniform_list("choices", count, rows)
                         .track_scroll(&self.scroll)
-                        .h(px(ROW * count.min(11) as f32 + 12.))
-                        .p(px(6.)),
+                        .h(ui(ROW * count.min(11) as f32 + 12.).min(most))
+                        .p(ui(6.)),
                 ),
             })
             .when_some(self.foot.filter(|_| count > 0), |d, foot| {
                 d.child(
                     div()
-                        .px(px(16.))
-                        .py(px(8.))
+                        .px(ui(16.))
+                        .py(ui(8.))
                         .border_t_1()
                         .border_color(line)
-                        .text_size(px(12.))
+                        .text_size(ui(12.))
                         .text_color(muted)
                         .child(foot),
                 )

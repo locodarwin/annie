@@ -7,10 +7,10 @@ The first release: a markdown viewer and editor for Windows and Linux, in one fi
 - **Three ways to write**: on the page itself, on the source with the page beside it, or on the source alone. The cursor and the page stay where they are when you change between them.
 - **Your file stays yours**: annie keeps no other copy of the text, and what you don't touch stays the same to the byte.
 - **Markdown**: CommonMark and GitHub's, with footnotes, callouts, front matter, Mermaid diagrams, wiki links and embedded notes.
-- **Writing**: tables edited in place, a slash menu, suggestions for links and emoji, folding, focus and typewriter modes, and slides.
+- **Writing**: a toolbar, tables edited in place, a slash menu, suggestions for links and emoji, folding, focus and typewriter modes, and slides.
 - **Files**: Files and Headings panels, tabs, splits, search across a folder, links that follow a renamed file, sessions, and recovery after a crash.
 - **Export** to PDF, HTML, Word, OpenDocument, RTF, EPUB and plain text, and **import** from most of them.
-- **Yours to change**: themes with an editor for their colors, Omarchy's themes built in, and every key. Vim's keys are there if you turn them on.
+- **Yours to change**: the size of the text and, apart from it, of menus and panels; themes with an editor for their colors, Omarchy's themes built in, and every key. Vim's keys are there if you turn them on.
 - **Private**: no accounts and no telemetry. annie goes online only to look for a new version, if you turn that on in Settings.
 
 ### Which file
