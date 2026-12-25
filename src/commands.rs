@@ -35,6 +35,7 @@ macro_rules! commands {
 commands! {
     File {
         New "new" "New file" ["ctrl-n", "ctrl-t"]
+        NewFrom "new-from-template" "New from a template…" ["ctrl-alt-n"]
         NewWindow "new-window" "New window" ["ctrl-shift-n"]
         Open "open" "Open…" ["ctrl-o"]
         OpenFolder "open-folder" "Open folder…" ["ctrl-shift-o"]
@@ -44,6 +45,8 @@ commands! {
         Save "save" "Save" ["ctrl-s"]
         SaveAs "save-as" "Save as…" ["ctrl-shift-s"]
         SaveAll "save-all" "Save all" ["ctrl-alt-s"]
+        SaveTemplate "save-template" "Save as a template" []
+        Templates "templates" "Open the templates" []
         Autosave "autosave" "Save by itself" []
         UseUtf8 "use-utf-8" "Save as UTF-8 from now on" []
         Close "close" "Close" ["ctrl-w"]
@@ -51,6 +54,7 @@ commands! {
         Reopen "reopen" "Reopen closed file" ["ctrl-shift-t"]
         Settings "settings" "Settings" ["ctrl-,"]
         SettingsFile "settings-file" "Settings as a file" []
+        Register "open-markdown-files" "Open markdown files with annie" []
         ForgetSession "forget-session" "Forget the session" []
         CloseWindow "close-window" "Close window" []
         Quit "quit" "Quit" ["ctrl-q"]

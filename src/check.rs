@@ -66,15 +66,7 @@ pub fn look(text: &str, path: Option<&Path>, home: &Path) -> Vec<Problem> {
     let mut files: HashMap<String, Option<std::path::PathBuf>> = HashMap::new();
     for link in markdown.links(text) {
         let url = link.url;
-        let own = |url: &str| {
-            let scheme = url.split_once(':').is_some_and(|(s, _)| {
-                s.len() > 1
-                    && s.bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"+-.".contains(&b))
-            });
-            scheme || url.starts_with("//")
-        };
-        if own(&url) || url.starts_with("[^") {
+        if crate::relink::is_elsewhere(&url) || url.starts_with("[^") {
             continue;
         }
         let (name, heading) = url.split_once('#').unwrap_or((&url, ""));

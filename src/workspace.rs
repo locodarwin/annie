@@ -28,11 +28,14 @@ use crate::panes::Node;
 use crate::peek::{self, Peek, Target};
 use crate::picker::{self, Choice, Picker};
 use crate::preferences::{self, Preferences};
+use crate::register;
+use crate::relink::Move;
 use crate::search::{self, Search};
 use crate::settings;
 use crate::shell;
 use crate::slides::{Ended, Slides};
 use crate::state::{self, Layout};
+use crate::templates;
 use crate::theme::editor::{self as colors, Colors};
 use crate::theme::{self, Theme};
 use crate::viewer::{self, Seen, Viewer};
@@ -151,6 +154,8 @@ enum Pick {
     /// For a setting, one of these.
     Theme(&'static str, Vec<String>),
     Font(&'static str, Vec<String>),
+    /// One to begin a new file with.
+    Template(Vec<PathBuf>),
 }
 
 struct DraggedTab(EntityId);
@@ -388,6 +393,74 @@ impl Workspace {
         let document = cx.new(|cx| Document::untitled(number, cx));
         self.add(self.focused, document, window, cx);
         self.show_again(window, cx);
+    }
+
+    // ---- templates
+
+    fn pick_template(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let all = match templates::all() {
+            Ok(all) => all,
+            Err(error) => return self.tell(error, cx),
+        };
+        let choice = |path: &PathBuf| Choice {
+            title: templates::name(path),
+            ..Choice::default()
+        };
+        let choices = all.iter().map(choice).collect();
+        let none = "There is no such template";
+        let picker = cx.new(|cx| Picker::new("Begin with a template", none, choices, 0, cx));
+        self.pick(picker, Pick::Template(all), window, cx);
+    }
+
+    fn new_from(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let text = match crate::file::read(path) {
+            Ok((text, _)) => text,
+            Err(error) => return self.tell(error, cx),
+        };
+        let (text, at) = templates::filled(&text, &crate::sys::now());
+        self.new_file(window, cx);
+        self.document(cx).update(cx, |document, cx| {
+            document.become_text(&text, cx);
+            // Nothing is lost if it is closed as it is.
+            document.buffer.mark_saved();
+        });
+        let editor = self.editor().clone();
+        editor.update(cx, |editor, cx| editor.show_range(at..at, window, cx));
+    }
+
+    fn save_template(&mut self, cx: &mut Context<Self>) {
+        let document = self.document(cx);
+        let document = document.read(cx);
+        let text = document.buffer.text();
+        let heading = document.markdown.headings(text).into_iter().next();
+        let name = match (&document.path, heading) {
+            (Some(path), _) => templates::name(path),
+            (None, heading) => heading.map_or(String::new(), |h| h.text),
+        };
+        let told = match templates::add(&name, text) {
+            Ok(path) => format!("{} is a template now", templates::name(&path)),
+            Err(error) => error,
+        };
+        self.tell(told, cx);
+    }
+
+    fn register(&mut self, cx: &mut Context<Self>) {
+        let work = cx
+            .background_executor()
+            .spawn(async { register::register() });
+        cx.spawn(async move |this, cx| {
+            let done = work.await;
+            let _ = this.update(cx, |this, cx| match done {
+                Ok(done) => {
+                    if let Some(page) = done.page {
+                        cx.open_url(page);
+                    }
+                    this.tell(done.said, cx);
+                }
+                Err(error) => this.tell(error, cx),
+            });
+        })
+        .detach();
     }
 
     pub fn open(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -1062,6 +1135,9 @@ impl Workspace {
                         document.update(cx, |document, cx| document.moved(to, cx));
                     }
                     this.shown(window, cx);
+                    if cx.global::<settings::Settings>().follow_links {
+                        this.links_follow(from, to, cx);
+                    }
                 }
                 Tell(what) => this.tell(what.clone(), cx),
                 Menu(at, items) => this.show_menu(*at, items, window, cx),
@@ -1355,6 +1431,57 @@ impl Workspace {
         folder.or_else(std::env::home_dir).unwrap_or_default()
     }
 
+    /// Changes the links that lead to something which was moved, in all of the folder.
+    fn links_follow(&mut self, from: &Path, to: &Path, cx: &mut Context<Self>) {
+        let moved = Move {
+            from: from.to_owned(),
+            to: to.to_owned(),
+            home: self.folder(cx),
+        };
+        let mut open = Vec::new();
+        let mut count = 0;
+        for document in document::all(cx) {
+            let (path, markdown) = {
+                let document = document.read(cx);
+                (document.path.clone(), document.language().is_none())
+            };
+            let Some(path) = path else { continue };
+            open.push(path.clone());
+            if !markdown {
+                continue;
+            }
+            count += document.update(cx, |document, cx| {
+                let changes = moved.changes(document.buffer.text(), &path);
+                let Some(first) = changes.first() else {
+                    return 0;
+                };
+                let at = Selection::at(first.0.start);
+                let saved = !document.buffer.is_dirty();
+                document.edit(changes, at, at, false);
+                cx.notify();
+                if saved {
+                    document.save_alone(cx);
+                }
+                1
+            });
+        }
+        let name = to.file_name().unwrap_or_default().to_string_lossy();
+        let name = name.into_owned();
+        let work = cx
+            .background_executor()
+            .spawn(async move { moved.rewrite(&open) });
+        cx.spawn(async move |this, cx| {
+            let (closed, wrong) = work.await;
+            let _ = this.update(cx, |this, cx| match (count + closed, wrong) {
+                (_, Some(wrong)) => this.tell(wrong, cx),
+                (0, _) => {}
+                (1, _) => this.tell(format!("Links in 1 document follow {name}"), cx),
+                (n, _) => this.tell(format!("Links in {n} documents follow {name}"), cx),
+            });
+        })
+        .detach();
+    }
+
     fn open_named(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let folder = self.folder(cx);
         let recent = state::recent();
@@ -1460,6 +1587,7 @@ impl Workspace {
                         this.set(key, &names[*at], cx);
                     }
                     Pick::Font(key, names) => this.set(key, &names[*at], cx),
+                    Pick::Template(paths) => this.new_from(&paths[*at], window, cx),
                 }
             }
         })
@@ -2203,6 +2331,7 @@ impl Workspace {
                 }
                 Event::Pick(key) if key.ends_with("theme") => this.pick_theme(key, window, cx),
                 Event::Pick(key) => this.pick_font(key, window, cx),
+                Event::Run(Command::Register) => this.register(cx),
                 Event::Run(command) => {
                     this.preferences = None;
                     this.show_again(window, cx);
@@ -2420,6 +2549,13 @@ impl Workspace {
         let count = self.pane().tabs.len();
         match command {
             New => self.new_file(window, cx),
+            NewFrom => self.pick_template(window, cx),
+            SaveTemplate => self.save_template(cx),
+            Templates => match templates::folder() {
+                Ok(folder) => self.open_folder(folder, window, cx),
+                Err(error) => self.tell(error, cx),
+            },
+            Register => self.register(cx),
             NewWindow => cx.defer(windows::new),
             Open => self.ask_open(false, window, cx),
             OpenFolder => self.ask_open(true, window, cx),

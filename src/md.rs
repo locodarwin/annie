@@ -330,6 +330,64 @@ impl Markdown {
         out
     }
 
+    /// The addresses of the links and the pictures, wherever the text gives them.
+    pub fn addresses(&self, text: &str) -> Vec<Address> {
+        fn defined(block: &Block, base: usize, text: &str, out: &mut Vec<Address>) {
+            if block.kind == Kind::Definition {
+                let flow = Flow::new(text, base, &block.lines);
+                let found = link_label(&flow.text).and_then(|label| {
+                    let at = spaces(&flow.text, label + 1);
+                    let (len, url) = destination(&flow.text[at..])?;
+                    Some((flow.src(at)..flow.src(at) + len, url))
+                });
+                out.extend(found.map(|(src, url)| Address {
+                    src,
+                    url,
+                    wiki: false,
+                }));
+            }
+            let children = block.children.iter();
+            children.for_each(|c| defined(c, base, text, out));
+        }
+        let mut out = Vec::new();
+        for top in &self.tops {
+            defined(&top.block, top.start, text, &mut out);
+        }
+        for Link { src, url, .. } in self.links(text) {
+            let link = &text[src.clone()];
+            let inner = link.strip_prefix('!').unwrap_or(link);
+            let wiki = inner.starts_with("[[") && inner.ends_with("]]");
+            let found = if wiki {
+                let from = link.len() - inner.len() + 2;
+                let end = inner.find(['|']).unwrap_or(inner.len() - 2);
+                let raw = &link[from..link.len() - inner.len() + end];
+                let from = from + raw.len() - raw.trim_start().len();
+                Some((from, raw.trim().len()))
+            } else if link.starts_with('<') {
+                let tag = crate::markup::Tag::read(link).map_or(0, |tag| tag.len);
+                let tag = &link[..tag];
+                // As a value, and not in the words of another.
+                let mut places = tag.match_indices(&*url).map(|(at, _)| at);
+                let value = |at: &usize| tag[..*at].trim_end_matches(['"', '\'']).ends_with('=');
+                places.find(value).map(|at| (at, url.len()))
+            } else {
+                let ends = link.rmatch_indices("](");
+                ends.into_iter().find_map(|(at, _)| {
+                    let (len, target) = link_target(&link[at + 2..])?;
+                    let from = spaces(link, at + 2);
+                    let whole = at + 2 + len == link.len() && target.url == url;
+                    whole.then_some((from, destination(&link[from..])?.0))
+                })
+            };
+            out.extend(found.filter(|f| f.1 > 0).map(|(at, len)| Address {
+                src: src.start + at..src.start + at + len,
+                url,
+                wiki,
+            }));
+        }
+        out
+    }
+
     /// The links and the pictures, in order.
     pub fn links(&self, text: &str) -> Vec<Link> {
         /// What an HTML tag leads to or shows.
@@ -539,6 +597,15 @@ impl Markdown {
         };
         (region, moved)
     }
+}
+
+/// Where the text says what a link leads to, or a picture shows.
+pub struct Address {
+    /// Just the address, with the angle brackets it may stand in.
+    pub src: Range<usize>,
+    pub url: String,
+    /// It is one like `[[this]]`.
+    pub wiki: bool,
 }
 
 pub struct Link {

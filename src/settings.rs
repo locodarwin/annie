@@ -50,6 +50,8 @@ pub struct Settings {
     pub word_count: bool,
     /// Broken links and the like are underlined.
     pub checks: bool,
+    /// Links lead on to what is moved in the Files panel.
+    pub follow_links: bool,
     /// A bar at the foot of the window: how the document is shown, where the cursor is, words.
     pub status_bar: bool,
     /// Dims all but the paragraph the cursor is in.
@@ -79,6 +81,7 @@ impl Default for Settings {
             line_numbers: true,
             word_count: true,
             checks: true,
+            follow_links: true,
             status_bar: false,
             focus: false,
             typewriter: false,
@@ -236,6 +239,7 @@ impl Settings {
             "line-numbers" => self.line_numbers = yes()?,
             "word-count" => self.word_count = yes()?,
             "checks" => self.checks = yes()?,
+            "follow-links" => self.follow_links = yes()?,
             "status-bar" => self.status_bar = yes()?,
             "focus-mode" => self.focus = yes()?,
             "typewriter" => self.typewriter = yes()?,

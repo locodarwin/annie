@@ -10,7 +10,7 @@ mod graph;
 mod mind;
 mod sequence;
 mod time;
-pub use time::date;
+pub use time::{DAYS, MONTHS, date, days, weekday};
 
 /// How wide a text is, at a size, bold or not.
 pub type Measure<'a> = &'a dyn Fn(&str, f32, bool) -> f32;

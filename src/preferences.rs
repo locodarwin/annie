@@ -167,6 +167,15 @@ impl Preferences {
         .into_any_element()
     }
 
+    /// Does something that goes on in the window behind.
+    fn does(&self, name: &'static str, command: Command, cx: &Context<Self>) -> AnyElement {
+        let this = cx.entity();
+        button(name, false, cx, move |_, cx| {
+            this.update(cx, |_, cx| cx.emit(Event::Run(command)))
+        })
+        .into_any_element()
+    }
+
     // ---- the parts
 
     fn rows(&self, cx: &Context<Self>) -> Vec<Row> {
@@ -208,14 +217,10 @@ impl Preferences {
                         self.many("dark-theme", "Theme when the system is dark", dark, cx),
                     ));
                 }
-                let this = cx.entity();
                 rows.push(row(
                     "Colors",
                     "Make the theme your own, with the page beside it.",
-                    button("Edit the colors…", false, cx, move |_, cx| {
-                        this.update(cx, |_, cx| cx.emit(Event::Run(Command::EditTheme)))
-                    })
-                    .into_any_element(),
+                    self.does("Edit the colors…", Command::EditTheme, cx),
                 ));
                 let kind: Type = settings.kind.over(&theme.kind);
                 let font = |f: &Option<SharedString>, or: &str| {
@@ -303,6 +308,12 @@ impl Preferences {
                         settings.checks,
                     ),
                     turned(
+                        "follow-links",
+                        "Links follow what is moved",
+                        "When a file gets another name or place in Files.",
+                        settings.follow_links,
+                    ),
+                    turned(
                         "focus-mode",
                         "Focus on the paragraph",
                         "The rest of the page stands back.",
@@ -322,6 +333,11 @@ impl Preferences {
                         settings.line_numbers,
                     ),
                     row(
+                        "Templates",
+                        "What a new file can begin with.",
+                        self.does("Open the folder", Command::Templates, cx),
+                    ),
+                    row(
                         "Tab width",
                         "In spaces, which the Tab key puts in.",
                         self.number("tab-width", "Tab width", tab, cx),
@@ -334,6 +350,11 @@ impl Preferences {
                 ]
             }
             Part::Window => vec![
+                row(
+                    "Markdown files",
+                    "Open them with annie, from the desktop and other programs.",
+                    self.does("Set up", Command::Register, cx),
+                ),
                 turned(
                     "restore",
                     "Open what was open",

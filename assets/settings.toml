@@ -51,6 +51,12 @@
 # Keeps the line that is typed on at one height.
 # typewriter = false
 
+# Broken links, missing pictures and the like are underlined.
+# checks = true
+
+# Links are changed in all of the folder when a file gets another name or place in Files.
+# follow-links = true
+
 # Where pasted and dropped pictures go: a folder beside the document, such as "pictures".
 # Without one they go right beside it.
 # pictures = ""

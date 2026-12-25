@@ -5,7 +5,7 @@ use super::{Area, FAINT, Hue, Ink, MUTED, Pen, SIZE, Step, Stroke, TEXT, at, lin
 const DAY: f64 = 86_400.;
 
 /// The number of days from 1970 to a date.
-fn days(year: i64, month: i64, day: i64) -> i64 {
+pub fn days(year: i64, month: i64, day: i64) -> i64 {
     // March is the first month, so that a leap day comes last.
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);
@@ -27,11 +27,11 @@ pub fn date(days: i64) -> (i64, i64, i64) {
 }
 
 /// 0 for Monday.
-fn weekday(days: i64) -> i64 {
+pub fn weekday(days: i64) -> i64 {
     (days + 3).rem_euclid(7)
 }
 
-const MONTHS: [&str; 12] = [
+pub const MONTHS: [&str; 12] = [
     "January",
     "February",
     "March",
@@ -45,7 +45,7 @@ const MONTHS: [&str; 12] = [
     "November",
     "December",
 ];
-const DAYS: [&str; 7] = [
+pub const DAYS: [&str; 7] = [
     "Monday",
     "Tuesday",
     "Wednesday",

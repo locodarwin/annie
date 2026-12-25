@@ -89,7 +89,6 @@ pub fn listen() -> Mailbox {
     mailbox
 }
 
-#[allow(dead_code)] // templates will use it
 pub fn now() -> Time {
     system::now()
 }
