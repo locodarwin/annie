@@ -108,6 +108,8 @@ struct Now {
     theme: Option<String>,
     /// One that is only looked at, in the theme picker.
     trying: Option<String>,
+    /// The theme is being edited, and its file isn't written yet.
+    editing: bool,
     zoom: f32,
 }
 
@@ -282,6 +284,13 @@ impl Settings {
         out
     }
 
+    /// Whether the user gave a command keys of their own.
+    pub fn has_own_keys(&self, command: Command) -> bool {
+        let own =
+            |(when, c, _): &(When, Command, Vec<String>)| *when == When::Always && *c == command;
+        self.keys.iter().any(own)
+    }
+
     /// A command's keys as they are now, the first of them first.
     pub fn keys_of(&self, command: Command) -> Vec<(When, String)> {
         let all = self.bindings();
@@ -399,6 +408,7 @@ pub fn start(theme: Option<String>, cx: &mut App) -> Vec<String> {
         source: source.clone(),
         theme,
         trying: None,
+        editing: false,
         zoom,
     });
     let empty = Theme::read("", "", 0).0;
@@ -408,7 +418,8 @@ pub fn start(theme: Option<String>, cx: &mut App) -> Vec<String> {
 
 /// Whether what was read is another than what is in use.
 pub fn is_new(source: &Source, cx: &App) -> bool {
-    cx.global::<Now>().source != *source
+    let now = cx.global::<Now>();
+    !now.editing && now.source != *source
 }
 
 /// Takes what was read into use, and says what is wrong with it.
@@ -482,6 +493,32 @@ pub fn try_theme(name: Option<String>, cx: &mut App) {
     apply(source, cx);
 }
 
+/// Puts a theme on the screen from its text, before that is in a file.
+pub fn show_theme(name: &str, text: &str, cx: &mut App) {
+    let now = cx.global_mut::<Now>();
+    now.editing = true;
+    now.source.theme = Some((name.to_owned(), text.to_owned()));
+    cx.set_global(Theme::read(name, text, 0).0);
+    set_type(cx);
+}
+
+/// The file of the theme that was edited is written now. Says which setting is to name it.
+pub fn theme_saved(cx: &mut App) -> &'static str {
+    let now = cx.global_mut::<Now>();
+    now.editing = false;
+    let dark = matches!(
+        cx.window_appearance(),
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    );
+    let now = cx.global::<Now>();
+    let system = cx.global::<Settings>().theme.is_none() && now.theme.is_none();
+    match (system && now.source.omarchy.is_none(), dark) {
+        (true, true) => "dark-theme",
+        (true, false) => "light-theme",
+        (false, _) => "theme",
+    }
+}
+
 /// Another theme than the one annie was started with was chosen since.
 pub fn free_theme(cx: &mut App) {
     let now = cx.global_mut::<Now>();
@@ -501,12 +538,25 @@ pub fn set_zoom(zoom: f32, cx: &mut App) {
 
 /// Writes one setting into the file, and leaves the rest of it as it is.
 pub fn write(key: &str, value: &str, cx: &mut App) -> Result<Vec<String>, String> {
+    rewrite(&|text| with(text, key, value), cx)
+}
+
+/// Writes the keys of a command into the file, or takes them out for the usual ones.
+pub fn write_keys(
+    command: Command,
+    keys: Option<&[String]>,
+    cx: &mut App,
+) -> Result<Vec<String>, String> {
+    rewrite(&|text| with_keys(text, commands::name(command), keys), cx)
+}
+
+fn rewrite(new: &dyn Fn(&str) -> String, cx: &mut App) -> Result<Vec<String>, String> {
     let path = path().ok_or("There is no folder for the settings")?;
     let text = match path.exists() {
         true => file::read(&path)?.0,
         false => FIRST.to_owned(),
     };
-    let text = with(&text, key, value);
+    let text = new(&text);
     let made = path.parent().map_or(Ok(()), std::fs::create_dir_all);
     made.map_err(|e| format!("The settings can't be saved: {e}"))?;
     file::write(&path, text.as_bytes())?;
@@ -517,7 +567,7 @@ pub fn write(key: &str, value: &str, cx: &mut App) -> Result<Vec<String>, String
 
 /// The text with a setting in it: in place of the one that is there, or of the example of
 /// it, or at the end of the settings, which is before the keys.
-fn with(text: &str, key: &str, value: &str) -> String {
+pub fn with(text: &str, key: &str, value: &str) -> String {
     let plain = ["true", "false"].contains(&value) || value.parse::<f32>().is_ok();
     let new = match plain {
         true => format!("{key} = {value}"),
@@ -540,6 +590,50 @@ fn with(text: &str, key: &str, value: &str) -> String {
         }
     }
     lines.join("\n") + "\n"
+}
+
+/// The text with a command's keys in its `[keys]`, or without a line for them. They go last,
+/// where they win over another command's.
+fn with_keys(text: &str, name: &str, keys: Option<&[String]>) -> String {
+    let quoted = |key: &String| match key.contains('"') {
+        true => format!("'{key}'"),
+        false => format!("\"{key}\""),
+    };
+    let new = keys.map(|keys| match keys {
+        [one] => format!("{name} = {}", quoted(one)),
+        keys => format!(
+            "{name} = [{}]",
+            keys.iter().map(quoted).collect::<Vec<_>>().join(", ")
+        ),
+    });
+    let mut out: Vec<String> = Vec::new();
+    // Where the last line is that says something in the section.
+    let mut end = None;
+    let mut inside = false;
+    for line in text.lines() {
+        let said = line.trim();
+        if said.starts_with('[') {
+            inside = said.starts_with("[keys]");
+        }
+        if inside
+            && !said.starts_with('#')
+            && let Some((key, _)) = said.split_once('=')
+            && key.trim().trim_matches('"') == name
+        {
+            continue;
+        }
+        out.push(line.to_owned());
+        if inside && !said.is_empty() && !said.starts_with('#') {
+            end = Some(out.len());
+        }
+    }
+    if let Some(new) = new {
+        match end {
+            Some(at) => out.insert(at, new),
+            None => out.extend([String::new(), "[keys]".into(), new]),
+        }
+    }
+    out.join("\n") + "\n"
 }
 
 /// The file as it first is, with an example of each setting.
@@ -585,6 +679,25 @@ mod tests {
             with("[keys]\nnew = \"f2\"\n", "wrap", "false"),
             "wrap = false\n[keys]\nnew = \"f2\"\n"
         );
+    }
+
+    #[test]
+    fn keys_go_in_their_section() {
+        let two = ["ctrl-b".to_owned(), "f7".to_owned()];
+        let text = with_keys(FIRST, "bold", Some(&two));
+        let (settings, mistakes) = Settings::read(&text);
+        assert!(mistakes.is_empty(), "{mistakes:?}");
+        assert!(settings.has_own_keys(Command::Bold));
+        let one = ["ctrl-'".to_owned()];
+        let text = with_keys(&text, "italic", Some(&one));
+        let text = with_keys(&text, "bold", Some(&one));
+        assert!(text.ends_with("\n[keys]\nitalic = \"ctrl-'\"\nbold = \"ctrl-'\"\n"));
+        let text = with_keys(
+            "[keys]\nbold = \"f7\"\n\n[keys.reading]\nbold = \"b\"\n",
+            "bold",
+            None,
+        );
+        assert_eq!(text, "[keys]\n\n[keys.reading]\nbold = \"b\"\n");
     }
 
     #[test]

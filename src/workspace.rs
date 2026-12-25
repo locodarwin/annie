@@ -27,11 +27,13 @@ use crate::page::Mode;
 use crate::panes::Node;
 use crate::peek::{self, Peek, Target};
 use crate::picker::{self, Choice, Picker};
+use crate::preferences::{self, Preferences};
 use crate::search::{self, Search};
 use crate::settings;
 use crate::shell;
 use crate::slides::{Ended, Slides};
 use crate::state::{self, Layout};
+use crate::theme::editor::{self as colors, Colors};
 use crate::theme::{self, Theme};
 use crate::viewer::{self, Seen, Viewer};
 use crate::windows;
@@ -86,6 +88,9 @@ pub struct Workspace {
     slides: Option<(Entity<Slides>, bool)>,
     dialog: Option<Dialog>,
     exporter: Option<Entity<Exporter>>,
+    preferences: Option<Entity<Preferences>>,
+    /// The panel in which the theme is edited.
+    colors: Option<Entity<Colors>>,
     /// What was exported to the last time.
     format: Format,
     menu: Option<Entity<Menu>>,
@@ -145,6 +150,7 @@ enum Pick {
     Bookmark(Vec<(PathBuf, usize)>),
     /// For a setting, one of these.
     Theme(&'static str, Vec<String>),
+    Font(&'static str, Vec<String>),
 }
 
 struct DraggedTab(EntityId);
@@ -184,6 +190,8 @@ impl Workspace {
             slides: None,
             dialog: None,
             exporter: None,
+            preferences: None,
+            colors: None,
             format: Format::Pdf,
             menu: None,
             picker: None,
@@ -278,7 +286,11 @@ impl Workspace {
         self.focused = pane;
         let tabs = self.pane_mut(pane);
         tabs.active = tab.min(tabs.tabs.len() - 1);
-        window.focus(&self.editor().focus_handle(cx), cx);
+        let front = match &self.preferences {
+            Some(preferences) => preferences.focus_handle(cx),
+            None => self.editor().focus_handle(cx),
+        };
+        window.focus(&front, cx);
         self.shown(window, cx);
     }
 
@@ -1388,7 +1400,7 @@ impl Workspace {
         cx.subscribe_in(&picker, window, |this, _, event, window, cx| match event {
             picker::Event::Over(at) => {
                 if let Some((_, Pick::Theme(_, names))) = &this.picker {
-                    let own = names[*at] != "system";
+                    let own = !["system", "current"].contains(&&*names[*at]);
                     settings::try_theme(own.then(|| names[*at].clone()), cx);
                     cx.defer(windows::themed);
                 }
@@ -1447,6 +1459,7 @@ impl Workspace {
                         settings::free_theme(cx);
                         this.set(key, &names[*at], cx);
                     }
+                    Pick::Font(key, names) => this.set(key, &names[*at], cx),
                 }
             }
         })
@@ -2162,6 +2175,117 @@ impl Workspace {
         cx.defer(windows::themed);
     }
 
+    fn show_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let preferences = cx.new(Preferences::new);
+        cx.subscribe_in(&preferences, window, |this, _, event, window, cx| {
+            use preferences::Event;
+            match event {
+                Event::Set(key, value) => this.set(key, value, cx),
+                Event::Keys(command, keys) => {
+                    let now = cx.global::<settings::Settings>();
+                    let taken = keys.iter().flatten().find_map(|key| {
+                        let has = |info: &&commands::Info| {
+                            let keys = now.keys_of(info.command);
+                            info.command != *command && keys.iter().any(|(_, k)| k == key)
+                        };
+                        let other = commands::ALL.iter().find(has)?;
+                        let (key, other) = (settings::spelled(key), other.title);
+                        Some(format!("{key} was for “{other}” until now"))
+                    });
+                    match settings::write_keys(*command, keys.as_deref(), cx) {
+                        Ok(wrong) => this.complain(wrong, cx),
+                        Err(error) => this.tell(error, cx),
+                    }
+                    if let Some(taken) = taken {
+                        this.tell(taken, cx);
+                    }
+                    cx.notify();
+                }
+                Event::Pick(key) if key.ends_with("theme") => this.pick_theme(key, window, cx),
+                Event::Pick(key) => this.pick_font(key, window, cx),
+                Event::Run(command) => {
+                    this.preferences = None;
+                    this.show_again(window, cx);
+                    this.run(*command, window, cx);
+                }
+                Event::Closed => {
+                    this.preferences = None;
+                    this.show_again(window, cx);
+                }
+            }
+        })
+        .detach();
+        window.focus(&preferences.focus_handle(cx), cx);
+        self.preferences = Some(preferences);
+        cx.notify();
+    }
+
+    fn pick_font(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        let mut names = cx.text_system().all_font_names();
+        names.retain(|name| !name.starts_with('.'));
+        names.sort_by_key(|name| name.to_lowercase());
+        names.dedup();
+        names.insert(0, String::new());
+        let kind = cx.global::<settings::Settings>().kind.clone();
+        let now = match key {
+            "font" => kind.font,
+            "heading-font" => kind.heading_font,
+            _ => kind.code_font,
+        };
+        let at = now.and_then(|now| names.iter().position(|n| *n == *now));
+        let choices = names.iter().map(|name| Choice {
+            title: match name.as_str() {
+                "" => "As the theme has it".into(),
+                name => name.into(),
+            },
+            ..Choice::default()
+        });
+        let choices = choices.collect();
+        let picker = cx.new(|cx| {
+            Picker::new(
+                "Choose a font",
+                "There is no such font",
+                choices,
+                at.unwrap_or(0),
+                cx,
+            )
+            .narrow()
+        });
+        self.pick(picker, Pick::Font(key, names), window, cx);
+    }
+
+    fn edit_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(colors) = &self.colors {
+            return window.focus(&colors.focus_handle(cx), cx);
+        }
+        let colors = cx.new(Colors::new);
+        cx.subscribe_in(&colors, window, |this, _, event, window, cx| {
+            use colors::Event;
+            match event {
+                Event::Changed => cx.defer(windows::themed),
+                Event::Saved(Ok(name)) => {
+                    let key = settings::theme_saved(cx);
+                    if settings::theme_name(cx).as_ref() != Some(name) {
+                        settings::free_theme(cx);
+                    }
+                    this.set(key, name, cx);
+                }
+                Event::Saved(Err(error)) => this.tell(error.clone(), cx),
+                Event::Open(path) => {
+                    this.open(path.clone(), window, cx);
+                }
+                Event::Closed => {
+                    this.colors = None;
+                    this.show_again(window, cx);
+                }
+            }
+        })
+        .detach();
+        window.focus(&colors.focus_handle(cx), cx);
+        self.colors = Some(colors);
+        cx.notify();
+    }
+
     fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = settings::path() else {
             return self.tell("There is no folder for the settings", cx);
@@ -2214,10 +2338,14 @@ impl Workspace {
         let now = match key {
             "theme" => cx.global::<Theme>().name.to_string(),
             "light-theme" => settings.light_theme.clone(),
-            _ => settings.dark_theme.clone(),
+            "dark-theme" => settings.dark_theme.clone(),
+            "pdf-theme" => settings.sheet.pdf_theme.clone(),
+            _ => settings.sheet.html_theme.clone(),
         };
-        if key == "theme" {
-            names.insert(0, "system".into());
+        match key {
+            "theme" => names.insert(0, "system".into()),
+            "pdf-theme" | "html-theme" => names.insert(0, "current".into()),
+            _ => {}
         }
         let at = match settings.theme.is_none() && key == "theme" {
             true => 0,
@@ -2226,19 +2354,17 @@ impl Workspace {
         let choices = names.iter().map(|name| Choice {
             title: match name.as_str() {
                 "system" => "Follow the system".into(),
+                "current" => "As on the screen".into(),
                 name => name.into(),
             },
-            detail: match name.as_str() {
-                "system" => String::new(),
-                _ => String::new(),
-            },
-            keys: String::new(),
+            ..Choice::default()
         });
         let choices = choices.collect();
         let hint = match key {
             "theme" => "Choose a theme",
             "light-theme" => "Choose the theme for a light system",
-            _ => "Choose the theme for a dark system",
+            "dark-theme" => "Choose the theme for a dark system",
+            _ => "Choose the theme for exports",
         };
         let picker =
             cx.new(|cx| Picker::new(hint, "There is no such theme", choices, at, cx).narrow());
@@ -2420,7 +2546,9 @@ impl Workspace {
             }
             Palette => self.palette(window, cx),
             Menu => self.main_menu(window, cx),
-            Settings => self.open_settings(window, cx),
+            Settings => self.show_settings(window, cx),
+            SettingsFile => self.open_settings(window, cx),
+            EditTheme => self.edit_theme(window, cx),
             Help => self.help(window, cx),
             Themes => self.pick_theme("theme", window, cx),
             LightTheme => self.pick_theme("light-theme", window, cx),
@@ -3040,6 +3168,12 @@ impl Render for Workspace {
         if let (Some(panel), sizing) = right {
             row = row.child(self.divider(true, sizing, line, cx)).child(panel);
         }
+        if let Some(colors) = &self.colors {
+            let colors = div().w(px(286.)).h_full().flex_none().child(colors.clone());
+            row = row
+                .child(div().w(px(1.)).h_full().flex_none().bg(line))
+                .child(colors);
+        }
         let bar = cx.global::<settings::Settings>().status_bar && self.bare.is_none();
         let bar = bar.then(|| self.status_bar(cx));
         let page = div()
@@ -3050,6 +3184,7 @@ impl Render for Workspace {
             .track_focus(&self.focus)
             .child(div().flex_1().min_h_0().w_full().child(row))
             .children(bar)
+            .children(self.preferences.clone())
             .when_some(self.picker.as_ref(), |d, (picker, what)| {
                 d.child(
                     div()
@@ -3062,7 +3197,7 @@ impl Render for Workspace {
                         .flex()
                         .items_start()
                         .map(|d| match what {
-                            Pick::Theme(..) => d.justify_end(),
+                            Pick::Theme(..) | Pick::Font(..) => d.justify_end(),
                             _ => d.justify_center(),
                         })
                         .child(picker.clone())

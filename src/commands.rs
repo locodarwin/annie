@@ -50,6 +50,7 @@ commands! {
         CloseOthers "close-others" "Close others" []
         Reopen "reopen" "Reopen closed file" ["ctrl-shift-t"]
         Settings "settings" "Settings" ["ctrl-,"]
+        SettingsFile "settings-file" "Settings as a file" []
         ForgetSession "forget-session" "Forget the session" []
         CloseWindow "close-window" "Close window" []
         Quit "quit" "Quit" ["ctrl-q"]
@@ -157,6 +158,7 @@ commands! {
         Themes "themes" "Choose a theme…" ["ctrl-alt-t"]
         LightTheme "light-theme" "Choose the theme for light…" []
         DarkTheme "dark-theme" "Choose the theme for dark…" []
+        EditTheme "edit-theme" "Edit the theme's colors…" []
         NextTheme "next-theme" "Next theme" ["f8"]
         PreviousTheme "previous-theme" "Previous theme" ["shift-f8"]
     }

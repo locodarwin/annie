@@ -6,6 +6,7 @@ use gpui::{
 };
 
 use super::{Format, MARGINS, SIZES, Sheet};
+use crate::commands::Run;
 use crate::controls::{button, choices, switch};
 use crate::settings::Settings;
 use crate::theme::Theme;
@@ -84,12 +85,18 @@ impl Exporter {
         choices(key, &labels, chosen.unwrap_or(usize::MAX), cx, pick).into_any_element()
     }
 
-    fn turned(&self, key: &'static str, on: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn turned(
+        &self,
+        key: &'static str,
+        name: &'static str,
+        on: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let this = cx.entity();
         let turn = move |on: bool, _: &mut Window, cx: &mut App| {
             this.update(cx, |_, cx| cx.emit(Event::Set(key, on.to_string())));
         };
-        switch(key, on, cx, turn).into_any_element()
+        switch(key, name, on, cx, turn).into_any_element()
     }
 
     /// What there is to choose for the format.
@@ -141,7 +148,7 @@ impl Exporter {
                     .gap(px(8.))
                     .w(px(148.))
                     .h(px(28.))
-                    .child(self.turned(key, on, cx))
+                    .child(self.turned(key, name, on, cx))
                     .child(name)
             };
             let switches: Vec<_> = switches.into_iter().map(both).collect();
@@ -225,6 +232,11 @@ impl Render for Exporter {
             .pt(px(76.))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
+            .on_action(cx.listener(|_, Run(command): &Run, window, cx| {
+                if !crate::controls::tabbed(*command, window, cx) {
+                    cx.propagate();
+                }
+            }))
             .child(
                 div()
                     .w(px(660.))

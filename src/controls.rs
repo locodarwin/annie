@@ -1,8 +1,62 @@
-//! Small things to choose with, for windows that ask.
+//! Small things to choose with, for windows that ask. All of them can be pressed with the
+//! pointer, with Enter or Space, and by a screen reader.
 
-use gpui::{App, Div, ElementId, SharedString, Window, div, prelude::*, px};
+use std::cell::Cell;
+use std::rc::Rc;
 
+use gpui::{
+    AnyElement, App, Bounds, BoxShadow, Div, ElementId, MouseButton, MouseMoveEvent, MouseUpEvent,
+    Pixels, Point, Role, SharedString, Stateful, Toggled, Window, canvas, div, point, prelude::*,
+    px,
+};
+
+use crate::commands::{Command, Run};
 use crate::theme::Theme;
+
+/// Makes something that can be pressed, and reached with Tab.
+pub fn pressable(
+    it: Stateful<Div>,
+    role: Role,
+    label: impl Into<SharedString>,
+    cx: &App,
+    press: impl Fn(&mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let accent = cx.global::<Theme>().accent;
+    let press = Rc::new(press);
+    let entered = press.clone();
+    it.role(role)
+        .aria_label(label)
+        .focusable()
+        .tab_stop(true)
+        .focus_visible(move |s| s.shadow(ring(accent)))
+        .cursor_pointer()
+        .on_click(move |_, window, cx| press(window, cx))
+        // Enter is a command everywhere else.
+        .on_action(move |Run(command): &Run, window, cx| match command {
+            Command::Newline => entered(window, cx),
+            _ => cx.propagate(),
+        })
+}
+
+fn ring(accent: gpui::Hsla) -> Vec<BoxShadow> {
+    vec![BoxShadow {
+        color: accent.opacity(0.6),
+        offset: point(px(0.), px(0.)),
+        blur_radius: px(0.),
+        spread_radius: px(2.),
+        inset: true,
+    }]
+}
+
+/// Moves with Tab from one thing to the next, for the window that asks. True if it did.
+pub fn tabbed(command: Command, window: &mut Window, cx: &mut App) -> bool {
+    match command {
+        Command::Indent => window.focus_next(cx),
+        Command::Outdent => window.focus_prev(cx),
+        _ => return false,
+    }
+    true
+}
 
 /// A few choices beside each other, one of them taken.
 pub fn choices(
@@ -11,7 +65,7 @@ pub fn choices(
     chosen: usize,
     cx: &App,
     pick: impl Fn(usize, &mut Window, &mut App) + Clone + 'static,
-) -> Div {
+) -> Stateful<Div> {
     let theme = cx.global::<Theme>();
     let (text, line) = (theme.text, theme.line);
     // What is chosen is nearer to the light.
@@ -21,13 +75,12 @@ pub fn choices(
     };
     let one = |(i, label): (usize, &SharedString)| {
         let pick = pick.clone();
-        div()
+        let it = div()
             .id(ElementId::from((id, i)))
             .px(px(11.))
             .py(px(4.))
             .rounded(px(6.))
             .border_1()
-            .cursor_pointer()
             .map(|d| match i == chosen {
                 true => d.bg(page).border_color(line).shadow_xs(),
                 false => d
@@ -35,10 +88,17 @@ pub fn choices(
                     .text_color(text.opacity(0.62))
                     .hover(move |d| d.text_color(text)),
             })
-            .child(label.clone())
-            .on_click(move |_, window, cx| pick(i, window, cx))
+            .child(label.clone());
+        pressable(it, Role::RadioButton, label.clone(), cx, move |w, cx| {
+            pick(i, w, cx)
+        })
+        .aria_toggled(Toggled::from(i == chosen))
+        .aria_position_in_set(i + 1)
+        .aria_size_of_set(labels.len())
     };
     div()
+        .id(id)
+        .role(Role::RadioGroup)
         .flex()
         .flex_wrap()
         .p(px(2.))
@@ -51,24 +111,26 @@ pub fn choices(
 /// On or off.
 pub fn switch(
     id: &'static str,
+    label: impl Into<SharedString>,
     on: bool,
     cx: &App,
     turn: impl Fn(bool, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     let theme = cx.global::<Theme>();
     let (accent, text, page) = (theme.accent, theme.text, theme.background);
-    div()
+    let it = div()
         .id(id)
         .w(px(32.))
         .h(px(18.))
         .p(px(2.))
         .flex()
+        .flex_none()
         .rounded_full()
-        .cursor_pointer()
         .bg(if on { accent } else { text.opacity(0.2) })
         .when(on, |d| d.justify_end())
-        .child(div().size(px(14.)).rounded_full().bg(page).shadow_xs())
-        .on_click(move |_, window, cx| turn(!on, window, cx))
+        .child(div().size(px(14.)).rounded_full().bg(page).shadow_xs());
+    pressable(it, Role::Switch, label, cx, move |w, cx| turn(!on, w, cx))
+        .aria_toggled(Toggled::from(on))
 }
 
 /// The two ways out of a window that asks, or one of them.
@@ -81,12 +143,11 @@ pub fn button(
     let theme = cx.global::<Theme>();
     let (accent, page, hover) = (theme.accent, theme.background, theme.hover);
     let label = label.into();
-    div()
+    let it = div()
         .id(ElementId::from(label.clone()))
         .px(px(14.))
         .py(px(6.))
         .rounded(px(7.))
-        .cursor_pointer()
         .font_weight(gpui::FontWeight::MEDIUM)
         .map(|d| match first {
             true => d
@@ -95,6 +156,137 @@ pub fn button(
                 .hover(move |d| d.bg(accent.opacity(0.88))),
             false => d.hover(move |d| d.bg(hover)),
         })
-        .child(label)
-        .on_click(move |_, window, cx| click(window, cx))
+        .child(label.clone());
+    pressable(it, Role::Button, label, cx, click)
+}
+
+/// What is chosen from a longer list, which pressing it opens.
+pub fn opener(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    value: impl Into<SharedString>,
+    cx: &App,
+    open: impl Fn(&mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    let theme = cx.global::<Theme>();
+    let (text, line, hover) = (theme.text, theme.line, theme.hover);
+    let (label, value) = (label.into(), value.into());
+    let it = div()
+        .id(id)
+        .max_w(px(250.))
+        .px(px(11.))
+        .py(px(5.))
+        .flex()
+        .items_center()
+        .gap(px(9.))
+        .rounded(px(7.))
+        .border_1()
+        .border_color(line)
+        .hover(move |d| d.bg(hover))
+        .child(div().min_w_0().truncate().child(value.clone()))
+        .child(
+            div()
+                .flex_none()
+                .text_color(text.opacity(0.5))
+                .text_size(px(9.))
+                .child("▾"),
+        );
+    pressable(it, Role::Button, label, cx, open).aria_value(value)
+}
+
+/// A number, with a button for less of it and one for more.
+pub fn stepper(
+    id: &'static str,
+    label: &'static str,
+    shown: String,
+    cx: &App,
+    step: impl Fn(f32, &mut Window, &mut App) + Clone + 'static,
+) -> impl IntoElement {
+    let theme = cx.global::<Theme>();
+    let (text, hover) = (theme.text, theme.hover);
+    let side = |sign: &'static str, by: f32, said: &str| {
+        let step = step.clone();
+        let it = div()
+            .id(ElementId::from((id, (by + 2.) as usize)))
+            .w(px(26.))
+            .h(px(24.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(6.))
+            .text_color(text.opacity(0.7))
+            .hover(move |d| d.bg(hover).text_color(text))
+            .child(sign);
+        let said = format!("{label}: {said}, now {shown}");
+        pressable(it, Role::Button, said, cx, move |w, cx| step(by, w, cx))
+    };
+    let (less, more) = (side("−", -1., "less"), side("+", 1., "more"));
+    div()
+        .flex()
+        .items_center()
+        .p(px(2.))
+        .rounded(px(8.))
+        .bg(text.opacity(0.055))
+        .child(less)
+        .child(div().min_w(px(52.)).flex().justify_center().child(shown))
+        .child(more)
+}
+
+/// Follows the pointer over something from when it is pressed there until it is let go, and
+/// says where it is: from 0 to 1 both ways. Goes on top of what it is for.
+pub fn pad(
+    id: &'static str,
+    moved: impl Fn(Point<f32>, bool, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let moved = Rc::new(moved);
+    let bounds: Rc<Cell<Bounds<Pixels>>> = Rc::default();
+    let at = |bounds: Bounds<Pixels>, at: Point<Pixels>| {
+        let part =
+            |at: Pixels, from: Pixels, size: Pixels| ((at - from) / size.max(px(1.))).clamp(0., 1.);
+        point(
+            part(at.x, bounds.origin.x, bounds.size.width),
+            part(at.y, bounds.origin.y, bounds.size.height),
+        )
+    };
+    let (measured, down) = (bounds.clone(), moved.clone());
+    div()
+        .id(id)
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .cursor(gpui::CursorStyle::Crosshair)
+        .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+            HELD.set(Some(id));
+            down(at(bounds.get(), event.position), false, window, cx);
+            cx.stop_propagation();
+        })
+        .child(
+            canvas(
+                move |bounds, _, _| measured.set(bounds),
+                move |bounds, _, window, _| {
+                    if HELD.get() != Some(id) {
+                        return;
+                    }
+                    let (go, end) = (moved.clone(), moved.clone());
+                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                        if phase.capture() && HELD.get() == Some(id) {
+                            go(at(bounds, event.position), false, window, cx);
+                        }
+                    });
+                    window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                        if phase.capture() && HELD.take() == Some(id) {
+                            end(at(bounds, event.position), true, window, cx);
+                        }
+                    });
+                },
+            )
+            .size_full(),
+        )
+        .into_any_element()
+}
+
+thread_local! {
+    /// The pad that the pointer was pressed on. There is only one pointer.
+    static HELD: Cell<Option<&'static str>> = const { Cell::new(None) };
 }

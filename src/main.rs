@@ -35,6 +35,7 @@ mod panes;
 mod pdf;
 mod peek;
 mod picker;
+mod preferences;
 mod print;
 mod regex;
 mod search;

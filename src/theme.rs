@@ -11,6 +11,8 @@ use crate::code::Tone;
 use crate::settings::{self, Mistake};
 use crate::text::Look;
 
+pub mod editor;
+
 #[derive(Clone, PartialEq)]
 pub struct Theme {
     /// The page, and the title bar over it.
