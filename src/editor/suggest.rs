@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, Context, HighlightStyle, MouseButton, ScrollStrategy, SharedString, StyledText,
-    UniformListScrollHandle, Window, anchored, deferred, div, point, prelude::*, px, uniform_list,
+    AnyElement, Context, HighlightStyle, MouseButton, Role, ScrollStrategy, SharedString,
+    StyledText, UniformListScrollHandle, Window, anchored, deferred, div, point, prelude::*, px,
+    uniform_list,
 };
 
 use super::Editor;
@@ -432,6 +433,14 @@ impl Editor {
         true
     }
 
+    /// What the choice that Enter takes says, which it is and of how many.
+    pub(super) fn suggest_said(&self) -> Option<(String, usize, usize)> {
+        let suggest = self.suggest.as_ref()?;
+        let row = suggest.rows.get(suggest.at)?;
+        let said = format!("{} {}", row.title, row.detail).trim().to_owned();
+        Some((said, suggest.at, suggest.rows.len()))
+    }
+
     pub(super) fn suggestions(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let suggest = self.suggest.as_ref()?;
         let at = self.window_position(suggest.from)?;
@@ -454,6 +463,8 @@ impl Editor {
             .h(px(tall));
         let card = div()
             .id("suggest")
+            .role(Role::ListBox)
+            .aria_label("Suggestions")
             .occlude()
             .w(px(wide))
             .p(px(5.))
@@ -497,6 +508,9 @@ impl Editor {
         let title = StyledText::new(row.title.clone()).with_highlights(lit.collect::<Vec<_>>());
         div()
             .id(i)
+            .role(Role::ListBoxOption)
+            .aria_label(row.title.clone())
+            .aria_selected(i == suggest.at)
             .h(px(ROW))
             .w_full()
             .px(px(8.))

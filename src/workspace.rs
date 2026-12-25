@@ -8,10 +8,11 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, Bounds, ClipboardItem, Context, Entity, EntityId,
-    ExternalPaths, FocusHandle, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PathPromptOptions, Pixels, SharedString, Subscription, Task, WeakEntity, Window,
-    WindowBounds, black, canvas, div, ease_out_quint, prelude::*, px, relative, svg,
+    Animation, AnimationExt, AnyElement, App, Bounds, ClipboardItem, Context, Div, Entity,
+    EntityId, ExternalPaths, FocusHandle, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, PathPromptOptions, Pixels, Role, SharedString, Stateful, Subscription, Task,
+    WeakEntity, Window, WindowBounds, black, canvas, div, ease_out_quint, prelude::*, px, relative,
+    svg,
 };
 
 use crate::buffer::Selection;
@@ -35,6 +36,7 @@ use crate::search::{self, Search};
 use crate::settings;
 use crate::shell;
 use crate::slides::{Ended, Slides};
+use crate::spoken::{aloud, called};
 use crate::state::{self, Layout};
 use crate::templates;
 use crate::theme::editor::{self as colors, Colors};
@@ -514,7 +516,11 @@ impl Workspace {
             News::Getting(version) => (version, true),
         };
         use crate::controls::button;
-        let bar = div()
+        let said = match getting {
+            true => format!("Getting annie {version}…"),
+            false => format!("annie {version} is out."),
+        };
+        let bar = aloud(div().id("news"), said.clone())
             .flex_none()
             .px(px(16.))
             .py(px(6.))
@@ -526,17 +532,11 @@ impl Workspace {
             .border_color(line)
             .text_size(px(12.5));
         if getting {
-            let said = format!("Getting annie {version}…");
             return Some(bar.py(px(12.)).child(said).into_any_element());
         }
         let (this, page, new) = (cx.entity(), update::page(&version), version.clone());
         let bar = bar
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(format!("annie {version} is out.")),
-            )
+            .child(div().flex_1().min_w_0().child(said))
             .when(update::is_able(), |d| {
                 d.child(button("Update", true, cx, move |_, cx| {
                     this.update(cx, |this, cx| this.update(new.clone(), cx))
@@ -1896,6 +1896,12 @@ impl Workspace {
         let part = |words: String, command: Option<Command>| {
             div()
                 .id(SharedString::from(words.clone()))
+                .role(if command.is_some() {
+                    Role::Button
+                } else {
+                    Role::Label
+                })
+                .aria_label(words.clone())
                 .child(words)
                 .when_some(command, |d, command| {
                     d.hover(move |d| d.text_color(text)).on_click(cx.listener(
@@ -1906,7 +1912,7 @@ impl Workspace {
                     ))
                 })
         };
-        div()
+        called(div().id("status-bar"), Role::Group, "Status bar")
             .flex_none()
             .h(px(26.))
             .px(px(14.))
@@ -2833,6 +2839,15 @@ impl Workspace {
         let pinned = tab.pinned;
         div()
             .id(("tab", editor))
+            .role(Role::Tab)
+            .aria_label(match (dirty, pinned) {
+                (true, _) => format!("{name}, not saved"),
+                (_, true) => format!("{name}, pinned"),
+                _ => name.clone(),
+            })
+            .aria_selected(active)
+            .aria_position_in_set(index)
+            .aria_size_of_set(pane.tabs.len())
             .group("tab")
             .occlude()
             .flex()
@@ -2852,6 +2867,8 @@ impl Workspace {
             .child(
                 div()
                     .id(("close", editor))
+                    .role(Role::Button)
+                    .aria_label(if pinned { "Unpin" } else { "Close" })
                     .flex_none()
                     .size(px(18.))
                     .rounded(px(5.))
@@ -2914,9 +2931,9 @@ impl Workspace {
             .into_any_element()
     }
 
-    fn tabs(&self, id: usize, cx: &mut Context<Self>) -> gpui::Div {
+    fn tabs(&self, id: usize, cx: &mut Context<Self>) -> Stateful<Div> {
         let count = self.panes[&id].tabs.len();
-        div()
+        called(div().id(("tabs", id)), Role::TabList, "Tabs")
             .flex()
             .min_w(px(0.))
             .gap(px(2.))
@@ -2979,6 +2996,8 @@ impl Workspace {
             let document = document.clone();
             div()
                 .id(label)
+                .role(Role::Button)
+                .aria_label(label)
                 .flex_none()
                 .px(px(10.))
                 .py(px(4.))
@@ -2992,11 +3011,12 @@ impl Workspace {
                 }))
         };
         let name = document.read(cx).name();
+        let said = format!("{name} was changed by another program, and here too.");
         let (this, both) = (cx.entity(), document.clone());
         let show = crate::controls::button("Show what changed", true, cx, move |window, cx| {
             this.update(cx, |this, cx| this.compare(&both, window, cx))
         });
-        div()
+        aloud(div().id("conflict"), said.clone())
             .flex_none()
             .px(px(16.))
             .py(px(6.))
@@ -3007,9 +3027,7 @@ impl Workspace {
             .border_b_1()
             .border_color(line)
             .text_size(px(12.5))
-            .child(div().flex_1().min_w_0().child(format!(
-                "{name} was changed by another program, and here too."
-            )))
+            .child(div().flex_1().min_w_0().child(said))
             .child(show)
             .child(button("Keep mine", false, cx))
             .child(button("Take theirs", true, cx))
@@ -3209,6 +3227,9 @@ impl Workspace {
         let button = |name: &'static str, icon: &'static str, lit: bool, command: Command| {
             div()
                 .id(name)
+                .role(Role::Button)
+                .aria_label(commands::info(command).title)
+                .aria_expanded(lit)
                 .group(name)
                 .occlude()
                 .size(px(30.))
@@ -3249,6 +3270,8 @@ impl Workspace {
             |label: &'static str, first: bool, save: Option<bool>, cx: &mut Context<Self>| {
                 div()
                     .id(label)
+                    .role(Role::Button)
+                    .aria_label(label)
                     .px(px(14.))
                     .py(px(6.))
                     .rounded(px(7.))
@@ -3276,6 +3299,11 @@ impl Workspace {
             .pt(px(110.))
             .child(
                 div()
+                    .id("dialog")
+                    .role(Role::AlertDialog)
+                    .aria_label(dialog.title.clone())
+                    .aria_description(dialog.detail.clone())
+                    .aria_active_descendant()
                     .h_auto()
                     .w(px(400.))
                     .self_start()
@@ -3338,7 +3366,7 @@ impl Workspace {
             .flex()
             .justify_center()
             .child(
-                div()
+                aloud(div().id("notice"), text.clone())
                     .px(px(14.))
                     .py(px(8.))
                     .rounded(px(9.))
@@ -3446,6 +3474,9 @@ impl Render for Workspace {
             .relative()
             .flex()
             .flex_col()
+            .id("annie")
+            .role(Role::Group)
+            .aria_label("annie")
             .track_focus(&self.focus)
             .children(self.news(cx).filter(|_| self.bare.is_none()))
             .child(div().flex_1().min_h_0().w_full().child(row))

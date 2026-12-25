@@ -13,6 +13,7 @@ use crate::commands::{Command, Run};
 use crate::page::Mode;
 use crate::regex::{self, Regex};
 use crate::settings::Settings;
+use crate::spoken;
 use crate::theme::Theme;
 use crate::unicode;
 use crate::vim::{self, Key, Keys, Op, Read, What};
@@ -82,7 +83,7 @@ impl Editor {
     }
 
     /// Where the cursor is, which stands on a letter.
-    fn vim_at(&self) -> usize {
+    pub(super) fn vim_at(&self) -> usize {
         match self.vim.state {
             State::Letters(_, at) | State::Lines(_, at) => at,
             _ => self.selection.head,
@@ -1277,7 +1278,10 @@ impl Editor {
                 ),
             false => bar
                 .bg(theme.background.opacity(0.86))
-                .child(div().text_color(color).child(name))
+                .child(spoken::aloud(
+                    div().id("mode").text_color(color).child(name),
+                    name,
+                ))
                 .children((!pressed.is_empty()).then(|| pressed.clone())),
         };
         Some(bar.into_any_element())

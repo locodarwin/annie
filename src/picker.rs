@@ -3,13 +3,14 @@
 use std::ops::Range;
 
 use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle,
+    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, HighlightStyle, Role,
     ScrollStrategy, SharedString, StyledText, UniformListScrollHandle, Window, div, prelude::*, px,
     uniform_list,
 };
 
 use crate::commands::{Command, Run};
 use crate::field::{Changed, Field};
+use crate::spoken::{Offer, aloud};
 use crate::theme::Theme;
 
 #[derive(Clone, Default)]
@@ -135,7 +136,30 @@ impl Picker {
         if let Some(shown) = self.shown.get(self.at) {
             cx.emit(Event::Over(shown.choice));
         }
+        self.tell(cx);
         cx.notify();
+    }
+
+    /// Tells a screen reader which one is under the cursor.
+    fn tell(&mut self, cx: &mut Context<Self>) {
+        let shown = self.shown.get(self.at);
+        let offer = shown.map(|shown| Offer {
+            said: self.said(shown.choice),
+            at: self.at,
+            count: self.shown.len(),
+        });
+        self.field.update(cx, |field, cx| field.offer(offer, cx));
+    }
+
+    fn said(&self, choice: usize) -> SharedString {
+        let Choice {
+            title,
+            detail,
+            keys,
+        } = &self.choices[choice];
+        let parts = [title, detail, keys].into_iter();
+        let parts: Vec<&str> = parts.map(|p| p.trim()).filter(|p| !p.is_empty()).collect();
+        parts.join(", ").into()
     }
 
     fn choose(&mut self, at: usize, cx: &mut Context<Self>) {
@@ -189,6 +213,11 @@ impl Picker {
         };
         div()
             .id(at)
+            .role(Role::ListBoxOption)
+            .aria_label(self.said(shown.choice))
+            .aria_selected(at == self.at)
+            .aria_position_in_set(at)
+            .aria_size_of_set(self.shown.len())
             .h(px(ROW))
             .w_full()
             .px(px(10.))
@@ -219,6 +248,7 @@ impl Picker {
                 if this.at != at {
                     this.at = at;
                     cx.emit(Event::Over(this.shown[at].choice));
+                    this.tell(cx);
                     cx.notify();
                 }
             }))
@@ -304,6 +334,9 @@ impl Render for Picker {
             range.map(|at| this.row(at, cx)).collect::<Vec<_>>()
         });
         div()
+            .id("picker")
+            .role(Role::Dialog)
+            .aria_label(self.field.read(cx).hint())
             .w(px(self.width))
             .max_w_full()
             .rounded(px(12.))
@@ -337,7 +370,7 @@ impl Render for Picker {
                         .child(format!("Line {}", self.number.unwrap_or(1))),
                 ),
                 0 => d.child(
-                    div()
+                    aloud(div().id("none"), self.none.clone())
                         .p(px(16.))
                         .text_size(px(12.5))
                         .text_color(muted)

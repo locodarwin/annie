@@ -14,6 +14,14 @@ impl Editor {
         page::slides(document.buffer.text(), &document.markdown)
     }
 
+    /// The words of a slide.
+    pub fn slide_said(&self, slide: Range<usize>, cx: &App) -> String {
+        let document = self.document.read(cx);
+        let all = document.markdown.spoken(document.buffer.text());
+        let its = all.into_iter().filter(|(at, ..)| slide.contains(at));
+        its.map(|(.., words)| words).collect::<Vec<_>>().join("\n")
+    }
+
     /// Lays out one slide in an area.
     pub fn slide(
         &mut self,

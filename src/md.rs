@@ -330,6 +330,77 @@ impl Markdown {
         out
     }
 
+    /// The page as it can be read aloud: where each piece of it is, its level if it is a
+    /// heading, and its words.
+    pub fn spoken(&self, text: &str) -> Vec<(usize, Option<u8>, String)> {
+        type Out = Vec<(usize, Option<u8>, String)>;
+        fn words(block: &Block, lines: &[Line], base: usize, text: &str, refs: &Refs) -> String {
+            let plain = matches!(block.kind, Kind::Code { .. } | Kind::Html);
+            let flow = Flow::new(text, base, lines);
+            if plain {
+                return flow.text;
+            }
+            let mut words = String::new();
+            crate::html::words(text, &inlines(&flow, refs), &mut words);
+            words
+        }
+        fn piece(block: &Block, before: &str, base: usize, text: &str, refs: &Refs, out: &mut Out) {
+            let mut before = before.to_owned();
+            let mut heading = None;
+            let mut lines = &block.lines[..];
+            match &block.kind {
+                Kind::FrontMatter | Kind::Definition => return,
+                Kind::Heading { level, underlined } => {
+                    heading = Some(*level);
+                    lines = &lines[..lines.len() - *underlined as usize];
+                }
+                Kind::Item { mark, task } => {
+                    let mark = &text[base + mark.start..base + mark.end];
+                    before = match task {
+                        Some((_, true)) => "Done: ".into(),
+                        Some((_, false)) => "To do: ".into(),
+                        None if mark.starts_with(['-', '*', '+']) => "• ".into(),
+                        None => format!("{mark} "),
+                    };
+                }
+                Kind::Quote => before = "Quote: ".into(),
+                Kind::Code { info, closed } if info.is_some() => {
+                    before = "Code: ".into();
+                    let end = lines.len() - (*closed && lines.len() > 1) as usize;
+                    lines = &lines[1.min(end)..end];
+                }
+                Kind::Table { .. } => {
+                    let rows = lines.iter().enumerate().filter(|(i, _)| *i != 1);
+                    for (_, line) in rows {
+                        let row = &text[base + line.src.start..base + line.src.end];
+                        let cells = row.trim().trim_matches('|').split('|').map(str::trim);
+                        let row = cells.collect::<Vec<_>>().join(", ");
+                        out.push((base + line.src.start, None, row));
+                    }
+                    return;
+                }
+                _ => {}
+            }
+            if !lines.is_empty() {
+                let words = words(block, lines, base, text, refs);
+                if !words.trim().is_empty() {
+                    let at = base + lines[0].src.start;
+                    out.push((at, heading, format!("{before}{}", words.trim_end())));
+                }
+            }
+            for (i, child) in block.children.iter().enumerate() {
+                // What a list or a quote says of itself is said with its first piece.
+                let before = if i == 0 { &before[..] } else { "" };
+                piece(child, before, base, text, refs, out);
+            }
+        }
+        let mut out = Vec::new();
+        for top in &self.tops {
+            piece(&top.block, "", top.start, text, &self.refs, &mut out);
+        }
+        out
+    }
+
     /// The addresses of the links and the pictures, wherever the text gives them.
     pub fn addresses(&self, text: &str) -> Vec<Address> {
         fn defined(block: &Block, base: usize, text: &str, out: &mut Vec<Address>) {
@@ -2796,6 +2867,28 @@ mod tests {
     use super::*;
 
     /// Whatever is typed, parsing only what changed gives what parsing it all would.
+    #[test]
+    fn a_page_is_read_aloud_without_its_marks() {
+        let text = "---\na: b\n---\n## A *b*\n\n- [x] one\n- two **c**\n  > q\n\n3. n\n\n```rs\nlet\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nx\n===\n";
+        let said = Markdown::new(text).spoken(text);
+        let said: Vec<_> = said
+            .iter()
+            .map(|(at, h, s)| (&text[*at..*at + 1], *h, &**s))
+            .collect();
+        let wanted = [
+            ("A", Some(2), "A b"),
+            ("o", None, "Done: one"),
+            ("t", None, "• two c"),
+            ("q", None, "Quote: q"),
+            ("n", None, "3. n"),
+            ("l", None, "Code: let"),
+            ("|", None, "a, b"),
+            ("|", None, "1, 2"),
+            ("x", Some(1), "x"),
+        ];
+        assert_eq!(said, wanted);
+    }
+
     #[test]
     fn an_edit_parses_like_the_whole() {
         let bits = [

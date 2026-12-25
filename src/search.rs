@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
-    HighlightStyle, ScrollStrategy, SharedString, StyledText, Subscription, Task,
+    HighlightStyle, Role, ScrollStrategy, SharedString, StyledText, Subscription, Task, Toggled,
     UniformListScrollHandle, WeakEntity, Window, div, prelude::*, px, svg, uniform_list,
 };
 
@@ -19,6 +19,7 @@ use crate::field::{Changed, Field};
 use crate::files;
 use crate::find::{boxed, button, made, places};
 use crate::regex::{Regex, filled};
+use crate::spoken::{Offer, aloud};
 use crate::theme::Theme;
 
 /// More than this are too many to read.
@@ -419,7 +420,22 @@ impl Search {
         };
         self.at = to;
         self.scroll.scroll_to_item(to, ScrollStrategy::Nearest);
+        let offer = (to < self.rows.len()).then(|| Offer {
+            said: self.row_said(to).into(),
+            at: to,
+            count: self.rows.len(),
+        });
+        self.field.update(cx, |field, cx| field.offer(offer, cx));
         cx.notify();
+    }
+
+    fn row_said(&self, at: usize) -> String {
+        let (g, h) = self.rows[at];
+        let group = &self.groups[g];
+        match h.map(|h| &group.hits[h]) {
+            Some(hit) => format!("Line {}: {}", hit.line + 1, hit.shown),
+            None => format!("{}, {} found", group.name, group.hits.len()),
+        }
     }
 
     fn row(&self, at: usize, cx: &mut Context<Self>) -> AnyElement {
@@ -435,6 +451,9 @@ impl Search {
         let tick = self.open.then(|| {
             div()
                 .id("tick")
+                .role(Role::CheckBox)
+                .aria_label("Replace here")
+                .aria_toggled(Toggled::from(ticked))
                 .flex_none()
                 .size(px(14.))
                 .rounded(px(4.))
@@ -454,6 +473,9 @@ impl Search {
         });
         let row = div()
             .id(at)
+            .role(Role::ListBoxOption)
+            .aria_label(self.row_said(at))
+            .aria_selected(at == self.at)
             .h(px(ROW))
             .w_full()
             .px(px(8.))
@@ -569,6 +591,9 @@ impl Render for Search {
         let ticked = self.groups.iter().flat_map(|g| &g.hits);
         let ticked = ticked.filter(|h| h.ticked).count();
         div()
+            .id("search-panel")
+            .role(Role::Search)
+            .aria_label("Search in files")
             .size_full()
             .flex()
             .flex_col()
@@ -629,7 +654,7 @@ impl Render for Search {
                         )
                     })
                     .child(
-                        div()
+                        aloud(div().id("said"), said.clone())
                             .px(px(4.))
                             .text_size(px(12.))
                             .text_color(ink)

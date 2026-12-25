@@ -2,7 +2,18 @@
 
 A fast, good-looking markdown viewer and editor for Linux and Windows, written in Rust on [GPUI](https://github.com/zed-industries/gpui).
 
-It is at an early stage: it edits markdown in place, or as source, and shows it for reading. [FEATURES.md](FEATURES.md) lists what is planned, and [ROADMAP.md](ROADMAP.md) the order.
+Write on the page itself, on the source with the page beside it, or on the source alone, and change between them with the cursor and the page staying where they are. The file is the only copy of the text: what you don't touch stays the same to the byte.
+
+- CommonMark and GitHub's markdown, with footnotes, callouts, front matter, Mermaid diagrams, wiki links and embedded notes
+- Tables edited in place, a slash menu, suggestions for links and emoji, folding, focus and typewriter modes, slides
+- Files and Headings panels, tabs, splits, search across a folder, sessions, and recovery after a crash
+- Export to HTML, PDF, Word, OpenDocument, RTF, EPUB and plain text; import from most of them, and paste from Word and web pages as markdown
+- Themes in plain text files that reload when saved, with an editor for their colors, and [Omarchy](https://github.com/basecamp/omarchy)'s themes built in
+- A command palette, keys you can change, Vim's keys if you turn them on, and screen reader support
+
+It is one program. It has no accounts and no telemetry, and goes online only to look for a new version, if you ask it to.
+
+[FEATURES.md](FEATURES.md) lists all of it, and [ROADMAP.md](ROADMAP.md) the order it was built in.
 
 ## Building
 
@@ -19,4 +30,4 @@ To work on it on Linux, with Rust and [GPUI's system packages](https://gpui.rs/d
 
 ## License
 
-MIT; see [LICENSE](LICENSE). GPUI is under the Apache License 2.0, and the themes in `themes/omarchy` come from [Omarchy](https://github.com/basecamp/omarchy), under MIT. Each release has the licenses of everything in it.
+MIT; see [LICENSE](LICENSE). GPUI is under the Apache License 2.0, and the themes in `themes/omarchy` come from Omarchy, under MIT. Each release has the licenses of everything in it.

@@ -93,12 +93,13 @@ pub fn choices(
             pick(i, w, cx)
         })
         .aria_toggled(Toggled::from(i == chosen))
-        .aria_position_in_set(i + 1)
+        .aria_position_in_set(i)
         .aria_size_of_set(labels.len())
     };
     div()
         .id(id)
         .role(Role::RadioGroup)
+        .aria_label(id.replace('-', " "))
         .flex()
         .flex_wrap()
         .p(px(2.))
@@ -191,7 +192,7 @@ pub fn opener(
                 .text_size(px(9.))
                 .child("▾"),
         );
-    pressable(it, Role::Button, label, cx, open).aria_value(value)
+    pressable(it, Role::Button, format!("{label}: {value}"), cx, open)
 }
 
 /// A number, with a button for less of it and one for more.

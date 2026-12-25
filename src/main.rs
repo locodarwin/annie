@@ -46,6 +46,7 @@ mod search;
 mod settings;
 mod shell;
 mod slides;
+mod spoken;
 mod state;
 mod sys;
 mod table;

@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Context, EventEmitter, FocusHandle, Focusable, MouseButton, Pixels, Point,
-    SharedString, Window, anchored, deferred, div, point, prelude::*, px, svg,
+    Role, SharedString, Window, anchored, deferred, div, point, prelude::*, px, svg,
 };
 
 use crate::commands::{Command, Run};
@@ -136,8 +136,18 @@ impl Menu {
             };
             let act = item.clone();
             let open = !within && chosen == Some(at) && !item.inside.is_empty();
+            let now = chosen == Some(at);
             let row = div()
                 .id(at)
+                .role(Role::MenuItem)
+                .aria_label(item.label.clone())
+                .when(!item.keys.is_empty(), |d| {
+                    d.aria_keyshortcuts(item.keys.clone())
+                })
+                .when(!item.inside.is_empty(), |d| d.aria_expanded(open))
+                .when(now && !(open && self.within.is_some()), |d| {
+                    d.aria_active_descendant()
+                })
                 .relative()
                 .px(px(11.))
                 .h(px(if within { 26. } else { 28. }))
@@ -219,6 +229,9 @@ impl Render for Menu {
         let size = window.viewport_size();
         // A click anywhere else only closes it.
         let around = div()
+            .id("menu")
+            .role(Role::Menu)
+            .aria_label("Menu")
             .track_focus(&self.focus)
             .w(size.width)
             .h(size.height)

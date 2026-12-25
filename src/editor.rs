@@ -11,6 +11,7 @@ mod grid;
 mod media;
 mod picture;
 mod slide;
+mod spoken;
 mod suggest;
 mod vim;
 mod write;
@@ -179,6 +180,7 @@ pub struct Editor {
     /// The digits of the last line's number, where the lines have numbers.
     digits: usize,
     pub vim: vim::Vim,
+    spoken: spoken::Spoken,
     /// A place and what comes before it in UTF-16, to count from.
     counted: std::cell::Cell<(usize, usize, usize)>,
 }
@@ -240,6 +242,7 @@ impl Editor {
             tally: Default::default(),
             digits: 0,
             vim: Default::default(),
+            spoken: Default::default(),
             counted: Default::default(),
         };
         editor.rebuild(cx);
@@ -2604,11 +2607,11 @@ impl Focusable for Editor {
 }
 
 impl Render for Editor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.is_vim_on(cx) {
             self.vim_meet(cx);
         }
-        div()
+        self.speak(div().id("editor"), window, cx)
             .size_full()
             .key_context(match self.mode {
                 Mode::Reading => "Reading",

@@ -4,13 +4,13 @@ use std::ops::Range;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, Context, FontWeight, MouseButton, Window, anchored, deferred, div, point,
-    prelude::*, px, svg,
+    AnyElement, Context, FontWeight, MouseButton, Role, Toggled, Window, anchored, deferred, div,
+    point, prelude::*, px, svg,
 };
 
 use super::{Editor, carried};
 use crate::buffer::Selection;
-use crate::commands::Command;
+use crate::commands::{self, Command};
 use crate::contents;
 use crate::md::{self, Kind};
 use crate::page::Mode;
@@ -122,6 +122,9 @@ impl Editor {
             let ink = if lit(command) { accent } else { text };
             div()
                 .id(i)
+                .role(Role::Button)
+                .aria_label(commands::info(command).title)
+                .aria_toggled(Toggled::from(lit(command)))
                 .size(px(28.))
                 .flex()
                 .items_center()
@@ -157,6 +160,8 @@ impl Editor {
         });
         let bar = div()
             .id("tools")
+            .role(Role::Toolbar)
+            .aria_label("Format")
             .occlude()
             .h(px(36.))
             .px(px(4.))

@@ -12,6 +12,7 @@ use gpui::{
 
 use crate::diagram::Drawing;
 use crate::page::diagram;
+use crate::spoken::aloud;
 use crate::theme::Theme;
 
 pub struct Closed;
@@ -154,7 +155,7 @@ impl Render for Viewer {
                 let _ = window.paint_image(place, place, Corners::all(px(2.)), picture, 0, false);
             },
         );
-        div()
+        aloud(div().id("viewer"), said.clone())
             .absolute()
             .top_0()
             .left_0()

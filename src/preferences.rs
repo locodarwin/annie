@@ -786,6 +786,7 @@ impl Render for Preferences {
                                 div()
                                     .id("parts")
                                     .role(Role::TabList)
+                                    .aria_label("Parts")
                                     .flex()
                                     .flex_col()
                                     .gap(px(2.))

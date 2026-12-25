@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, App, ClipboardItem, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    MouseButton, MouseDownEvent, Pixels, Point, ScrollStrategy, SharedString, Task,
+    MouseButton, MouseDownEvent, Pixels, Point, Role, ScrollStrategy, SharedString, Task,
     UniformListScrollHandle, Window, div, prelude::*, px, svg, uniform_list,
 };
 
@@ -696,7 +696,7 @@ impl Files {
         lines
     }
 
-    fn row(&self, at: Option<usize>, cx: &mut Context<Self>) -> AnyElement {
+    fn row(&self, at: Option<usize>, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.global::<Theme>();
         let (text, muted, hover) = (theme.text, theme.muted, theme.hover);
         let (accent, back, page) = (theme.accent, theme.selection, theme.background);
@@ -761,6 +761,12 @@ impl Files {
         let name = row.name.clone();
         line(row.depth)
             .id(at.unwrap_or(0))
+            .role(Role::TreeItem)
+            .aria_label(row.name.clone())
+            .aria_level(row.depth + 1)
+            .aria_selected(chosen)
+            .when(folder, |d| d.aria_expanded(self.open.contains(&path)))
+            .when(chosen && focused, |d| d.aria_active_descendant())
             .text_color(if markdown || folder || chosen {
                 text
             } else {
@@ -849,16 +855,23 @@ impl Render for Files {
         let count = lines.len();
         let name = self.folder.file_name().unwrap_or(self.folder.as_os_str());
         let name = name.to_string_lossy().into_owned();
-        let rows = cx.processor(move |this: &mut Self, range: Range<usize>, _, cx| {
+        let rows = cx.processor(move |this: &mut Self, range: Range<usize>, window, cx| {
+            let focused = this.focus.is_focused(window);
             let lines = lines.get(range).unwrap_or_default();
             let rows = lines
                 .iter()
                 .filter(|l| l.is_none_or(|l| l < this.rows.len()));
-            rows.map(|line| this.row(*line, cx)).collect::<Vec<_>>()
+            rows.map(|line| this.row(*line, focused, cx))
+                .collect::<Vec<_>>()
         });
         let button = |id: &'static str, icon: &'static str, what: What, cx: &mut Context<Self>| {
             div()
                 .id(id)
+                .role(Role::Button)
+                .aria_label(match what {
+                    What::Folder => "New folder",
+                    _ => "New file",
+                })
                 .size(px(24.))
                 .flex()
                 .items_center()
@@ -871,6 +884,9 @@ impl Render for Files {
                 }))
         };
         div()
+            .id("files-panel")
+            .role(Role::Tree)
+            .aria_label(format!("Files in {name}"))
             .size_full()
             .track_focus(&self.focus)
             .flex()

@@ -4,14 +4,15 @@
 use std::ops::Range;
 
 use gpui::{
-    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, MouseButton,
-    SharedString, Subscription, Task, WeakEntity, Window, div, prelude::*, px, svg,
+    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, MouseButton, Role,
+    SharedString, Subscription, Task, Toggled, WeakEntity, Window, div, prelude::*, px, svg,
 };
 
 use crate::commands::{Command, Run};
 use crate::editor::Editor;
 use crate::field::{Changed, Field};
 use crate::regex::{Regex, filled};
+use crate::spoken::aloud;
 use crate::theme::Theme;
 
 /// More than this aren't lit, or counted.
@@ -364,8 +365,21 @@ pub fn button(
 ) -> gpui::Stateful<gpui::Div> {
     let theme = cx.global::<Theme>();
     let (hover, muted, accent, text) = (theme.hover, theme.muted, theme.accent, theme.text);
+    let name = match id {
+        "regex" => "Regular expression",
+        "previous" => "Previous match",
+        "next" => "Next match",
+        "close" => "Close",
+        "all" => "Replace all",
+        _ => word,
+    };
     div()
         .id(id)
+        .role(Role::Button)
+        .aria_label(name)
+        .when(matches!(id, "regex" | "folder" | "open"), |d| {
+            d.aria_toggled(Toggled::from(lit))
+        })
         .h(px(24.))
         .min_w(px(24.))
         .flex_none()
@@ -412,7 +426,11 @@ impl Render for Bar {
         let (said, wrong) = self.said(cx);
         let theme = cx.global::<Theme>();
         let (panel, line, muted, red) = (theme.panel, theme.line, theme.muted, theme.red);
-        let count = div()
+        let heard = match &said[..] {
+            "None" => "Nothing found".into(),
+            _ => said.clone(),
+        };
+        let count = aloud(div().id("count"), heard)
             .flex_none()
             .max_w(px(if wrong { 190. } else { 90. }))
             .truncate()
@@ -460,6 +478,9 @@ impl Render for Bar {
                     ))
             });
         div()
+            .id("find")
+            .role(Role::Search)
+            .aria_label("Find")
             .occlude()
             .w(px(400.))
             .p(px(7.))

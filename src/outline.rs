@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, Role,
     ScrollStrategy, SharedString, Stateful, Subscription, Task, UniformListScrollHandle,
     WeakEntity, Window, div, prelude::*, px, uniform_list,
 };
@@ -153,6 +153,11 @@ impl Outline {
         let name = SharedString::from(heading.text.clone());
         div()
             .id(at)
+            .role(Role::TreeItem)
+            .aria_label(name.clone())
+            .aria_level(heading.level as usize)
+            .aria_selected(chosen)
+            .when(chosen, |d| d.aria_active_descendant())
             .relative()
             .h(px(ROW))
             .w_full()
@@ -223,6 +228,9 @@ impl Render for Outline {
         });
         let none = self.headings.is_empty();
         div()
+            .id("headings-panel")
+            .role(Role::Tree)
+            .aria_label("Headings")
             .size_full()
             .track_focus(&self.focus)
             .flex()

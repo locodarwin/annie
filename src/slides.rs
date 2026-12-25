@@ -11,6 +11,7 @@ use gpui::{
 
 use crate::editor::Editor;
 use crate::page::Slide;
+use crate::spoken::{self, aloud};
 use crate::theme::{self, Theme};
 
 /// They are over; the slide that was shown is here in the document.
@@ -101,7 +102,7 @@ impl Slides {
 }
 
 impl Render for Slides {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.global::<Theme>();
         let (back, muted, accent) = (theme.background, theme.muted, theme.accent);
         let (this, painted) = (cx.entity(), cx.entity());
@@ -147,59 +148,68 @@ impl Render for Slides {
                 window.paint_quad(fill(Bounds::new(area.origin, done), accent.opacity(0.7)));
             },
         );
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .occlude()
-            .track_focus(&self.focus)
-            .bg(if self.dark { gpui::black() } else { back })
-            .on_key_down(cx.listener(|this, event, _, cx| this.key(event, cx)))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, _, cx| this.press(event.position, cx)),
+        let heard = spoken::is_heard(window);
+        let said = self.all.get(self.at).filter(|_| heard).map(|slide| {
+            let editor = self.editor.read(cx);
+            editor.slide_said(slide.clone(), cx)
+        });
+        let said = said.unwrap_or_default();
+        aloud(
+            div().id("slides"),
+            format!("Slide {} of {count}. {said}", self.at + 1),
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .occlude()
+        .track_focus(&self.focus)
+        .bg(if self.dark { gpui::black() } else { back })
+        .on_key_down(cx.listener(|this, event, _, cx| this.key(event, cx)))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, event: &MouseDownEvent, _, cx| this.press(event.position, cx)),
+        )
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(|this, _, _, cx| this.go(this.at.saturating_sub(1), cx)),
+        )
+        .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
+            this.scrolled += event.delta.pixel_delta(px(40.)).y;
+            if this.scrolled.abs() >= px(40.) {
+                let back = this.scrolled > px(0.);
+                this.scrolled = px(0.);
+                let to = if back {
+                    this.at.saturating_sub(1)
+                } else {
+                    this.at + 1
+                };
+                this.go(to, cx);
+            }
+            cx.stop_propagation();
+        }))
+        .when(!self.dark, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .size_full()
+                    .child(page.size_full())
+                    .with_animation(
+                        ("slide", self.at),
+                        Animation::new(Duration::from_millis(170)),
+                        |d, t| d.opacity(t),
+                    ),
             )
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(|this, _, _, cx| this.go(this.at.saturating_sub(1), cx)),
+            .child(bar.absolute().bottom_0().left_0().w_full().h(px(3.)))
+            .child(
+                div()
+                    .absolute()
+                    .bottom(px(14.))
+                    .right(px(20.))
+                    .text_size(px(12.5))
+                    .text_color(muted)
+                    .child(format!("{} / {count}", self.at + 1)),
             )
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
-                this.scrolled += event.delta.pixel_delta(px(40.)).y;
-                if this.scrolled.abs() >= px(40.) {
-                    let back = this.scrolled > px(0.);
-                    this.scrolled = px(0.);
-                    let to = if back {
-                        this.at.saturating_sub(1)
-                    } else {
-                        this.at + 1
-                    };
-                    this.go(to, cx);
-                }
-                cx.stop_propagation();
-            }))
-            .when(!self.dark, |d| {
-                d.child(
-                    div()
-                        .absolute()
-                        .size_full()
-                        .child(page.size_full())
-                        .with_animation(
-                            ("slide", self.at),
-                            Animation::new(Duration::from_millis(170)),
-                            |d, t| d.opacity(t),
-                        ),
-                )
-                .child(bar.absolute().bottom_0().left_0().w_full().h(px(3.)))
-                .child(
-                    div()
-                        .absolute()
-                        .bottom(px(14.))
-                        .right(px(20.))
-                        .text_size(px(12.5))
-                        .text_color(muted)
-                        .child(format!("{} / {count}", self.at + 1)),
-                )
-            })
+        })
     }
 }

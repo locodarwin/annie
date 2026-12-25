@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::time::Duration;
 
-use gpui::{AnyElement, Context, FontWeight, MouseButton, Task, div, prelude::*, px};
+use gpui::{AnyElement, Context, FontWeight, MouseButton, Role, Task, div, prelude::*, px};
 
 use super::Editor;
 use crate::count::{Count, number, words};
@@ -88,6 +88,9 @@ impl Editor {
         let said = (shown && !bar).then(|| {
             div()
                 .id("words")
+                .role(Role::Button)
+                .aria_label(self.words())
+                .aria_expanded(self.tally.open)
                 .px(px(8.))
                 .py(px(3.))
                 .rounded(px(7.))
@@ -129,7 +132,14 @@ impl Editor {
         let muted = theme.muted;
         let row = |name: &'static str, each: &dyn Fn(&Count) -> String| {
             let value = |of: &Count| div().w(px(108.)).text_right().child(each(of));
+            let said = match &part {
+                Some(part) => format!("{name}: {} of {}", each(part), each(&all)),
+                None => format!("{name}: {}", each(&all)),
+            };
             div()
+                .id(name)
+                .role(Role::ListItem)
+                .aria_label(said)
                 .flex()
                 .h(px(24.))
                 .items_center()
@@ -149,6 +159,9 @@ impl Editor {
                 .child(name("All"))
         });
         div()
+            .id("statistics")
+            .role(Role::List)
+            .aria_label("Statistics")
             .occlude()
             .px(px(16.))
             .py(px(10.))

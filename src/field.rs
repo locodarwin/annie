@@ -2,16 +2,18 @@
 
 use std::ops::Range;
 
+use gpui::accesskit::ActionData;
 use gpui::{
-    App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, Element, ElementId,
-    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
-    GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, LayoutId, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ShapedLine, SharedString, Style,
-    TextAlign, UTF16Selection, Window, div, fill, point, prelude::*, px, relative, size,
+    AccessibleAction, App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, Element,
+    ElementId, ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle,
+    Focusable, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, LayoutId, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Role, ShapedLine, SharedString,
+    Style, TextAlign, UTF16Selection, Window, div, fill, point, prelude::*, px, relative, size,
 };
 
 use crate::buffer::Selection;
 use crate::commands::{Command, Run};
+use crate::spoken::{self, Line, Offer, Told};
 use crate::text::{Look, shape};
 use crate::theme::Theme;
 use crate::unicode;
@@ -33,6 +35,9 @@ pub struct Field {
     bounds: Bounds<Pixels>,
     line: Option<ShapedLine>,
     dragging: bool,
+    /// The choice below it that Enter takes, for a screen reader.
+    offer: Option<Offer>,
+    told: Told,
 }
 
 impl Field {
@@ -56,7 +61,18 @@ impl Field {
             bounds: Bounds::default(),
             line: None,
             dragging: false,
+            offer: None,
+            told: Told::default(),
         }
+    }
+
+    pub fn offer(&mut self, offer: Option<Offer>, cx: &mut Context<Self>) {
+        self.offer = offer;
+        cx.notify();
+    }
+
+    pub fn hint(&self) -> SharedString {
+        self.hint.clone()
     }
 
     pub fn text(&self) -> &str {
@@ -305,8 +321,47 @@ impl Focusable for Field {
 }
 
 impl Render for Field {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let role = match self.offer {
+            Some(_) => Role::EditableComboBox,
+            None => Role::TextInput,
+        };
+        let mut field = div().id("field").role(role).aria_label(self.hint.clone());
+        if spoken::is_heard(window) {
+            let line = Line {
+                number: 0,
+                at: 0,
+                text: self.text.clone(),
+                area: Some(self.bounds),
+            };
+            let (told, offer) = (self.told.clone(), self.offer.clone());
+            let (selection, scale) = (self.selection, window.scale_factor());
+            let this = cx.entity().downgrade();
+            field = field
+                .aria_value(self.text.clone())
+                .a11y_synthetic_children(move |to| {
+                    spoken::tell(&[line], selection, scale, &told, to);
+                    spoken::offer(offer, to);
+                })
+                .on_a11y_action(AccessibleAction::SetTextSelection, {
+                    let this = this.clone();
+                    move |data, _, cx| {
+                        let Some(ActionData::SetTextSelection(asked)) = data else {
+                            return;
+                        };
+                        let _ = this.update(cx, |this, cx| {
+                            this.selection = this.told.selection(asked).unwrap_or(this.selection);
+                            cx.notify();
+                        });
+                    }
+                })
+                .on_a11y_action(AccessibleAction::SetValue, move |data, _, cx| {
+                    if let Some(ActionData::Value(new)) = data {
+                        let _ = this.update(cx, |this, cx| this.set(new.to_string(), cx));
+                    }
+                });
+        }
+        field
             .w_full()
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, Run(command): &Run, _, cx| {

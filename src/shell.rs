@@ -4,8 +4,8 @@
 
 use gpui::{
     AnyElement, App, Bounds, BoxShadow, CursorStyle, Decorations, HitboxBehavior, MouseButton,
-    Pixels, Point, ResizeEdge, SharedString, Size, Window, WindowControlArea, black, canvas, div,
-    point, prelude::*, px, svg,
+    Pixels, Point, ResizeEdge, Role, SharedString, Size, Window, WindowControlArea, black, canvas,
+    div, point, prelude::*, px, svg,
 };
 
 use crate::commands::{Command, Run};
@@ -188,6 +188,8 @@ fn button(
     let (hover, text) = (theme.hover, theme.text);
     div()
         .id(name)
+        .role(Role::Button)
+        .aria_label(name)
         .group(name)
         .size(px(30.))
         .flex()
