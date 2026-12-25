@@ -356,6 +356,12 @@ impl Preferences {
                     self.does("Set up", Command::Register, cx),
                 ),
                 turned(
+                    "updates",
+                    "Look for new versions",
+                    "Once a day, at github.com. annie asks nothing else of the network.",
+                    settings.updates,
+                ),
+                turned(
                     "restore",
                     "Open what was open",
                     "When annie starts without a file.",

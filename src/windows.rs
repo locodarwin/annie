@@ -14,6 +14,7 @@ use crate::document::{self, Document};
 use crate::settings::{self, Settings};
 use crate::state;
 use crate::sys;
+use crate::update::{self, News};
 use crate::workspace::{Start, Workspace};
 
 struct Open {
@@ -74,6 +75,24 @@ pub fn start(files: Vec<PathBuf>, theme: Option<String>, cx: &mut App) {
         })
         .detach();
     }
+    cx.background_executor()
+        .spawn(async { update::tidy() })
+        .detach();
+    cx.set_global(News::None);
+    cx.spawn(async move |cx| {
+        loop {
+            if cx.update(|cx| cx.global::<settings::Settings>().updates) {
+                let look = || update::due().then(|| update::look().ok().flatten());
+                let found = cx.background_executor().spawn(async move { look() }).await;
+                if let Some(Some(version)) = found {
+                    cx.update(|cx| update::tell(News::Found(version), cx));
+                }
+            }
+            let pause = Duration::from_secs(60);
+            cx.background_executor().timer(pause).await;
+        }
+    })
+    .detach();
     // Whether the settings, the theme or the desktop's theme are others.
     cx.spawn(async move |cx| {
         loop {

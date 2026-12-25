@@ -55,6 +55,7 @@ commands! {
         Settings "settings" "Settings" ["ctrl-,"]
         SettingsFile "settings-file" "Settings as a file" []
         Register "open-markdown-files" "Open markdown files with annie" []
+        Updates "look-for-updates" "Look for a new version" []
         ForgetSession "forget-session" "Forget the session" []
         CloseWindow "close-window" "Close window" []
         Quit "quit" "Quit" ["ctrl-q"]

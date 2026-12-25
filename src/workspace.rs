@@ -39,6 +39,7 @@ use crate::state::{self, Layout};
 use crate::templates;
 use crate::theme::editor::{self as colors, Colors};
 use crate::theme::{self, Theme};
+use crate::update::{self, News};
 use crate::viewer::{self, Seen, Viewer};
 use crate::windows;
 
@@ -224,6 +225,9 @@ impl Workspace {
             this.update(cx, |this, cx| this.may_close(window, cx))
                 .unwrap_or(true)
         });
+        // What had it is gone, such as a button that did its work.
+        cx.on_focus_lost(window, |this, window, cx| this.show_again(window, cx))
+            .detach();
         cx.observe_window_activation(window, |this, window, cx| {
             let autosave = cx.global::<settings::Settings>().autosave;
             for document in this.documents(cx) {
@@ -294,9 +298,11 @@ impl Workspace {
         self.focused = pane;
         let tabs = self.pane_mut(pane);
         tabs.active = tab.min(tabs.tabs.len() - 1);
-        let front = match &self.preferences {
-            Some(preferences) => preferences.focus_handle(cx),
-            None => self.editor().focus_handle(cx),
+        let front = match (&self.compare, &self.exporter, &self.preferences) {
+            (Some(compare), ..) => compare.focus_handle(cx),
+            (_, Some(exporter), _) => exporter.focus_handle(cx),
+            (_, _, Some(preferences)) => preferences.focus_handle(cx),
+            _ => self.editor().focus_handle(cx),
         };
         window.focus(&front, cx);
         self.shown(window, cx);
@@ -445,6 +451,96 @@ impl Workspace {
             Err(error) => error,
         };
         self.tell(told, cx);
+    }
+
+    fn look_for_updates(&mut self, cx: &mut Context<Self>) {
+        self.tell("Looking for a new version…", cx);
+        let look = cx.background_executor().spawn(async { update::look() });
+        cx.spawn(async move |this, cx| {
+            let found = look.await;
+            let _ = this.update(cx, |this, cx| match found {
+                Ok(Some(version)) => {
+                    this.notice = None;
+                    update::tell(News::Found(version), cx);
+                }
+                Ok(None) => {
+                    let own = env!("CARGO_PKG_VERSION");
+                    this.tell(format!("annie {own} is the newest there is"), cx);
+                }
+                Err(error) => this.tell(error, cx),
+            });
+        })
+        .detach();
+    }
+
+    fn update(&mut self, version: String, cx: &mut Context<Self>) {
+        update::tell(News::Getting(version.clone()), cx);
+        let new = version.clone();
+        let take = cx
+            .background_executor()
+            .spawn(async move { update::take(&new) });
+        cx.spawn(async move |this, cx| {
+            let done = take.await;
+            let _ = this.update(cx, |this, cx| match done {
+                Ok(()) => {
+                    update::tell(News::None, cx);
+                    this.tell(format!("annie {version} runs from the next start on"), cx);
+                }
+                Err(error) => {
+                    update::tell(News::Found(version), cx);
+                    this.tell(error, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The bar that tells of a new version.
+    fn news(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let news = cx.try_global::<News>().cloned().unwrap_or_default();
+        let theme = cx.global::<Theme>();
+        let (accent, line) = (theme.accent, theme.line);
+        let (version, getting) = match news {
+            News::None => return None,
+            News::Found(version) => (version, false),
+            News::Getting(version) => (version, true),
+        };
+        use crate::controls::button;
+        let bar = div()
+            .flex_none()
+            .px(px(16.))
+            .py(px(6.))
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .bg(accent.opacity(0.1))
+            .border_b_1()
+            .border_color(line)
+            .text_size(px(12.5));
+        if getting {
+            let said = format!("Getting annie {version}…");
+            return Some(bar.py(px(12.)).child(said).into_any_element());
+        }
+        let (this, page, new) = (cx.entity(), update::page(&version), version.clone());
+        let bar = bar
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(format!("annie {version} is out.")),
+            )
+            .when(update::is_able(), |d| {
+                d.child(button("Update", true, cx, move |_, cx| {
+                    this.update(cx, |this, cx| this.update(new.clone(), cx))
+                }))
+            })
+            .child(button("What is new", false, cx, move |_, cx| {
+                cx.open_url(&page)
+            }))
+            .child(button("Not now", false, cx, |_, cx| {
+                update::tell(News::None, cx)
+            }));
+        Some(bar.into_any_element())
     }
 
     fn register(&mut self, cx: &mut Context<Self>) {
@@ -2559,6 +2655,7 @@ impl Workspace {
                 Err(error) => self.tell(error, cx),
             },
             Register => self.register(cx),
+            Updates => self.look_for_updates(cx),
             NewWindow => cx.defer(windows::new),
             Open => self.ask_open(false, window, cx),
             OpenFolder => self.ask_open(true, window, cx),
@@ -3342,6 +3439,7 @@ impl Render for Workspace {
             .flex()
             .flex_col()
             .track_focus(&self.focus)
+            .children(self.news(cx).filter(|_| self.bare.is_none()))
             .child(div().flex_1().min_h_0().w_full().child(row))
             .children(bar)
             .children(self.preferences.clone())

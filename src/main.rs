@@ -54,6 +54,7 @@ mod text;
 mod theme;
 mod unicode;
 mod unicode_data;
+mod update;
 mod viewer;
 mod windows;
 mod workspace;
