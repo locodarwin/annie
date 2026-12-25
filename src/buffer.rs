@@ -169,6 +169,18 @@ impl Buffer {
         self.typing = None;
     }
 
+    /// The text as it was last saved, if undo can go back there.
+    pub fn saved_text(&self) -> Option<String> {
+        let steps = self.undo.get(self.saved?..)?;
+        let mut text = self.text.clone();
+        for step in steps.iter().rev() {
+            for change in step.changes.iter().rev() {
+                text.replace_range(change.at..change.at + change.new.len(), &change.old);
+            }
+        }
+        Some(text)
+    }
+
     /// What is on disk isn't what was saved, and undo can't lead back to it.
     pub fn mark_unsaved(&mut self) {
         self.saved = None;

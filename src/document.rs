@@ -503,6 +503,19 @@ impl Document {
         cx.notify();
     }
 
+    /// Settles it with something of both.
+    pub fn settle(&mut self, text: &str, cx: &mut Context<Self>) {
+        let Some(other) = self.theirs.take() else {
+            return;
+        };
+        self.become_text(text, cx);
+        self.stamp = other.stamp;
+        if other.text == self.buffer.text() {
+            self.buffer.mark_saved();
+        }
+        cx.notify();
+    }
+
     // ---- unsaved work
 
     /// Keeps a copy of what isn't saved, a while after it begins to change, and saves by

@@ -16,6 +16,7 @@ use gpui::{
 
 use crate::buffer::Selection;
 use crate::commands::{self, Command, Run};
+use crate::compare::{self, Compare};
 use crate::document::{self, Document, Told};
 use crate::editor::{Editor, Event};
 use crate::export::{self, Exporter, Format, Job};
@@ -91,6 +92,7 @@ pub struct Workspace {
     slides: Option<(Entity<Slides>, bool)>,
     dialog: Option<Dialog>,
     exporter: Option<Entity<Exporter>>,
+    compare: Option<Entity<Compare>>,
     preferences: Option<Entity<Preferences>>,
     /// The panel in which the theme is edited.
     colors: Option<Entity<Colors>>,
@@ -195,6 +197,7 @@ impl Workspace {
             slides: None,
             dialog: None,
             exporter: None,
+            compare: None,
             preferences: None,
             colors: None,
             format: Format::Pdf,
@@ -2847,6 +2850,22 @@ impl Workspace {
             .into_any_element()
     }
 
+    fn compare(&mut self, of: &Entity<Document>, window: &mut Window, cx: &mut Context<Self>) {
+        let compare = cx.new(|cx| Compare::new(of.clone(), cx));
+        cx.subscribe_in(
+            &compare,
+            window,
+            |this, _, _: &compare::Closed, window, cx| {
+                this.compare = None;
+                this.show_again(window, cx);
+            },
+        )
+        .detach();
+        window.focus(&compare.focus_handle(cx), cx);
+        self.compare = Some(compare);
+        cx.notify();
+    }
+
     /// Asks which stays, when another program changed a file that has changes here too.
     fn conflict(&self, document: &Entity<Document>, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.global::<Theme>();
@@ -2868,6 +2887,10 @@ impl Workspace {
                 }))
         };
         let name = document.read(cx).name();
+        let (this, both) = (cx.entity(), document.clone());
+        let show = crate::controls::button("Show what changed", true, cx, move |window, cx| {
+            this.update(cx, |this, cx| this.compare(&both, window, cx))
+        });
         div()
             .flex_none()
             .px(px(16.))
@@ -2882,6 +2905,7 @@ impl Workspace {
             .child(div().flex_1().min_w_0().child(format!(
                 "{name} was changed by another program, and here too."
             )))
+            .child(show)
             .child(button("Keep mine", false, cx))
             .child(button("Take theirs", true, cx))
             .into_any_element()
@@ -3352,6 +3376,7 @@ impl Render for Workspace {
                 d.child(self.dialog(dialog, cx))
             })
             .children(self.exporter.clone())
+            .children(self.compare.clone())
             .children(self.peek.clone())
             .children(self.menu.clone())
             .children(self.viewer.clone())
