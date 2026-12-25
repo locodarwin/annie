@@ -347,7 +347,7 @@ impl Markdown {
             for element in crate::markup::elements(nodes) {
                 let found = shown(&element.name, &|n| element.get(n));
                 out.extend(found.map(|(url, words, picture)| Link {
-                    at: flow.src(element.src.start),
+                    src: flow.src(element.src.start)..flow.src(element.src.end),
                     text: words,
                     url,
                     picture,
@@ -366,7 +366,7 @@ impl Markdown {
                         let tag = crate::markup::Tag::read(&text[node.src.clone()]);
                         let found = tag.as_ref().and_then(|t| shown(&t.name, &|n| t.get(n)));
                         out.extend(found.map(|(url, words, picture)| Link {
-                            at: node.src.start,
+                            src: node.src.clone(),
                             text: words,
                             url,
                             picture,
@@ -381,7 +381,7 @@ impl Markdown {
                 let mut words = String::new();
                 crate::html::words(text, std::slice::from_ref(node), &mut words);
                 out.push(Link {
-                    at: node.src.start,
+                    src: node.src.clone(),
                     text: words,
                     url: url.clone(),
                     picture,
@@ -541,7 +541,7 @@ impl Markdown {
 }
 
 pub struct Link {
-    pub at: usize,
+    pub src: Range<usize>,
     pub text: String,
     /// As the page follows it.
     pub url: String,

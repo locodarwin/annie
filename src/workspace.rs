@@ -29,9 +29,10 @@ use crate::picker::{self, Choice, Picker};
 use crate::search::{self, Search};
 use crate::settings;
 use crate::shell;
+use crate::slides::{Ended, Slides};
 use crate::state::{self, Layout};
 use crate::theme::{self, Theme};
-use crate::viewer::{self, Viewer};
+use crate::viewer::{self, Seen, Viewer};
 use crate::windows;
 
 struct Tab {
@@ -80,6 +81,8 @@ pub struct Workspace {
     untitled: usize,
     /// A picture by itself, over everything.
     viewer: Option<Entity<Viewer>>,
+    /// The slides that show, and whether the window filled the screen before.
+    slides: Option<(Entity<Slides>, bool)>,
     dialog: Option<Dialog>,
     menu: Option<Entity<Menu>>,
     picker: Option<(Entity<Picker>, Pick)>,
@@ -174,6 +177,7 @@ impl Workspace {
             splits: Default::default(),
             untitled: 0,
             viewer: None,
+            slides: None,
             dialog: None,
             menu: None,
             picker: None,
@@ -202,7 +206,10 @@ impl Workspace {
             let autosave = cx.global::<settings::Settings>().autosave;
             for document in this.documents(cx) {
                 document.update(cx, |document, cx| match window.is_window_active() {
-                    true => document.check(cx),
+                    true => {
+                        document.check(cx);
+                        document.look_over(true, cx);
+                    }
                     false if autosave => document.save_alone(cx),
                     false => {}
                 });
@@ -316,7 +323,10 @@ impl Workspace {
                 |this, editor, event, window, cx| match event {
                     Event::Follow(link) => this.follow(editor, link, window, cx),
                     Event::Scrolled(_) => {}
-                    Event::Picture(path) => this.view(editor, path, window, cx),
+                    Event::Picture(path) => this.view(editor, Seen::File(path.clone()), window, cx),
+                    Event::Diagram(drawing) => {
+                        this.view(editor, Seen::Diagram(drawing.clone()), window, cx)
+                    }
                     Event::Rested(link) => this.show_peek(editor, link.clone(), window, cx),
                     Event::Menu(at, link, reading) => {
                         this.page_menu(editor, *at, link.clone(), *reading, window, cx)
@@ -465,16 +475,24 @@ impl Workspace {
     fn view(
         &mut self,
         from: &Entity<Editor>,
-        path: &Path,
+        what: Seen,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let mut pictures = from.read(cx).all_pictures(cx);
-        let at = pictures.iter().position(|(p, _)| p == path);
-        let at = at.unwrap_or_else(|| {
-            pictures.push((path.to_owned(), String::new()));
-            pictures.len() - 1
-        });
+        let (mut pictures, mut at) = (Vec::new(), 0);
+        if let Seen::File(path) = &what {
+            pictures = from.read(cx).all_pictures(cx);
+            let place = pictures.iter().position(|(p, _)| p == path);
+            at = place.unwrap_or_else(|| {
+                pictures.push((path.to_owned(), String::new()));
+                pictures.len() - 1
+            });
+        }
+        let pictures = pictures.into_iter().map(|(p, w)| (Seen::File(p), w));
+        let mut pictures: Vec<_> = pictures.collect();
+        if pictures.is_empty() {
+            pictures.push((what, String::new()));
+        }
         let viewer = cx.new(|cx| Viewer::new(pictures, at, cx));
         let focus = viewer.read(cx).focus.clone();
         window.focus(&focus, cx);
@@ -494,6 +512,37 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Shows the document as slides, from the one the cursor is in.
+    fn present(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let editor = self.editor().clone();
+        if editor.read(cx).slides(cx).is_empty() {
+            return self.tell("There is nothing to show yet", cx);
+        }
+        let from = editor.read(cx).selection.head;
+        let slides = cx.new(|cx| Slides::new(editor.clone(), from, cx));
+        let focus = slides.read(cx).focus.clone();
+        window.focus(&focus, cx);
+        cx.subscribe_in(&slides, window, move |this, _, Ended(at), window, cx| {
+            let Some((_, before)) = this.slides.take() else {
+                return;
+            };
+            if window.is_fullscreen() && !before {
+                window.toggle_fullscreen();
+            }
+            window.focus(&editor.read(cx).focus_handle(cx), cx);
+            editor.update(cx, |editor, cx| editor.jump(*at, window, cx));
+            cx.notify();
+        })
+        .detach();
+        let before = window.is_fullscreen();
+        if !before {
+            window.toggle_fullscreen();
+        }
+        (self.peek, self.menu) = (None, None);
+        self.slides = Some((slides, before));
+        cx.notify();
+    }
+
     /// Shows what a link leads to, beside it.
     fn show_peek(
         &mut self,
@@ -504,6 +553,13 @@ impl Workspace {
     ) {
         cx.notify();
         self.peek = None;
+        if let Some((said, at)) = &link
+            && let Some(said) = said.strip_prefix('!')
+        {
+            let target = Target::Missing(said.to_owned());
+            let at = *at;
+            return self.peek = Some(cx.new(|cx| Peek::new(at, target, window, cx)));
+        }
         let Some((url, at)) = link.filter(|_| self.picker.is_none() && self.dialog.is_none())
         else {
             return;
@@ -1976,7 +2032,8 @@ impl Workspace {
                     false => self.ask_search(command == ReplaceOpen, window, cx),
                 }
             }
-            Map | SwapPanels | LineNumbers | FocusMode | Typewriter | WordCount | StatusBar => {
+            Map | SwapPanels | LineNumbers | FocusMode | Typewriter | WordCount | StatusBar
+            | Checks => {
                 let settings = cx.global::<settings::Settings>();
                 let on = match command {
                     Map => settings.map,
@@ -1985,12 +2042,14 @@ impl Workspace {
                     FocusMode => settings.focus,
                     Typewriter => settings.typewriter,
                     WordCount => settings.word_count,
+                    Checks => settings.checks,
                     _ => settings.status_bar,
                 };
                 let to = if on { "false" } else { "true" };
                 self.set(commands::name(command), to, cx);
             }
             FullScreen => self.full_screen(window, cx),
+            Present => self.present(window, cx),
             GoTo => self.go_to(window, cx),
             Headings => self.toggle_outline(window, cx),
             NextHeading | PreviousHeading => {
@@ -2729,6 +2788,7 @@ impl Render for Workspace {
             .children(self.peek.clone())
             .children(self.menu.clone())
             .children(self.viewer.clone())
+            .children(self.slides.as_ref().map(|s| s.0.clone()))
             .into_any_element();
         let title = self.title(cx);
         let left = self.buttons(cx);
@@ -2782,7 +2842,7 @@ impl Render for Workspace {
                 left,
                 title,
                 self.tabs_above(),
-                self.bare.is_some(),
+                self.bare.is_some() || self.slides.is_some(),
                 page,
                 window,
                 cx,

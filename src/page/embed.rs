@@ -144,6 +144,8 @@ impl Layout<'_> {
                 area: moved(quad.area),
                 ..quad
             }));
+        let drawings = laid.drawings.into_iter().map(|d| d.moved(by));
+        self.laid.drawings.extend(drawings);
         let icons = laid.icons.into_iter();
         let icons = icons.map(|(area, icon, color)| (moved(area), icon, color));
         self.laid.icons.extend(icons);

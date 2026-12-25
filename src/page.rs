@@ -2,8 +2,14 @@
 //! code each on the rendered page. Every line of the document belongs to one item, so any
 //! place in it is somewhere on the page.
 
+pub mod diagram;
 mod embed;
+mod form;
 mod html;
+mod slide;
+
+pub use form::Field;
+pub use slide::{Slide, lay as lay_slide, slides};
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -154,6 +160,8 @@ enum LeafKind {
         last: bool,
     },
     Table,
+    /// Code that says what to draw.
+    Diagram,
     /// Drawn, but for where the cursor is in it.
     Html,
     /// Source that shows as it is, dimmed.
@@ -162,6 +170,9 @@ enum LeafKind {
     Front {
         open: bool,
     },
+    /// A line of front matter in the form it unfolds to, and the one after them.
+    Field,
+    FieldEnd,
     Hidden,
 }
 
@@ -190,6 +201,12 @@ pub enum Hot {
         ticked: bool,
     },
     FrontMatter,
+    /// A field of front matter that is true or false, by the place of what it says.
+    Flip {
+        src: Range<usize>,
+        on: bool,
+    },
+    AddField,
     /// Copies the code under it.
     Copy,
     /// Goes back to where a footnote is used.
@@ -250,8 +267,11 @@ pub struct Laid {
     quads: Vec<Quad>,
     icons: Vec<(Bounds<Pixels>, &'static str, Hsla)>,
     pub pictures: Vec<Shown>,
+    pub drawings: Vec<diagram::Drawn>,
     pub hot: Vec<(Bounds<Pixels>, Hot)>,
     pub links: Vec<(Range<usize>, String)>,
+    /// The cursor has no place to show in it.
+    pub blind: bool,
     /// It scrolls sideways within this area, together with what has the same number.
     pub wide: Option<(Bounds<Pixels>, isize)>,
 }
@@ -267,9 +287,11 @@ impl Laid {
             quads: Vec::new(),
             icons: Vec::new(),
             pictures: Vec::new(),
+            drawings: Vec::new(),
             hot: Vec::new(),
             links: Vec::new(),
             wide: None,
+            blind: false,
         }
     }
 
@@ -339,6 +361,11 @@ impl Laid {
         })
     }
 
+    /// The place in the text right under a point.
+    pub fn offset_at(&self, at: Point<Pixels>) -> Option<usize> {
+        self.own().find_map(|p| p.text.under(at - p.at))
+    }
+
     /// The link under a point.
     pub fn link_at(&self, at: Point<Pixels>) -> Option<&str> {
         self.link(at).map(|(_, (_, url))| url.as_str())
@@ -404,6 +431,9 @@ impl Laid {
                 slide.for_each(|p| p.paint(at, window));
             });
         }
+        self.drawings
+            .iter()
+            .for_each(|d| d.paint(origin, window, cx));
         for part in &self.parts {
             match self.wide.filter(|_| part.own) {
                 None => match part.clip {
@@ -650,6 +680,13 @@ impl Flatten<'_> {
         let markers: Vec<Marker> = self
             .markers
             .extract_if(.., |m| m.src.start <= end)
+            .map(|mut marker| {
+                // From here on it moves with the item.
+                if let Sign::Check { src, .. } = &mut marker.what {
+                    *src = src.start - start..src.end - start;
+                }
+                marker
+            })
             .collect();
         let bars = self
             .frames
@@ -687,6 +724,7 @@ impl Flatten<'_> {
             LeafKind::Title(_)
             | LeafKind::Fence
             | LeafKind::Table
+            | LeafKind::Diagram
             | LeafKind::Code { first: true, .. } => 10.,
             _ => 0.,
         };
@@ -805,6 +843,15 @@ impl Flatten<'_> {
                 self.item(LeafKind::Table, leaf(), indent, end);
             }
             Kind::Code { info, closed } => {
+                let name = info
+                    .as_ref()
+                    .map(|i| &self.text[self.base + i.start..self.base + i.end]);
+                let name = name.and_then(|n| n.split_whitespace().next());
+                if name.is_some_and(crate::diagram::is_diagram) && block.lines.len() > 2 {
+                    self.up_to(start);
+                    let last = block.lines.last().map_or(end, |l| self.base + l.src.end);
+                    return self.item(LeafKind::Diagram, leaf(), indent, last);
+                }
                 let shared = leaf();
                 let count = block.lines.len();
                 for (i, line) in block.lines.iter().enumerate() {
@@ -848,7 +895,8 @@ impl Flatten<'_> {
                 for (i, line) in block.lines.iter().enumerate() {
                     let kind = match i {
                         0 => LeafKind::Front { open: self.front },
-                        _ if self.front => LeafKind::Raw,
+                        _ if self.front && i + 1 == block.lines.len() => LeafKind::FieldEnd,
+                        _ if self.front => LeafKind::Field,
                         _ => LeafKind::Hidden,
                     };
                     self.item(kind, None, indent, self.base + line.src.start);
@@ -937,6 +985,7 @@ impl Item {
             Some(leaf) => match leaf.kind {
                 LeafKind::Hidden | LeafKind::Blank | LeafKind::FenceEnd => Sort::Nothing,
                 LeafKind::Code { .. } | LeafKind::Fence => Sort::Code,
+                LeafKind::Diagram => Sort::Picture,
                 LeafKind::Html if src.contains("<img") => Sort::Picture,
                 LeafKind::Flow if src.trim_start().starts_with("![") => Sort::Picture,
                 _ => match leaf.block.as_ref().map(|b| &b.kind) {
@@ -968,8 +1017,10 @@ impl Leaf {
                     let lines = self.block.as_ref().map_or(2, |b| b.lines.len());
                     px(38.) * (lines - 1) as f32
                 }
+                LeafKind::Diagram => px(280.),
                 LeafKind::Html => px(24.) * (len as f32 / 60.).ceil().max(1.),
                 LeafKind::Raw | LeafKind::Front { .. } => px(21.),
+                LeafKind::Field | LeafKind::FieldEnd => px(31.),
                 LeafKind::Hidden => px(0.),
             }
     }
@@ -1200,6 +1251,11 @@ impl Layout<'_> {
                 self.code(leaf, base, src)
             }
             LeafKind::Table => self.table(leaf, base),
+            LeafKind::Diagram => {
+                let height = self.diagram(leaf, base, src);
+                self.laid.height = above + height;
+                height
+            }
             LeafKind::Html => {
                 let block = leaf.block.as_ref().expect("HTML has a block");
                 let drawn = match self.open {
@@ -1219,6 +1275,8 @@ impl Layout<'_> {
                 }
             }
             LeafKind::Raw => self.raw(src, x, above, px(21.)),
+            LeafKind::Field => self.field(src, x, above),
+            LeafKind::FieldEnd => self.add_field(src, x, above),
             LeafKind::Front { open } => {
                 let look = set.look(theme::prose(), px(12.), set.theme.muted);
                 if self.open.is_some() {
@@ -1236,7 +1294,7 @@ impl Layout<'_> {
                     let area = Bounds::new(point(x, above), size(px(120.), px(22.)));
                     self.laid.hot.push((area, Hot::FrontMatter));
                 }
-                px(22.)
+                px(if open { 30. } else { 22. })
             }
         };
         self.laid.height = above + height;
@@ -1276,18 +1334,23 @@ impl Layout<'_> {
     }
 
     /// Source that shows as it is, but stands back.
-    fn raw(&mut self, src: Range<usize>, x: Pixels, y: Pixels, line: Pixels) -> Pixels {
-        let look = self.set.look(theme::mono(), px(13.), self.set.theme.muted);
-        let mut spans = Vec::new();
+    /// Lines of the source as they are.
+    fn lines(&self, src: Range<usize>, look: &Look, spans: &mut Vec<Span>) {
         let mut at = src.start;
         for part in self.set.text[src.clone()].split_inclusive('\n') {
             let end = at + part.trim_end_matches(['\n', '\r']).len();
-            self.plain(at..end, &look, &mut spans);
+            self.plain(at..end, look, spans);
             at += part.len();
             if end < at {
-                self.line_break(&(end..at), &look, &mut spans);
+                self.line_break(&(end..at), look, spans);
             }
         }
+    }
+
+    fn raw(&mut self, src: Range<usize>, x: Pixels, y: Pixels, line: Pixels) -> Pixels {
+        let look = self.set.look(theme::mono(), px(13.), self.set.theme.muted);
+        let mut spans = Vec::new();
+        self.lines(src.clone(), &look, &mut spans);
         let width = Some(self.set.column - x);
         self.part(&spans, src, &look, line, width, point(x, y))
     }
@@ -1359,33 +1422,36 @@ impl Layout<'_> {
                     let wide = px(16.);
                     let at = point(x - px(23.), middle - wide / 2.);
                     let area = Bounds::new(at, size(wide, wide));
-                    let round = Corners::all(px(4.5));
-                    match ticked {
-                        true => {
-                            self.quad(area, theme.accent, round);
-                            let mut look =
-                                self.set.look(theme::prose(), px(11.5), theme.background);
-                            look.font.weight = FontWeight::SEMIBOLD;
-                            let check = shape("✓".into(), &look, self.set.window);
-                            let left = at.x + (wide - check.width) / 2.;
-                            self.label("✓", &look, wide, left, false, at.y);
-                        }
-                        false => self.laid.quads.push(Quad {
-                            area,
-                            color: theme.background,
-                            corners: round,
-                            border: Some(theme.text.opacity(0.35)),
-                        }),
-                    }
-                    let src = src.start - self.start..src.end - self.start;
+                    self.check(area, *ticked);
                     let hot = Hot::Check {
-                        src,
+                        src: src.clone(),
                         ticked: *ticked,
                     };
                     self.laid.hot.push((area.dilate(px(4.)), hot));
                 }
             }
         }
+    }
+
+    /// A checkbox.
+    fn check(&mut self, area: Bounds<Pixels>, ticked: bool) {
+        let theme = self.set.theme;
+        let round = Corners::all(px(4.5));
+        if !ticked {
+            return self.laid.quads.push(Quad {
+                area,
+                color: theme.background,
+                corners: round,
+                border: Some(theme.text.opacity(0.35)),
+            });
+        }
+        self.quad(area, theme.accent, round);
+        let mut look = self.set.look(theme::prose(), px(11.5), theme.background);
+        look.font.weight = FontWeight::SEMIBOLD;
+        let wide = area.size.width;
+        let check = shape("✓".into(), &look, self.set.window);
+        let left = area.left() + (wide - check.width) / 2.;
+        self.label("✓", &look, wide, left, false, area.top());
     }
 
     fn blank(&mut self, leaf: &Leaf, src: Range<usize>) -> Pixels {
@@ -1586,6 +1652,7 @@ impl Layout<'_> {
             look: look.clone(),
         }];
         self.part(&spans, src, &look, line, None, point(x, y));
+        self.laid.blind = true;
     }
 
     fn flow(&mut self, leaf: &Leaf, base: usize, src: Range<usize>) -> Pixels {

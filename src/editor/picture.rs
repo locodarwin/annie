@@ -190,7 +190,7 @@ impl Editor {
     /// Takes hold of the corner of a picture, or shows it by itself.
     pub(super) fn press_picture(&mut self, event: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
         let Some((start, shown, area)) = self.picture_at(event.position) else {
-            return false;
+            return self.press_diagram(event, cx);
         };
         let own = shown.src.clone().map(|s| start + s.start..start + s.end);
         if let Some(src) = own
@@ -220,6 +220,26 @@ impl Editor {
         cx.emit(Event::Picture(path));
         cx.notify();
         true
+    }
+
+    /// Shows a diagram by itself. While it is edited, the first click on it goes to its
+    /// source, and the next one does this.
+    fn press_diagram(&mut self, event: &MouseDownEvent, cx: &mut Context<Self>) -> bool {
+        let Some((index, laid, at)) = self.under(event.position) else {
+            return false;
+        };
+        let Some(drawn) = laid.drawings.iter().find(|d| d.area.contains(&at)) else {
+            return false;
+        };
+        let src = &self.items[index].src;
+        let open = self
+            .open
+            .is_some_and(|at| (src.start..=src.end).contains(&at));
+        let shows = self.mode == Mode::Reading || drawn.src.is_none() || open;
+        if shows && !event.modifiers.shift {
+            cx.emit(Event::Diagram(drawn.drawing.clone()));
+        }
+        shows
     }
 
     pub(super) fn size_picture(

@@ -6,9 +6,11 @@
 
 mod count;
 mod fold;
+mod form;
 mod grid;
 mod media;
 mod picture;
+mod slide;
 mod suggest;
 mod write;
 
@@ -22,13 +24,15 @@ use gpui::{
     App, Bounds, ClipboardItem, ContentMask, Context, CursorStyle, Element, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, ExternalPaths, FocusHandle,
     Focusable, GlobalElementId, Hitbox, HitboxBehavior, InspectorElementId, LayoutId, Modifiers,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, Style,
-    Task, UTF16Selection, Window, div, fill, point, prelude::*, px, relative, size,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point,
+    ScrollEvent, Style, Task, UTF16Selection, Window, div, fill, point, prelude::*, px, relative,
+    size,
 };
 
 use crate::buffer::Selection;
 use crate::code::Tones;
 use crate::commands::{Command, Run};
+use crate::diagram::Drawing;
 use crate::document::Document;
 use crate::md::{self, Kind, Notes};
 use crate::page::{self, Hot, Item, Laid, Mode, Pictures, Setting};
@@ -91,6 +95,7 @@ pub enum Event {
     Say(String),
     /// A picture was clicked.
     Picture(PathBuf),
+    Diagram(Rc<Drawing>),
 }
 
 impl EventEmitter<Event> for Editor {}
@@ -501,6 +506,7 @@ impl Editor {
             Event::Menu(at, link, _) => cx.emit(Event::Menu(*at, link.clone(), true)),
             Event::Say(what) => cx.emit(Event::Say(what.clone())),
             Event::Picture(path) => cx.emit(Event::Picture(path.clone())),
+            Event::Diagram(drawing) => cx.emit(Event::Diagram(drawing.clone())),
         })
         .detach();
         self.preview = Some(preview);
@@ -619,7 +625,7 @@ impl Editor {
         let document = self.document.read(cx);
         let mut links = document.markdown.links(document.buffer.text());
         links.retain(|l| l.picture);
-        let next = links.iter().find(|l| l.at > here).or(links.first());
+        let next = links.iter().find(|l| l.src.start > here).or(links.first());
         let Some(next) = next else {
             return "There are no pictures here".into();
         };
@@ -627,8 +633,36 @@ impl Editor {
             true => next.url.clone(),
             false => self.pictures.path(&next.url).display().to_string(),
         };
-        self.jump(next.at, window, cx);
+        self.jump(next.src.start, window, cx);
         said
+    }
+
+    /// Goes to the next problem after the cursor, or the one before it, and says what it is.
+    fn next_problem(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let here = match self.mode {
+            Mode::Reading => self.reading_at().start,
+            _ => self.selection.range().start,
+        };
+        let problems = &self.document.read(cx).problems;
+        let next = match forward {
+            true => problems.iter().find(|p| p.src.start > here),
+            false => problems.iter().rev().find(|p| p.src.start < here),
+        };
+        let around = if forward {
+            problems.first()
+        } else {
+            problems.last()
+        };
+        let Some(next) = next.or(around).cloned() else {
+            let said = match cx.global::<Settings>().checks {
+                true => "No problems found",
+                false => "Looking for problems is off",
+            };
+            return cx.emit(Event::Say(said.into()));
+        };
+        let at = next.src.start;
+        self.leap(at, window, cx);
+        cx.emit(Event::Say(next.said));
     }
 
     /// The line of the cursor, or of what is read, to be marked.
@@ -1478,6 +1512,15 @@ impl Editor {
                 cx.notify();
                 true
             }
+            Some(Hot::Flip { src, on }) => {
+                let src = start + src.start..start + src.end;
+                self.flip(src, *on, window, cx);
+                true
+            }
+            Some(Hot::AddField) => {
+                self.add_field(window, cx);
+                true
+            }
             Some(Hot::Copy) => {
                 self.copy_code(start, cx);
                 true
@@ -1835,6 +1878,9 @@ impl Editor {
             Tick => return self.tick(None, window, cx),
             JumpNote => self.jump_note(window, cx),
             Indent | Outdent if self.next_cell(command == Outdent, window, cx) => {}
+            FrontMatter => self.front_matter(window, cx),
+            NextProblem | PreviousProblem => self.next_problem(command == NextProblem, window, cx),
+            Indent | Outdent if self.next_field(command == Outdent, window, cx) => {}
             Indent | Outdent => self.indent(command == Outdent, window, cx),
             Bold => self.surround("**", window, cx),
             Italic => self.surround("*", window, cx),
@@ -1939,6 +1985,14 @@ impl Editor {
         let found = at.filter(|_| self.drag.is_none()).and_then(|at| {
             let (_, laid, at) = self.under(at)?;
             Some((laid.link_at(at)?.to_owned(), at, laid))
+        });
+        // What is wrong there, if it is no link.
+        let found = found.or_else(|| {
+            let (index, laid, at) = self.under(at.filter(|_| self.drag.is_none())?)?;
+            let offset = self.items[index].src.start + laid.offset_at(at)?;
+            let problems = &self.document.read(cx).problems;
+            let problem = problems.iter().find(|p| p.src.contains(&offset))?;
+            Some((format!("!{}", problem.said), at, laid))
         });
         let url = found.as_ref().map(|(url, ..)| url.clone());
         if url == self.over {
@@ -2324,6 +2378,12 @@ impl Editor {
     }
 
     /// Where a place is in the window, if it is laid out.
+    /// Whether a place is in something drawn, where a cursor means nothing.
+    fn blind_at(&self, offset: usize) -> bool {
+        let item = &self.items[self.item_of(offset)];
+        item.laid.as_ref().is_some_and(|laid| laid.blind)
+    }
+
     fn window_position(&self, offset: usize) -> Option<Bounds<Pixels>> {
         let index = self.item_of(offset);
         let mut y = self.bounds.top() - self.into;
@@ -2593,6 +2653,25 @@ struct Painted {
     hitbox: Hitbox,
 }
 
+/// A wavy line under something.
+fn wave(area: Bounds<Pixels>, color: gpui::Hsla, window: &mut Window) {
+    let (step, tall) = (theme::px(3.), theme::px(1.3));
+    let y = area.bottom() - theme::px(2.6);
+    let mut path = PathBuilder::stroke(theme::px(1.1));
+    let mut x = area.left();
+    path.move_to(point(x, y));
+    let mut up = true;
+    while x < area.right() {
+        let to = (x + step).min(area.right());
+        let bow = if up { -tall } else { tall };
+        path.curve_to(point(to, y), point((x + to) / 2., y + bow * 2.));
+        (x, up) = (to, !up);
+    }
+    if let Ok(path) = path.build() {
+        window.paint_path(path, color);
+    }
+}
+
 impl Element for Page {
     type RequestLayoutState = ();
     type PrepaintState = Painted;
@@ -2632,6 +2711,7 @@ impl Element for Page {
         let started = std::time::Instant::now();
         let (items, mut over, lit) = self.editor.update(cx, |editor, cx| {
             editor.sync(cx);
+            editor.document.update(cx, |d, cx| d.look_over(false, cx));
             let settings = cx.global::<Settings>();
             let numbers = settings.line_numbers && editor.mode == Mode::Source;
             editor.digits = match numbers {
@@ -2759,7 +2839,8 @@ impl Element for Page {
         let handle = editor.handle(window, cx);
         let cursor = (focus.is_focused(window) && editor.blink && !reading)
             .then(|| editor.window_position(selection.head))
-            .flatten();
+            .flatten()
+            .filter(|_| !editor.blind_at(selection.head));
         let bar = editor.bar();
         let dragging_bar = matches!(editor.drag, Some(Drag::Bar { .. }));
         let theme = cx.global::<Theme>();
@@ -2775,6 +2856,12 @@ impl Element for Page {
         let line = |line: &usize| document.buffer.line(*line).start;
         let marks: Vec<usize> = document.bookmarks.iter().map(line).collect();
         let along = editor.along(&marks);
+        let problems = document.problems.clone();
+        let wrong = if theme.orange == text {
+            text.opacity(0.6)
+        } else {
+            theme.orange
+        };
 
         window.handle_input(
             &focus,
@@ -2839,6 +2926,15 @@ impl Element for Page {
                             area.origin += origin;
                             let lit = fill(area, found.opacity(strong));
                             window.paint_quad(lit.corner_radii(px(3.)));
+                        }
+                    }
+                    let first = problems.partition_point(|p| p.src.end <= src.start);
+                    let here = problems[first..].iter();
+                    for problem in here.take_while(|p| p.src.start < src.end) {
+                        let at = from(problem.src.start)..from(problem.src.end);
+                        for mut area in laid.boxes(&at) {
+                            area.origin += origin;
+                            wave(area, wrong, window);
                         }
                     }
                     let marked = marked.as_ref();

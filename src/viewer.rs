@@ -1,6 +1,7 @@
 //! A picture by itself, as large as it goes.
 
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
@@ -9,12 +10,22 @@ use gpui::{
     Window, canvas, div, point, prelude::*, px, size, white,
 };
 
+use crate::diagram::Drawing;
+use crate::page::diagram;
+use crate::theme::Theme;
+
 pub struct Closed;
+
+#[derive(Clone)]
+pub enum Seen {
+    File(PathBuf),
+    Diagram(Rc<Drawing>),
+}
 
 impl EventEmitter<Closed> for Viewer {}
 
 pub struct Viewer {
-    pictures: Vec<(PathBuf, String)>,
+    pictures: Vec<(Seen, String)>,
     at: usize,
     /// How large it is, beside what fits in the window.
     zoom: f32,
@@ -28,7 +39,7 @@ pub struct Viewer {
 }
 
 impl Viewer {
-    pub fn new(pictures: Vec<(PathBuf, String)>, at: usize, cx: &mut Context<Self>) -> Self {
+    pub fn new(pictures: Vec<(Seen, String)>, at: usize, cx: &mut Context<Self>) -> Self {
         Viewer {
             pictures,
             at,
@@ -62,7 +73,10 @@ impl Viewer {
     }
 
     fn picture(&self, window: &mut Window, cx: &mut App) -> Option<Result<Arc<RenderImage>, ()>> {
-        let file = Resource::Path(self.pictures[self.at].0.clone().into());
+        let Seen::File(path) = &self.pictures[self.at].0 else {
+            return None;
+        };
+        let file = Resource::Path(path.clone().into());
         let picture = window.use_asset::<ImageAssetLoader>(&file, cx)?;
         Some(picture.map_err(|_| ()))
     }
@@ -85,21 +99,31 @@ impl Viewer {
 impl Render for Viewer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let picture = self.picture(window, cx);
+        // Diagrams are in the theme's colors.
+        let back = match self.pictures[self.at].0 {
+            Seen::Diagram(_) => cx.global::<Theme>().background,
+            Seen::File(_) => gpui::black().opacity(0.93),
+        };
         let (path, words) = &self.pictures[self.at];
-        let mut said = match words.is_empty() {
-            true => path
+        let drawing = match path {
+            Seen::Diagram(drawing) => Some(drawing.clone()),
+            Seen::File(_) => None,
+        };
+        let theme = cx.global::<Theme>().clone();
+        let mut said = match path {
+            Seen::File(path) if words.is_empty() => path
                 .file_name()
                 .unwrap_or_default()
                 .to_string_lossy()
                 .into(),
-            false => words.clone(),
+            _ => words.clone(),
         };
         match &picture {
             Some(Ok(picture)) => {
                 let own = picture.size(0);
                 said += &format!("   {} × {}", i32::from(own.width), i32::from(own.height));
             }
-            Some(Err(_)) => said = format!("{} can't be shown", path.display()),
+            Some(Err(_)) => said += " can't be shown",
             None => {}
         }
         if self.pictures.len() > 1 {
@@ -109,7 +133,15 @@ impl Render for Viewer {
         let (zoom, moved, this) = (self.zoom, self.moved, cx.entity());
         let shown = canvas(
             move |area, _, cx| this.update(cx, |this, _| this.area = area),
-            move |area, _, window, _| {
+            move |area, _, window, cx| {
+                if let Some(drawing) = &drawing {
+                    let room = area.size.map(f32::from);
+                    let (wide, tall) = (drawing.wide, drawing.tall);
+                    let fits = ((room.width - 80.) / wide).min((room.height - 80.) / tall);
+                    let scale = fits.clamp(0.01, 2.5) * zoom;
+                    let at = area.center() + moved - point(px(wide), px(tall)) * (scale / 2.);
+                    return diagram::paint(drawing, at, scale, &theme, window, cx);
+                }
                 let Some(picture) = picture else { return };
                 let own = picture.size(0).map(|side| i32::from(side) as f32);
                 let room = area.size.map(f32::from);
@@ -129,7 +161,7 @@ impl Render for Viewer {
             .size_full()
             .occlude()
             .track_focus(&self.focus)
-            .bg(gpui::black().opacity(0.93))
+            .bg(back)
             .cursor_pointer()
             .on_key_down(cx.listener(|this, event, _, cx| this.key(event, cx)))
             .on_mouse_down(

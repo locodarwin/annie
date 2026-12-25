@@ -92,6 +92,7 @@ commands! {
         Tick "tick" "Tick a checkbox" ["ctrl-enter"]
         Indent "indent" "Indent" ["tab"]
         Outdent "outdent" "Outdent" ["shift-tab"]
+        FrontMatter "front-matter" "Front matter" ["ctrl-alt-m"]
         LineBreak "line-break" "New line in the same paragraph" ["shift-enter"]
     }
     Table {
@@ -128,8 +129,10 @@ commands! {
         FocusMode "focus-mode" "Focus on the paragraph" ["f9"]
         Typewriter "typewriter" "Keep the cursor's line at one height" ["shift-f9"]
         FullScreen "full-screen" "Full screen, with only the page" ["f11"]
+        Present "present" "Present as slides" ["f5"]
         WordCount "word-count" "Word count" []
         Statistics "statistics" "Statistics" ["ctrl-alt-w"]
+        Checks "checks" "Underline broken links and other problems" []
         StatusBar "status-bar" "Status bar" []
         ZoomIn "zoom-in" "Larger" ["ctrl-=", "ctrl-+", "ctrl-shift-="]
         ZoomOut "zoom-out" "Smaller" ["ctrl--"]
@@ -144,6 +147,8 @@ commands! {
         GoTo "go-to" "Go to a line or a heading…" ["ctrl-g"]
         NextHeading "next-heading" "Next heading" ["alt-down"]
         PreviousHeading "previous-heading" "Previous heading" ["alt-up"]
+        NextProblem "next-problem" "Next problem in the document" ["f4"]
+        PreviousProblem "previous-problem" "Problem before" ["shift-f4"]
         Links "links" "Links…" ["alt-l"]
         NextPicture "next-picture" "Next picture" ["alt-p"]
         Bookmark "bookmark" "Bookmark this line" ["ctrl-f2"]

@@ -9,6 +9,7 @@ use std::time::Duration;
 use gpui::{App, AppContext, Context, Entity, EventEmitter, Global, Task, WeakEntity};
 
 use crate::buffer::{Buffer, Edit, Selection};
+use crate::check::{self, Problem};
 use crate::code::{self, Tones};
 use crate::file::{self, Stamp};
 use crate::md::Markdown;
@@ -31,6 +32,11 @@ pub struct Document {
     title: Option<&'static str>,
     /// The lines that are marked, in order.
     pub bookmarks: Vec<usize>,
+    /// What is likely wrong in it, in order.
+    pub problems: Vec<Problem>,
+    /// The version they were looked for in, or are now.
+    looked: usize,
+    looking: Option<Task<()>>,
     /// How many lines there were when they were last right.
     lines: usize,
     /// The colors of a file that is code and no markdown, and the version they are for.
@@ -102,6 +108,9 @@ impl Document {
             untitled: 0,
             title: None,
             bookmarks: Vec::new(),
+            problems: Vec::new(),
+            looked: usize::MAX,
+            looking: None,
             lines: 0,
             tones: RefCell::new((usize::MAX, Rc::default())),
             stamp: None,
@@ -241,6 +250,15 @@ impl Document {
             return;
         };
         self.carry_bookmarks(edit);
+        self.problems.retain_mut(|problem| {
+            let end = edit.at + edit.old;
+            if problem.src.start >= end && edit.old + edit.new > 0 {
+                let to = |at: usize| at - edit.old + edit.new;
+                problem.src = to(problem.src.start)..to(problem.src.end);
+                return true;
+            }
+            problem.src.end <= edit.at
+        });
         let (region, refs) = self.markdown.update(self.buffer.text(), edit);
         self.parsed.push((self.buffer.version(), region));
         if refs {
@@ -476,7 +494,47 @@ impl Document {
 
     /// Keeps a copy of what isn't saved, a while after it begins to change, and saves by
     /// itself if it is to.
+    /// Looks for problems, once there was time for more changes. `again` does so even if
+    /// the text is the same, since other files matter too.
+    pub fn look_over(&mut self, again: bool, cx: &mut Context<Self>) {
+        let version = self.buffer.version();
+        let wanted = cx.global::<Settings>().checks && self.language().is_none();
+        if !wanted || self.is_told() {
+            if !self.problems.is_empty() {
+                self.problems.clear();
+                cx.notify();
+            }
+            self.looked = usize::MAX;
+            return;
+        }
+        if self.looked == version && !again {
+            return;
+        }
+        let first = self.looked == usize::MAX;
+        self.looked = version;
+        self.looking = Some(cx.spawn(async move |this, cx| {
+            let pause = Duration::from_millis(if first { 60 } else { 700 });
+            cx.background_executor().timer(pause).await;
+            let look = this.update(cx, |this, cx| {
+                let (text, path) = (this.buffer.text().to_owned(), this.path.clone());
+                let home = cx.try_global::<crate::files::Home>().map(|h| h.0.clone());
+                let home = home.unwrap_or_default();
+                cx.background_executor()
+                    .spawn(async move { check::look(&text, path.as_deref(), &home) })
+            });
+            let Ok(look) = look else { return };
+            let found = look.await;
+            let _ = this.update(cx, |this, cx| {
+                if this.buffer.version() == version && this.problems != found {
+                    this.problems = found;
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
     fn changed(&mut self, cx: &mut Context<Self>) {
+        self.look_over(false, cx);
         if !self.buffer.is_dirty() {
             self.forget();
             self.noticed = self.buffer.version();

@@ -2,10 +2,12 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod buffer;
+mod check;
 mod code;
 mod commands;
 mod contents;
 mod count;
+mod diagram;
 mod document;
 mod editor;
 mod embed;
@@ -29,6 +31,7 @@ mod regex;
 mod search;
 mod settings;
 mod shell;
+mod slides;
 mod state;
 mod sys;
 mod table;

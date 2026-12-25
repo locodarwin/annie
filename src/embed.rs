@@ -100,9 +100,9 @@ impl Found {
         let mut embeds: Vec<(String, Found)> = Vec::new();
         for link in markdown.links(&text) {
             if link.picture
-                && inside.contains(&link.at)
+                && inside.contains(&link.src.start)
                 && is_note(&link.url)
-                && text[link.at..].starts_with("![[")
+                && text[link.src.start..].starts_with("![[")
                 && !embeds.iter().any(|(url, _)| *url == link.url)
             {
                 let found = Found::read(&link.url, &path, home, &above);

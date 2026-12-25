@@ -177,6 +177,14 @@ pub fn set_type(kind: &Type, zoom: f32) -> bool {
     TYPE.with_borrow_mut(|now| std::mem::replace(now, new.clone()) != new)
 }
 
+/// Does something with everything on the page at another size.
+pub fn scaled<T>(scale: f32, what: impl FnOnce() -> T) -> T {
+    let before = TYPE.with_borrow_mut(|t| std::mem::replace(&mut t.scale, scale));
+    let done = what();
+    TYPE.with_borrow_mut(|t| t.scale = before);
+    done
+}
+
 /// The type for source and code: every letter as it is, none of them joined into one.
 pub fn mono() -> Font {
     let mut font = TYPE.with_borrow(|t| gpui::font(t.code.clone()));
