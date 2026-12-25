@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use gpui::{App, Global, KeyBinding, Keystroke, WindowAppearance};
 
 use crate::commands::{self, ALL, Command, Info, Run};
+use crate::export::Sheet;
 use crate::file;
 use crate::state;
 use crate::theme::{self, Theme, Type};
@@ -57,6 +58,8 @@ pub struct Settings {
     pub typewriter: bool,
     /// Where pasted pictures go, from the document's folder.
     pub pictures: String,
+    /// The paper and the like that exports are made for.
+    pub sheet: Sheet,
     pub kind: Type,
     keys: Vec<(When, Command, Vec<String>)>,
 }
@@ -80,6 +83,7 @@ impl Default for Settings {
             focus: false,
             typewriter: false,
             pictures: String::new(),
+            sheet: Sheet::default(),
             kind: Type::default(),
             keys: Vec::new(),
         }
@@ -211,6 +215,9 @@ impl Settings {
             None => Err(format!("there is no theme {value}")),
         };
         if let Some(read) = self.kind.read(key, value) {
+            return read;
+        }
+        if let Some(read) = self.sheet.read(key, value) {
             return read;
         }
         match key {

@@ -68,6 +68,14 @@ pub fn now() -> Time {
     system::now()
 }
 
+/// The country that the system is set to, in two letters, or nothing.
+pub fn region() -> String {
+    let name = system::locale();
+    let name = name.split(['.', '@']).next().unwrap_or("");
+    let region = name.rsplit_once(['_', '-']).map_or("", |(_, r)| r);
+    region.to_uppercase()
+}
+
 pub fn trash(path: &Path) -> Result<(), String> {
     system::trash(path).map_err(|e| format!("{} can't go to the trash: {e}", path.display()))
 }
@@ -81,6 +89,12 @@ mod system {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt};
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::time::Duration;
+
+    pub fn locale() -> String {
+        let named = |name| std::env::var(name).ok().filter(|v| !v.is_empty());
+        let all = ["LC_ALL", "LC_PAPER", "LANG"].into_iter().find_map(named);
+        all.unwrap_or_default()
+    }
 
     fn socket() -> Option<PathBuf> {
         let run = std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty());
@@ -259,6 +273,7 @@ mod system {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetLocalTime(to: *mut SystemTime);
+        fn GetUserDefaultLocaleName(name: *mut u16, length: i32) -> i32;
         fn CreateNamedPipeW(
             name: *const u16,
             open: u32,
@@ -281,6 +296,13 @@ mod system {
     #[link(name = "shell32")]
     unsafe extern "system" {
         fn SHFileOperationW(operation: *mut FileOperation) -> i32;
+    }
+
+    pub fn locale() -> String {
+        let mut name = [0; 85];
+        // SAFETY: the length is that of the room there is, which is the most it takes.
+        let length = unsafe { GetUserDefaultLocaleName(name.as_mut_ptr(), name.len() as i32) };
+        String::from_utf16_lossy(&name[..(length - 1).max(0) as usize])
     }
 
     fn pipe() -> String {

@@ -6,16 +6,23 @@ mod check;
 mod code;
 mod commands;
 mod contents;
+mod controls;
+mod convert;
 mod count;
 mod diagram;
 mod document;
 mod editor;
 mod embed;
 mod emoji;
+mod export;
 mod field;
 mod file;
 mod files;
 mod find;
+#[allow(dead_code)]
+mod flate;
+#[allow(dead_code)]
+mod font;
 mod help;
 #[allow(dead_code)] // the export will use all of it
 mod html;

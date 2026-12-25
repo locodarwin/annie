@@ -102,8 +102,21 @@ pub enum Callout {
 }
 
 impl Callout {
+    pub const ALL: [Callout; 5] = [
+        Callout::Note,
+        Callout::Tip,
+        Callout::Important,
+        Callout::Warning,
+        Callout::Caution,
+    ];
+
+    /// In small letters.
+    pub fn name(self) -> &'static str {
+        ["note", "tip", "important", "warning", "caution"][self as usize]
+    }
+
     /// What `[!NOTE] A title` begins, and how long the part in brackets is.
-    fn of(line: &str) -> Option<(Callout, usize)> {
+    pub fn of(line: &str) -> Option<(Callout, usize)> {
         let name = line.strip_prefix("[!")?;
         let len = name.find(']')?;
         let callout = match name[..len].to_lowercase().as_str() {
@@ -121,7 +134,7 @@ impl Callout {
         Some((callout, len + 3 + sign))
     }
 
-    fn color(self, theme: &Theme) -> Hsla {
+    pub fn color(self, theme: &Theme) -> Hsla {
         match self {
             Callout::Note => theme.blue,
             Callout::Tip => theme.green,
@@ -568,6 +581,15 @@ fn heading(level: u8) -> (f32, f32) {
         4 => (17., 27.),
         _ => (15., 25.),
     }
+}
+
+/// The name of a callout as its title.
+pub fn named(name: &str) -> String {
+    let mut name = name.to_lowercase();
+    if let Some(first) = name.get_mut(..1) {
+        first.make_ascii_uppercase();
+    }
+    name
 }
 
 /// Whether a tag is `<br>`, however it is written.
@@ -1522,11 +1544,7 @@ impl Layout<'_> {
             let mark = self.mark(&look);
             self.plain(line.start..text, &mark, &mut spans);
         } else if text >= line.end {
-            let mut name = name.to_lowercase();
-            if let Some(first) = name.get_mut(..1) {
-                first.make_ascii_uppercase();
-            }
-            self.instead(name, &(line.start..line.end), &look, &mut spans);
+            self.instead(named(name), &(line.start..line.end), &look, &mut spans);
         }
         self.inlines(&inlines(&flow, &set.markdown.refs), &look, &mut spans);
         self.plain(line.end..src.end, &look, &mut spans);

@@ -1,0 +1,240 @@
+//! The window that asks what to make of a document.
+
+use gpui::{
+    Animation, AnimationExt, AnyElement, App, Context, EventEmitter, FocusHandle, Focusable,
+    KeyDownEvent, SharedString, Window, black, div, ease_out_quint, prelude::*, px,
+};
+
+use super::{Format, MARGINS, SIZES, Sheet};
+use crate::controls::{button, choices, switch};
+use crate::settings::Settings;
+use crate::theme::Theme;
+
+pub enum Event {
+    /// Makes it, of every document in the folder if that is true.
+    Make(Format, bool),
+    /// Another value for a setting.
+    Set(&'static str, String),
+    Closed,
+}
+
+pub struct Exporter {
+    focus: FocusHandle,
+    pub format: Format,
+    /// Of the document, or untitled.
+    name: SharedString,
+    /// The folder that can be exported as a whole.
+    folder: Option<SharedString>,
+    whole: bool,
+}
+
+impl EventEmitter<Event> for Exporter {}
+
+impl Focusable for Exporter {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Exporter {
+    pub fn new(
+        format: Format,
+        name: SharedString,
+        folder: Option<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Exporter {
+            focus: cx.focus_handle(),
+            format,
+            name,
+            folder,
+            whole: false,
+        }
+    }
+
+    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let at = Format::ALL.iter().position(|f| *f == self.format);
+        let (at, count) = (at.unwrap_or(0), Format::ALL.len());
+        match event.keystroke.key.as_str() {
+            "escape" => cx.emit(Event::Closed),
+            "enter" => cx.emit(Event::Make(self.format, self.whole)),
+            "right" | "down" => self.format = Format::ALL[(at + 1) % count],
+            "left" | "up" => self.format = Format::ALL[(at + count - 1) % count],
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    /// Choices for a setting that has one of a few values.
+    fn setting(
+        &self,
+        key: &'static str,
+        all: Vec<(String, SharedString)>,
+        now: &str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let this = cx.entity();
+        let labels: Vec<SharedString> = all.iter().map(|(_, label)| label.clone()).collect();
+        let chosen = all.iter().position(|(value, _)| value == now);
+        let pick = move |i: usize, _: &mut Window, cx: &mut App| {
+            let value = all[i].0.clone();
+            this.update(cx, |_, cx| cx.emit(Event::Set(key, value)));
+        };
+        choices(key, &labels, chosen.unwrap_or(usize::MAX), cx, pick).into_any_element()
+    }
+
+    fn turned(&self, key: &'static str, on: bool, cx: &mut Context<Self>) -> AnyElement {
+        let this = cx.entity();
+        let turn = move |on: bool, _: &mut Window, cx: &mut App| {
+            this.update(cx, |_, cx| cx.emit(Event::Set(key, on.to_string())));
+        };
+        switch(key, on, cx, turn).into_any_element()
+    }
+
+    /// What there is to choose for the format.
+    fn rows(&self, sheet: &Sheet, cx: &mut Context<Self>) -> Vec<(&'static str, AnyElement)> {
+        let mut rows = Vec::new();
+        if self.format == Format::Html {
+            let mut all = vec![
+                ("current".to_owned(), "As on the screen".into()),
+                ("paper".to_owned(), "Paper".into()),
+            ];
+            if !all.iter().any(|(name, _)| *name == sheet.html_theme) {
+                all.push((sheet.html_theme.clone(), sheet.html_theme.clone().into()));
+            }
+            rows.push((
+                "Theme",
+                self.setting("html-theme", all, &sheet.html_theme, cx),
+            ));
+        }
+        if self.format.has_paper() {
+            let all = SIZES.iter().map(|s| (s.0.to_owned(), s.1.into())).collect();
+            rows.push(("Paper", self.setting("paper", all, sheet.paper, cx)));
+            let all = MARGINS
+                .iter()
+                .map(|m| (m.0.to_owned(), m.1.into()))
+                .collect();
+            rows.push(("Margins", self.setting("margins", all, sheet.margins, cx)));
+            rows.push(("Landscape", self.turned("landscape", sheet.landscape, cx)));
+        }
+        rows
+    }
+}
+
+impl Render for Exporter {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let sheet = cx.global::<Settings>().sheet.clone();
+        let rows = self.rows(&sheet, cx);
+        let this = cx.entity();
+        let formats: Vec<SharedString> = Format::ALL.iter().map(|f| f.title().into()).collect();
+        let at = Format::ALL.iter().position(|f| *f == self.format);
+        let formats = choices("format", &formats, at.unwrap_or(0), cx, {
+            let this = this.clone();
+            move |i, _, cx| {
+                this.update(cx, |this, cx| {
+                    this.format = Format::ALL[i];
+                    cx.notify();
+                })
+            }
+        });
+        let which = self.folder.clone().map(|folder| {
+            let labels = [
+                self.name.clone(),
+                format!("Every document in {folder}").into(),
+            ];
+            let this = this.clone();
+            choices(
+                "which",
+                &labels,
+                self.whole as usize,
+                cx,
+                move |i, _, cx| {
+                    this.update(cx, |this, cx| {
+                        this.whole = i == 1;
+                        cx.notify();
+                    })
+                },
+            )
+            .into_any_element()
+        });
+        let theme = cx.global::<Theme>();
+        let muted = theme.text.opacity(0.62);
+        let row = |(name, control): (&'static str, AnyElement)| {
+            div()
+                .flex()
+                .items_center()
+                .min_h(px(30.))
+                .child(div().w(px(104.)).flex_none().text_color(muted).child(name))
+                .child(control)
+        };
+        let close = this.clone();
+        let make = this.clone();
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .occlude()
+            .bg(black().opacity(0.22))
+            .flex()
+            .justify_center()
+            .pt(px(76.))
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::key))
+            .child(
+                div()
+                    .w(px(660.))
+                    .max_w_full()
+                    .self_start()
+                    .p(px(24.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .rounded(px(12.))
+                    .bg(theme.panel)
+                    .border_1()
+                    .border_color(theme.line)
+                    .shadow_lg()
+                    .text_size(px(12.5))
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .mb(px(6.))
+                            .child("Export"),
+                    )
+                    .child(div().flex().child(formats))
+                    .child(
+                        div()
+                            .text_color(muted)
+                            .line_height(px(20.))
+                            .mt(px(4.))
+                            .mb(px(8.))
+                            .child(self.format.said()),
+                    )
+                    .children(which.map(|w| row(("Of", w))))
+                    .children(rows.into_iter().map(row))
+                    .child(
+                        div()
+                            .flex()
+                            .justify_end()
+                            .gap(px(6.))
+                            .mt(px(14.))
+                            .child(button("Cancel", false, cx, move |_, cx| {
+                                close.update(cx, |_, cx| cx.emit(Event::Closed))
+                            }))
+                            .child(button("Export…", true, cx, move |_, cx| {
+                                make.update(cx, |this, cx| {
+                                    cx.emit(Event::Make(this.format, this.whole))
+                                })
+                            })),
+                    ),
+            )
+            .with_animation(
+                "exporter",
+                Animation::new(std::time::Duration::from_millis(120)).with_easing(ease_out_quint()),
+                |d, t| d.opacity(t),
+            )
+    }
+}

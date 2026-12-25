@@ -18,6 +18,7 @@ use crate::buffer::Selection;
 use crate::commands::{self, Command, Run};
 use crate::document::{self, Document, Told};
 use crate::editor::{Editor, Event};
+use crate::export::{self, Exporter, Format, Job};
 use crate::files::{self, Files, Ghost};
 use crate::find;
 use crate::menu::{self, Items, Menu};
@@ -84,6 +85,9 @@ pub struct Workspace {
     /// The slides that show, and whether the window filled the screen before.
     slides: Option<(Entity<Slides>, bool)>,
     dialog: Option<Dialog>,
+    exporter: Option<Entity<Exporter>>,
+    /// What was exported to the last time.
+    format: Format,
     menu: Option<Entity<Menu>>,
     picker: Option<(Entity<Picker>, Pick)>,
     notice: Option<(SharedString, Task<()>)>,
@@ -179,6 +183,8 @@ impl Workspace {
             viewer: None,
             slides: None,
             dialog: None,
+            exporter: None,
+            format: Format::Docx,
             menu: None,
             picker: None,
             notice: None,
@@ -1686,6 +1692,114 @@ impl Workspace {
         })
     }
 
+    // ---- exporting
+
+    fn ask_export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let name = self.document(cx).read(cx).name().into();
+        let folder = self.folder(cx);
+        let folder = folder.file_name().map(|n| n.to_string_lossy().into_owned());
+        let format = self.format;
+        let exporter = cx.new(|cx| Exporter::new(format, name, folder.map(Into::into), cx));
+        cx.subscribe_in(&exporter, window, |this, _, event, window, cx| {
+            match event {
+                export::Event::Set(key, value) => return this.set(key, value, cx),
+                export::Event::Make(format, whole) => this.export(*format, *whole, window, cx),
+                export::Event::Closed => {}
+            }
+            this.exporter = None;
+            this.show_again(window, cx);
+        })
+        .detach();
+        window.focus(&exporter.focus_handle(cx), cx);
+        self.exporter = Some(exporter);
+        cx.notify();
+    }
+
+    /// Asks where to, and makes a file of the document, or of every one in the folder.
+    fn export(&mut self, format: Format, whole: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.format = format;
+        let settings = cx.global::<settings::Settings>();
+        let job = Job {
+            format,
+            sheet: settings.sheet.clone(),
+            theme: cx.global::<Theme>().clone(),
+            kind: settings.kind.clone(),
+            home: self.folder(cx),
+            renderer: cx.svg_renderer(),
+        };
+        if whole {
+            return self.export_folder(job, window, cx);
+        }
+        let document = self.document(cx).read(cx);
+        let (path, text) = (document.path.clone(), document.buffer.text().to_owned());
+        let name = Path::new(&document.name()).with_extension(format.ending());
+        let folder = path.as_deref().and_then(Path::parent).map(Path::to_owned);
+        let folder = folder.unwrap_or_else(|| self.folder(cx));
+        let ask = cx.prompt_for_new_path(&folder, Some(&name.to_string_lossy()));
+        cx.spawn_in(window, async move |this, cx| {
+            let to = match ask.await {
+                Ok(Ok(Some(to))) => to,
+                Ok(Err(error)) => {
+                    let message = format!("A place to save can't be chosen: {error}");
+                    let _ = this.update(cx, |this, cx| this.tell(message, cx));
+                    return;
+                }
+                _ => return,
+            };
+            let to = match to.extension() {
+                Some(_) => to,
+                None => to.with_extension(format.ending()),
+            };
+            let _ = this.update(cx, |this, cx| this.tell("Exporting…", cx));
+            let place = to.clone();
+            let making = cx.background_spawn(async move {
+                crate::file::write(&place, &job.make(&text, path.as_deref(), &[]))
+            });
+            let done = making.await;
+            let said = done.map_or_else(|e| e, |()| format!("Exported to {}", short(&to)));
+            let _ = this.update(cx, |this, cx| this.tell(said, cx));
+        })
+        .detach();
+    }
+
+    fn export_folder(&mut self, job: Job, window: &mut Window, cx: &mut Context<Self>) {
+        let ask = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Export here".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let to = match ask.await {
+                Ok(Ok(Some(paths))) => paths.into_iter().next(),
+                Ok(Err(error)) => {
+                    let message = format!("A folder can't be chosen: {error}");
+                    let _ = this.update(cx, |this, cx| this.tell(message, cx));
+                    None
+                }
+                _ => None,
+            };
+            let Some(to) = to else { return };
+            let _ = this.update(cx, |this, cx| this.tell("Exporting…", cx));
+            let place = to.clone();
+            let making = cx.background_spawn(async move {
+                let from = job.home.clone();
+                job.folder(&from, &place)
+            });
+            let (count, wrong) = making.await;
+            let said = match &wrong[..] {
+                [] if count == 0 => "There are no documents in the folder".into(),
+                [] => format!("Exported {count} documents to {}", short(&to)),
+                [first, ..] => format!(
+                    "Exported {} of {count} documents. {first}",
+                    count - wrong.len()
+                ),
+            };
+            let _ = this.update(cx, |this, cx| this.tell(said, cx));
+        })
+        .detach();
+    }
+
     /// The documents with changes that aren't saved, and that nothing will show any more.
     fn unsaved(&self, leave: &Leave, cx: &mut Context<Self>) -> Vec<Entity<Document>> {
         let mut going = match leave {
@@ -2077,6 +2191,13 @@ impl Workspace {
             Save | SaveAs => self
                 .save(self.document(cx), command == SaveAs, window, cx)
                 .detach(),
+            Export => self.ask_export(window, cx),
+            ExportDocx | ExportOdt | ExportRtf | ExportEpub | ExportHtml | ExportPlain
+            | ExportText => {
+                if let Some(format) = Format::of(command) {
+                    self.export(format, false, window, cx);
+                }
+            }
             SaveAll => {
                 for document in self.unsaved(&Leave::Annie, cx) {
                     self.save(document, false, window, cx).detach();
@@ -2785,6 +2906,7 @@ impl Render for Workspace {
             .when_some(self.dialog.as_ref(), |d, dialog| {
                 d.child(self.dialog(dialog, cx))
             })
+            .children(self.exporter.clone())
             .children(self.peek.clone())
             .children(self.menu.clone())
             .children(self.viewer.clone())

@@ -30,11 +30,17 @@ pub fn read(path: &Path) -> Result<(String, bool), String> {
 /// Writes the text beside the file, then puts it in the file's place, so that the file is
 /// always either the old one or the new one, whole.
 pub fn save(path: &Path, text: &str, mark: bool) -> Result<(), String> {
-    write_beside(path, text, mark)
+    write_beside(path, text.as_bytes(), mark)
         .map_err(|e| format!("{} can't be saved: {}", path.display(), why(&e)))
 }
 
-fn write_beside(path: &Path, text: &str, mark: bool) -> io::Result<()> {
+/// Writes a file that isn't text in the same way.
+pub fn write(path: &Path, data: &[u8]) -> Result<(), String> {
+    write_beside(path, data, false)
+        .map_err(|e| format!("{} can't be written: {}", path.display(), why(&e)))
+}
+
+fn write_beside(path: &Path, data: &[u8], mark: bool) -> io::Result<()> {
     // Through a link, the file it leads to is the one replaced.
     let path = &fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
     let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -44,7 +50,7 @@ fn write_beside(path: &Path, text: &str, mark: bool) -> io::Result<()> {
         if mark {
             file.write_all("\u{FEFF}".as_bytes())?;
         }
-        file.write_all(text.as_bytes())?;
+        file.write_all(data)?;
         if let Ok(old) = fs::metadata(path) {
             if old.permissions().readonly() {
                 return Err(io::ErrorKind::ReadOnlyFilesystem.into());

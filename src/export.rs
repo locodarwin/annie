@@ -1,0 +1,318 @@
+//! Documents as other kinds of files: what kinds there are, on what paper, and making them.
+
+use std::path::{Path, PathBuf};
+
+use gpui::SvgRenderer;
+
+use crate::commands::Command;
+use crate::convert::{self, Around, Media, Office, Paper, Wish};
+use crate::theme::{Theme, Type};
+use crate::{file, files, font};
+
+mod window;
+
+pub use window::{Event, Exporter};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Format {
+    Docx,
+    Odt,
+    Rtf,
+    Epub,
+    Html,
+    Plain,
+    Text,
+}
+
+impl Format {
+    pub const ALL: [Format; 7] = [
+        Format::Docx,
+        Format::Odt,
+        Format::Rtf,
+        Format::Epub,
+        Format::Html,
+        Format::Plain,
+        Format::Text,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Format::Docx => "Word",
+            Format::Odt => "OpenDocument",
+            Format::Rtf => "Rich text",
+            Format::Epub => "EPUB",
+            Format::Html => "HTML",
+            Format::Plain => "HTML without styles",
+            Format::Text => "Plain text",
+        }
+    }
+
+    fn said(self) -> &'static str {
+        match self {
+            Format::Docx => "For Word and Google Docs, with real headings, lists and footnotes.",
+            Format::Odt => "For LibreOffice and others that open OpenDocument files.",
+            Format::Rtf => "For any word processor, however old.",
+            Format::Epub => "A book for reading devices, with a part for every large heading.",
+            Format::Html => "One file for a browser, with its pictures, fonts and colors in it.",
+            Format::Plain => "Only the bare tags, to put in a page of your own.",
+            Format::Text => "Only the words.",
+        }
+    }
+
+    pub fn ending(self) -> &'static str {
+        match self {
+            Format::Docx => "docx",
+            Format::Odt => "odt",
+            Format::Rtf => "rtf",
+            Format::Epub => "epub",
+            Format::Html | Format::Plain => "html",
+            Format::Text => "txt",
+        }
+    }
+
+    pub fn of(command: Command) -> Option<Format> {
+        Some(match command {
+            Command::ExportDocx => Format::Docx,
+            Command::ExportOdt => Format::Odt,
+            Command::ExportRtf => Format::Rtf,
+            Command::ExportEpub => Format::Epub,
+            Command::ExportHtml => Format::Html,
+            Command::ExportPlain => Format::Plain,
+            Command::ExportText => Format::Text,
+            _ => return None,
+        })
+    }
+
+    /// Whether it has pages of some size.
+    fn has_paper(self) -> bool {
+        matches!(self, Format::Docx | Format::Odt | Format::Rtf)
+    }
+}
+
+/// Sizes of paper: the name in the settings, the one that is shown, and points.
+pub const SIZES: &[(&str, &str, f32, f32)] = &[
+    ("a4", "A4", 595.28, 841.89),
+    ("letter", "Letter", 612., 792.),
+    ("legal", "Legal", 612., 1008.),
+    ("a3", "A3", 841.89, 1190.55),
+    ("a5", "A5", 419.53, 595.28),
+];
+
+pub const MARGINS: &[(&str, &str, f32)] = &[
+    ("narrow", "Narrow", 42.),
+    ("normal", "Normal", 68.),
+    ("wide", "Wide", 100.),
+];
+
+/// How exports look, as the settings have it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sheet {
+    pub paper: &'static str,
+    pub landscape: bool,
+    pub margins: &'static str,
+    /// The theme for web pages: `current` for the one on the screen, or a theme's name.
+    pub html_theme: String,
+}
+
+impl Default for Sheet {
+    fn default() -> Self {
+        let american = ["US", "CA", "MX", "PH", "CL", "CO", "VE"];
+        let region = crate::sys::region();
+        Sheet {
+            paper: match american.contains(&region.as_str()) {
+                true => "letter",
+                false => "a4",
+            },
+            landscape: false,
+            margins: "normal",
+            html_theme: "current".into(),
+        }
+    }
+}
+
+impl Sheet {
+    /// Takes a line of the settings, or says what is wrong with it; nothing if the line
+    /// is about something else.
+    pub fn read(&mut self, key: &str, value: &str) -> Option<Result<(), String>> {
+        let named = |names: Vec<&'static str>| {
+            let found = names.iter().find(|n| **n == value).copied();
+            found.ok_or_else(|| format!("{key} is one of {}", names.join(", ")))
+        };
+        Some(match key {
+            "paper" => named(SIZES.iter().map(|s| s.0).collect()).map(|p| self.paper = p),
+            "margins" => named(MARGINS.iter().map(|m| m.0).collect()).map(|m| self.margins = m),
+            "landscape" => match value.parse() {
+                Ok(on) => {
+                    self.landscape = on;
+                    Ok(())
+                }
+                Err(_) => Err(format!("{key} is true or false")),
+            },
+            "html-theme" => match value == "current" || crate::theme::source(value).is_some() {
+                true => {
+                    self.html_theme = value.to_owned();
+                    Ok(())
+                }
+                false => Err(format!("there is no theme {value}")),
+            },
+            _ => return None,
+        })
+    }
+
+    pub fn size(&self) -> Paper {
+        let size = SIZES
+            .iter()
+            .find(|s| s.0 == self.paper)
+            .unwrap_or(&SIZES[0]);
+        let margin = MARGINS.iter().find(|m| m.0 == self.margins);
+        let (mut wide, mut tall) = (size.2, size.3);
+        if self.landscape {
+            std::mem::swap(&mut wide, &mut tall);
+        }
+        Paper {
+            wide,
+            tall,
+            margin: margin.map_or(68., |m| m.2),
+        }
+    }
+}
+
+/// Everything that making a file takes, so that it can be done away from the window.
+#[derive(Clone)]
+pub struct Job {
+    pub format: Format,
+    pub sheet: Sheet,
+    /// The theme on the screen.
+    pub theme: Theme,
+    /// The type as the settings have it.
+    pub kind: Type,
+    /// Where notes are looked for by name.
+    pub home: PathBuf,
+    pub renderer: SvgRenderer,
+}
+
+impl Job {
+    fn theme(&self, name: &str) -> Theme {
+        let mut theme = match name {
+            "current" => self.theme.clone(),
+            name => Theme::named(name).map_or_else(|| self.theme.clone(), |t| t.0),
+        };
+        theme.kind = self.kind.over(&theme.kind);
+        theme
+    }
+
+    /// The file for a text. `path` is where the text is from, for its pictures; links to
+    /// the documents in `along` lead to what those become.
+    pub fn make(&self, text: &str, path: Option<&Path>, along: &[PathBuf]) -> Vec<u8> {
+        if self.format == Format::Plain {
+            return crate::html::plain(text).into_bytes();
+        }
+        let faces = [font::own(0), font::own(2)];
+        let measure = |text: &str, size: f32, bold: bool| faces[bold as usize].wide(text, size);
+        let around = Around::new(path, &self.home, &measure);
+        let doc = convert::from_md(text, &around);
+        let folder = path.and_then(Path::parent).unwrap_or(Path::new(""));
+        let link = |url: &str| {
+            let (file, place) = url.split_once('#').unwrap_or((url, ""));
+            let to = crate::files::flat(&folder.join(file::from_link(file)));
+            match along.contains(&to) && !file.is_empty() {
+                true => {
+                    let bare = file.rsplit_once('.').map_or(file, |f| f.0);
+                    let hash = if place.is_empty() { "" } else { "#" };
+                    format!("{bare}.{}{hash}{place}", self.format.ending())
+                }
+                false => url.to_owned(),
+            }
+        };
+        let decode = |media: &Media| {
+            let image = media.image()?.to_image_data(self.renderer.clone()).ok()?;
+            convert::pixels(&image)
+        };
+        let paper = self.theme("paper");
+        let office = Office {
+            paper: self.sheet.size(),
+            theme: &paper,
+            decode: &decode,
+            link: &link,
+        };
+        match self.format {
+            Format::Docx => convert::to_docx(&doc, &office),
+            Format::Odt => convert::to_odt(&doc, &office),
+            Format::Rtf => convert::to_rtf(&doc, &office),
+            Format::Epub => convert::to_epub(&doc, &paper, &decode, &link),
+            Format::Text => convert::to_text(&doc).into_bytes(),
+            Format::Html | Format::Plain => {
+                let wish = Wish {
+                    theme: &self.theme(&self.sheet.html_theme),
+                    whole: true,
+                    place: &|_| String::new(),
+                    link: &link,
+                    book: false,
+                };
+                convert::to_html(&doc, &wish).into_bytes()
+            }
+        }
+    }
+
+    /// Makes a file for each document in a folder, with the folders in it as they are.
+    /// Says how many there are, and what went wrong.
+    pub fn folder(&self, from: &Path, to: &Path) -> (usize, Vec<String>) {
+        let mut all: Vec<PathBuf> = files::under(from, 20_000);
+        all.retain(|p| {
+            let ending = p.extension().map(|e| e.to_string_lossy().to_lowercase());
+            ending.is_some_and(|e| crate::document::is_markdown(&e))
+        });
+        // What was exported before isn't exported again.
+        all.retain(|p| !p.starts_with(to) || to == from);
+        let mut wrong = Vec::new();
+        for path in &all {
+            let place = to.join(path.strip_prefix(from).unwrap_or(path));
+            let place = place.with_extension(self.format.ending());
+            let done = file::read(path).and_then(|(text, _)| {
+                if let Some(folder) = place.parent() {
+                    let made = std::fs::create_dir_all(folder);
+                    made.map_err(|e| format!("{} can't be made: {e}", folder.display()))?;
+                }
+                file::write(&place, &self.make(&text, Some(path), &all))
+            });
+            wrong.extend(done.err());
+        }
+        (all.len(), wrong)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_keeps_its_links() {
+        let top = std::env::temp_dir().join(format!("annie-export-{}", std::process::id()));
+        let (from, to) = (top.join("from"), top.join("to"));
+        std::fs::create_dir_all(from.join("sub")).unwrap();
+        let one = "# One\n\n[two](sub/two.md#here) [[Two]] [web](https://a.b/c.md) [no](no.md)";
+        std::fs::write(from.join("one.md"), one).unwrap();
+        std::fs::write(from.join("sub/two.md"), "# Two\n\n[back](../one.md)").unwrap();
+        let job = Job {
+            format: Format::Html,
+            sheet: Sheet::default(),
+            theme: Theme::named("annie-light").unwrap().0,
+            kind: Type::default(),
+            home: from.clone(),
+            renderer: SvgRenderer::new(std::sync::Arc::new(())),
+        };
+        assert_eq!(job.folder(&from, &to), (2, vec![]));
+        let read = |name| std::fs::read_to_string(to.join(name)).unwrap();
+        let (one, two) = (read("one.html"), read("sub/two.html"));
+        std::fs::remove_dir_all(&top).unwrap();
+        for link in [
+            "sub/two.html#here",
+            "sub/two.html",
+            "https://a.b/c.md",
+            "no.md",
+        ] {
+            assert!(one.contains(&format!("href=\"{link}\"")), "{link} in {one}");
+        }
+        assert!(two.contains("href=\"../one.html\""), "{two}");
+    }
+}

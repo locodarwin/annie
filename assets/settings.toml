@@ -55,6 +55,13 @@
 # Without one they go right beside it.
 # pictures = ""
 
+# Exports: the paper is a4, letter, legal, a3 or a5, and the margins narrow, normal or
+# wide. Web pages have the theme on the screen, or one by its name, such as "paper".
+# paper = "a4"
+# landscape = false
+# margins = "normal"
+# html-theme = "current"
+
 # Keys, by the name of the command, one or several. Help has all the names. A single
 # letter can only be a key while reading.
 # [keys]

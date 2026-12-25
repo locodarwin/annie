@@ -105,7 +105,6 @@ fn list(folder: &Path, open: &BTreeSet<PathBuf>, depth: usize, rows: &mut Vec<Ro
     }
 }
 
-/// For an order where 10 comes after 9, and case makes no difference.
 /// The files under a folder that annie can show, but no more than some. What is hidden, or
 /// made by programs for themselves, is left out.
 pub fn under(folder: &Path, most: usize) -> Vec<PathBuf> {
@@ -141,6 +140,35 @@ pub fn lead(link: &str, folder: &Path, home: &Path) -> Option<PathBuf> {
         let files = alone.then(|| under(home, 20_000));
         files.into_iter().flatten().find(is)
     })
+}
+
+/// A path without `.` and `..` in it.
+pub fn flat(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                out.pop();
+            }
+            part => out.push(part),
+        }
+    }
+    out
+}
+
+/// The way from a folder to a file, as links have it.
+pub fn between(folder: &Path, file: &Path) -> String {
+    let (folder, file) = (flat(folder), flat(file));
+    let same = folder.components().zip(file.components());
+    let same = same.take_while(|(a, b)| a == b).count();
+    if same == 0 {
+        return file.to_string_lossy().replace('\\', "/");
+    }
+    let mut out: Vec<String> = vec!["..".into(); folder.components().count() - same];
+    let rest = file.components().skip(same);
+    out.extend(rest.map(|p| p.as_os_str().to_string_lossy().into_owned()));
+    out.join("/")
 }
 
 /// The folder that notes are looked up in by name alone: that of the window in front.
@@ -200,6 +228,7 @@ pub fn is_text(path: &Path) -> bool {
         || crate::code::is_known(&kind)
 }
 
+/// For an order where 10 comes after 9, and case makes no difference.
 fn natural(name: &str) -> Vec<(u64, String)> {
     let mut parts = vec![(0u64, String::new())];
     for c in name.to_lowercase().chars() {

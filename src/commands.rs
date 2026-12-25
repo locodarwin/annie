@@ -52,6 +52,16 @@ commands! {
         CloseWindow "close-window" "Close window" []
         Quit "quit" "Quit" ["ctrl-q"]
     }
+    Export {
+        Export "export" "Export…" ["ctrl-alt-e"]
+        ExportDocx "export-docx" "Export as Word…" []
+        ExportOdt "export-odt" "Export as OpenDocument…" []
+        ExportRtf "export-rtf" "Export as rich text…" []
+        ExportEpub "export-epub" "Export as EPUB…" []
+        ExportHtml "export-html" "Export as HTML…" []
+        ExportPlain "export-plain-html" "Export as HTML without styles…" []
+        ExportText "export-text" "Export as plain text…" []
+    }
     Edit {
         Undo "undo" "Undo" ["ctrl-z"]
         Redo "redo" "Redo" ["ctrl-shift-z", "ctrl-y"]
@@ -217,9 +227,9 @@ commands! {
 pub const BEGINS: &[Command] = {
     use Command::*;
     &[
-        Save, Close, Settings, Quit, Cut, Find, SelectAll, Link, Paragraph, BulletList, Rule, Tick,
-        RowAbove, ColumnLeft, AlignLeft, TidyTable, Files, Fold, FocusMode, WordCount, ZoomIn,
-        Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab, SplitRight, SelectLeft,
+        Save, Close, Settings, Quit, ExportDocx, Cut, Find, SelectAll, Link, Paragraph, BulletList,
+        Rule, Tick, RowAbove, ColumnLeft, AlignLeft, TidyTable, Files, Fold, FocusMode, WordCount,
+        ZoomIn, Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab, SplitRight, SelectLeft,
     ]
 };
 

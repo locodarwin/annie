@@ -10,6 +10,7 @@ mod graph;
 mod mind;
 mod sequence;
 mod time;
+pub use time::date;
 
 /// How wide a text is, at a size, bold or not.
 pub type Measure<'a> = &'a dyn Fn(&str, f32, bool) -> f32;
@@ -102,7 +103,7 @@ pub fn line(ink: Ink, width: f32) -> Option<Stroke> {
     Some(Stroke { ink, width, dashed })
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Shape {
     Rect {
         area: Area,
@@ -127,7 +128,7 @@ pub enum Shape {
     },
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Drawing {
     pub wide: f32,
     pub tall: f32,

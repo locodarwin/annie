@@ -232,6 +232,12 @@ impl Theme {
         self.tints[at.expect("every tone has a tint")]
     }
 
+    /// The color of a part of some code, and whether it is bold and leans.
+    pub fn look_of(&self, tone: Tone) -> (Hsla, bool, bool) {
+        let tint = self.tint(tone);
+        (tint.color, tint.bold, tint.italic)
+    }
+
     /// Makes text look as a part of some code does.
     pub fn tone(&self, tone: Tone) -> impl Fn(&mut Look) + 'static {
         let tint = self.tint(tone);
@@ -262,6 +268,7 @@ const OWN: &[(&str, &str)] = &[
         include_str!("../themes/minimal-light.toml"),
     ),
     ("minimal-dark", include_str!("../themes/minimal-dark.toml")),
+    ("paper", include_str!("../themes/paper.toml")),
 ];
 const OMARCHY: &[(&str, &str)] = omarchy![
     "afterglow",
