@@ -1,5 +1,5 @@
 //! Looking through many files at once: every file in the folder, or the ones that are
-//! open, where what was found can be replaced, one tick at a time.
+//! open. What was found can be replaced, one tick at a time.
 
 use std::collections::HashSet;
 use std::ops::Range;
@@ -12,15 +12,18 @@ use gpui::{
     UniformListScrollHandle, WeakEntity, Window, div, prelude::*, svg, uniform_list,
 };
 
-use crate::buffer::Selection;
+use crate::buffer::{Selection, eol};
 use crate::commands::{Command, Run};
 use crate::document::{self, Document};
 use crate::field::{Changed, Field};
+use crate::file::{self, Stamp};
 use crate::files;
 use crate::find::{boxed, button, made, places};
 use crate::regex::{Regex, filled};
+use crate::settings::Settings;
 use crate::spoken::{Offer, aloud};
 use crate::theme::{Theme, ui};
+use crate::versions;
 
 /// More than this are too many to read.
 const MOST: usize = 5000;
@@ -36,13 +39,14 @@ pub enum Event {
 
 impl EventEmitter<Event> for Search {}
 
-struct Hit {
-    range: Range<usize>,
+#[derive(Clone)]
+pub struct Hit {
+    pub range: Range<usize>,
     /// From 0.
-    line: usize,
+    pub line: usize,
     /// A part of its line, and where the match is in that.
-    shown: SharedString,
-    lit: Range<usize>,
+    pub shown: SharedString,
+    pub lit: Range<usize>,
     ticked: bool,
 }
 
@@ -52,6 +56,8 @@ struct Group {
     /// If it is open, with the version of its text that was searched.
     document: WeakEntity<Document>,
     version: usize,
+    /// The file as it was searched, if it isn't open.
+    stamp: Stamp,
     hits: Vec<Hit>,
 }
 
@@ -61,6 +67,10 @@ pub struct Search {
     open: bool,
     field: Entity<Field>,
     with: Entity<Field>,
+    /// Something is to take the place of what is found.
+    replacing: bool,
+    /// How many files that aren't open it would change, once that has to be said yes to.
+    sure: Option<usize>,
     regex: bool,
     wrong: Option<String>,
     groups: Vec<Group>,
@@ -83,7 +93,7 @@ enum Source {
 }
 
 /// The line a match is in, cut to what is around it.
-fn hit(text: &str, range: Range<usize>, line: usize) -> Hit {
+pub fn hit(text: &str, range: Range<usize>, line: usize) -> Hit {
     let start = text[..range.start].rfind('\n').map_or(0, |i| i + 1);
     let indent = text[start..range.start].len() - text[start..range.start].trim_start().len();
     let start = start + indent;
@@ -112,10 +122,12 @@ fn hit(text: &str, range: Range<usize>, line: usize) -> Hit {
 }
 
 fn look(source: Source, regex: &Regex, folder: &Path, room: usize) -> Option<Group> {
+    let mut stamp = None;
     let (path, name, document, version, text) = match source {
         Source::Open(path, name, document, version, text) => (path, name, document, version, text),
         Source::File(path) => {
-            let size = std::fs::metadata(&path).ok()?.len();
+            stamp = file::stamp(&path);
+            let (_, size) = stamp?;
             let (text, _) = (size < LARGEST).then(|| crate::file::read(&path).ok())??;
             let name = path.strip_prefix(folder).unwrap_or(&path);
             let name = name.to_string_lossy().into_owned();
@@ -134,8 +146,31 @@ fn look(source: Source, regex: &Regex, folder: &Path, room: usize) -> Option<Gro
         path,
         document,
         version,
+        stamp,
         hits,
     })
+}
+
+/// The stretch of a text that is another once the ticked matches in it are replaced, and
+/// what it is then.
+fn replaced(
+    text: &str,
+    ticked: &[Range<usize>],
+    regex: Option<&Regex>,
+    with: &str,
+) -> Option<(Range<usize>, String)> {
+    let whole = ticked.first()?.start..ticked.last()?.end;
+    let eol = eol(text);
+    let (mut new, mut from) = (String::new(), whole.start);
+    for range in ticked {
+        new += text.get(from..range.start)?;
+        match regex.and_then(|r| r.find(text, range.start)) {
+            Some(found) => new += &filled(with, text, &found, eol),
+            None => new += with,
+        }
+        from = range.end;
+    }
+    Some((whole, new))
 }
 
 impl Search {
@@ -150,6 +185,8 @@ impl Search {
             open: false,
             field,
             with,
+            replacing: false,
+            sure: None,
             regex: false,
             wrong: None,
             groups: Vec::new(),
@@ -176,6 +213,7 @@ impl Search {
         cx: &mut Context<Self>,
     ) {
         (self.open, self.folder) = (open, folder);
+        self.replacing |= open;
         self.field.update(cx, |field, cx| {
             if !chosen.is_empty() && !chosen.contains('\n') {
                 field.set(chosen, cx);
@@ -190,6 +228,7 @@ impl Search {
     fn search(&mut self, typing: bool, cx: &mut Context<Self>) {
         self.wrong = None;
         self.again = false;
+        self.sure = None;
         let regex = match made(self.field.read(cx).text(), self.regex) {
             Ok(Some(regex)) => regex,
             other => {
@@ -343,59 +382,104 @@ impl Search {
         cx.notify();
     }
 
-    /// Replaces what is ticked. Each file can undo it, and none is saved.
+    /// Replaces what is ticked. Files that are open can undo it, and aren't saved. The others
+    /// are, so that is asked about first.
     fn replace(&mut self, cx: &mut Context<Self>) {
         let Ok(Some(regex)) = made(self.field.read(cx).text(), self.regex) else {
             return;
         };
         let with = self.with.read(cx).text().to_owned();
-        let (mut count, mut files) = (0, 0);
+        let known: Vec<PathBuf> = document::all(cx)
+            .iter()
+            .filter_map(|d| d.read(cx).path.clone())
+            .collect();
+        let (mut open, mut closed) = (Vec::new(), Vec::new());
         for group in &self.groups {
-            let Some(document) = group.document.upgrade() else {
+            let ticked = group.hits.iter().filter(|h| h.ticked);
+            let ticked: Vec<Range<usize>> = ticked.map(|h| h.range.clone()).collect();
+            if ticked.is_empty() {
                 continue;
-            };
-            let ticked: Vec<_> = group.hits.iter().filter(|h| h.ticked).collect();
-            let Some((first, last)) = ticked.first().zip(ticked.last()) else {
-                continue;
-            };
-            let whole = first.range.start..last.range.end;
-            let new = {
-                let buffer = &document.read(cx).buffer;
-                if buffer.version() != group.version {
-                    // What is listed isn't what is there any more.
-                    let name = document.read(cx).name();
-                    cx.emit(Event::Tell(format!(
-                        "{name} was edited since. Look through the list again."
-                    )));
-                    return self.search(false, cx);
+            }
+            // What is listed isn't what is there any more.
+            let mut edited = false;
+            match (group.document.upgrade(), &group.path) {
+                (Some(document), _) => {
+                    edited = document.read(cx).buffer.version() != group.version;
+                    open.push((document, ticked));
                 }
-                let text = buffer.text();
-                let mut new = String::new();
-                let mut from = whole.start;
-                for hit in &ticked {
-                    new += &text[from..hit.range.start];
-                    match regex.find(text, hit.range.start).filter(|_| self.regex) {
-                        Some(found) => new += &filled(&with, text, &found, buffer.eol),
-                        None => new += &with,
-                    }
-                    from = hit.range.end;
+                (None, Some(path)) => {
+                    edited = known.contains(path);
+                    closed.push((path.clone(), group.stamp, ticked));
                 }
-                new
-            };
-            let at = Selection::at(whole.start);
+                // It was closed, and had no file.
+                _ => {}
+            }
+            if edited {
+                let name = group.name.clone();
+                self.search(false, cx);
+                return cx.emit(Event::Tell(format!(
+                    "{name} was edited since. Look through the list again."
+                )));
+            }
+        }
+        if !closed.is_empty() && self.sure.take().is_none() {
+            self.sure = Some(closed.len());
+            return cx.notify();
+        }
+        let of = self.regex.then_some(&regex);
+        let (mut count, files) = (0, open.len());
+        for (document, ticked) in open {
+            let change = replaced(document.read(cx).buffer.text(), &ticked, of, &with);
+            let Some(change) = change else { continue };
+            count += ticked.len();
+            let at = Selection::at(change.0.start);
             document.update(cx, |document, cx| {
-                document.edit(vec![(whole, new)], at, at, false);
+                document.edit(vec![change], at, at, false);
                 cx.notify();
             });
-            count += ticked.len();
-            files += 1;
         }
-        let s = |n: usize| if n == 1 { "" } else { "s" };
-        cx.emit(Event::Tell(format!(
-            "Replaced {count} in {files} file{}, not saved yet",
-            s(files)
-        )));
-        self.search(false, cx);
+        let keeping = cx.global::<Settings>().keep_versions;
+        let of = of.cloned();
+        let work = cx.background_executor().spawn(async move {
+            let (mut count, mut files, mut wrong) = (0, 0, None);
+            for (path, stamp, ticked) in closed {
+                let change = || {
+                    let (mut text, encoding) = file::read(&path)?;
+                    let change = replaced(&text, &ticked, of.as_ref(), &with);
+                    // Another program was here since it was searched.
+                    let Some((range, new)) = change.filter(|_| file::stamp(&path) == stamp) else {
+                        let name = path.file_name().unwrap_or_default().to_string_lossy();
+                        return Err(format!("{name} was changed since"));
+                    };
+                    text.replace_range(range, &new);
+                    versions::save(&path, &text, encoding, keeping)
+                };
+                match change() {
+                    Ok(_) => (count, files) = (count + ticked.len(), files + 1),
+                    Err(why) => wrong = Some(why),
+                }
+            }
+            (count, files, wrong)
+        });
+        self.searching = Some(cx.spawn(async move |this, cx| {
+            let (more, saved, wrong) = work.await;
+            let s = |n: usize| if n == 1 { "" } else { "s" };
+            let (count, all) = (count + more, files + saved);
+            let mut said = format!("Replaced {count} in {all} file{}", s(all));
+            match files {
+                0 => {}
+                _ if saved == 0 => said += ", not saved yet",
+                1 => said += ". The one that is open isn't saved yet",
+                n => said += &format!(". The {n} that are open aren't saved yet"),
+            }
+            if let Some(wrong) = wrong {
+                said += &format!(". {wrong}, so that was left alone");
+            }
+            let _ = this.update(cx, |this, cx| {
+                cx.emit(Event::Tell(said));
+                this.search(false, cx);
+            });
+        }));
     }
 
     fn run(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
@@ -448,7 +532,7 @@ impl Search {
             Some(h) => group.hits[h].ticked,
             None => group.hits.iter().all(|h| h.ticked),
         };
-        let tick = self.open.then(|| {
+        let tick = self.replacing.then(|| {
             div()
                 .id("tick")
                 .role(Role::CheckBox)
@@ -515,7 +599,7 @@ impl Search {
                 };
                 let lit = (!hit.lit.is_empty()).then(|| (hit.lit.clone(), style));
                 let shown = StyledText::new(hit.shown.clone()).with_highlights(lit);
-                row.when(!self.open, |d| d.pl(ui(14.)))
+                row.when(!self.replacing, |d| d.pl(ui(14.)))
                     .text_color(muted)
                     .child(div().flex_1().min_w_0().truncate().child(shown))
                     .child(
@@ -528,6 +612,52 @@ impl Search {
                     .into_any_element()
             }
         }
+    }
+
+    /// Files that aren't open have no undo.
+    fn ask_first(&self, files: usize, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.global::<Theme>();
+        let (line, accent) = (theme.line, theme.accent);
+        let what = match files {
+            1 => "1 file that isn't open is changed and saved at once.".to_owned(),
+            n => format!("{n} files that aren't open are changed and saved at once."),
+        };
+        let kept = match cx.global::<Settings>().keep_versions {
+            true => "What was in them stays in their Versions.",
+            false => "That can't be undone.",
+        };
+        let said = format!("{what} {kept}");
+        div()
+            .p(ui(10.))
+            .rounded(ui(8.))
+            .border_1()
+            .border_color(line)
+            .bg(accent.opacity(0.06))
+            .flex()
+            .flex_col()
+            .gap(ui(8.))
+            .text_size(ui(12.))
+            .line_height(ui(18.))
+            .child(aloud(div().id("sure"), said.clone()).child(said))
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(ui(4.))
+                    .child(
+                        button("no", None, "Cancel", false, cx).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.sure = None;
+                                cx.notify();
+                            },
+                        )),
+                    )
+                    .child(
+                        button("yes", None, "Replace", true, cx)
+                            .on_click(cx.listener(|this, _, _, cx| this.replace(cx))),
+                    ),
+            )
+            .into_any_element()
     }
 
     fn said(&self, cx: &App) -> String {
@@ -588,6 +718,10 @@ impl Render for Search {
                 },
             ))
         };
+        let fold = match self.replacing {
+            true => "icons/down.svg",
+            false => "icons/right.svg",
+        };
         let ticked = self.groups.iter().flat_map(|g| &g.hits);
         let ticked = ticked.filter(|h| h.ticked).count();
         div()
@@ -604,7 +738,7 @@ impl Render for Search {
                         cx.stop_propagation();
                         cx.emit(Event::Leave);
                     }
-                    "tab" if this.open => {
+                    "tab" if this.replacing => {
                         cx.stop_propagation();
                         let in_with = this.with.focus_handle(cx).is_focused(window);
                         let to = if in_with { &this.field } else { &this.with };
@@ -632,6 +766,22 @@ impl Render for Search {
                             .flex()
                             .items_center()
                             .gap(ui(4.))
+                            .child(
+                                button("replacing", Some(fold), "", false, cx)
+                                    .ml(ui(-4.))
+                                    .min_w(ui(20.))
+                                    .aria_expanded(self.replacing)
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.replacing = !this.replacing;
+                                        let to = match this.replacing {
+                                            true => &this.with,
+                                            false => &this.field,
+                                        };
+                                        window.focus(&to.focus_handle(cx), cx);
+                                        this.sure = None;
+                                        cx.notify();
+                                    })),
+                            )
                             .child(boxed(&self.field, cx))
                             .child(button("regex", None, ".*", self.regex, cx).on_click(
                                 cx.listener(|this, _, _, cx| {
@@ -640,12 +790,13 @@ impl Render for Search {
                                 }),
                             )),
                     )
-                    .when(self.open, |d| {
+                    .when(self.replacing, |d| {
                         d.child(
                             div()
                                 .flex()
                                 .items_center()
                                 .gap(ui(4.))
+                                .pl(ui(20.))
                                 .child(boxed(&self.with, cx))
                                 .child(
                                     button("replace", None, "Replace", ticked > 0, cx)
@@ -653,6 +804,7 @@ impl Render for Search {
                                 ),
                         )
                     })
+                    .children(self.sure.map(|files| self.ask_first(files, cx)))
                     .child(
                         aloud(div().id("said"), said.clone())
                             .px(ui(4.))
@@ -693,5 +845,8 @@ mod tests {
         assert_eq!(&*hit.shown, "…thing that é is meant");
         assert_eq!(&hit.shown[hit.lit.clone()], "meant");
         assert!(look(open(text), &Regex::plain("x", true), Path::new(""), 9).is_none());
+        let two = [4..7, 20..23];
+        let (range, new) = replaced("one two three four, two", &two, None, "2").unwrap();
+        assert_eq!((range, &*new), (4..23, "2 three four, 2"));
     }
 }

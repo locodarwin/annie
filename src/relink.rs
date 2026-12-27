@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use crate::file;
 use crate::files::{self, between, flat};
 use crate::md::{Address, Markdown};
+use crate::versions;
 
 /// What went from one path to another. It is there already.
 #[derive(Clone)]
@@ -168,7 +169,7 @@ impl Move {
 
     /// Changes the documents in the folder, except for those that are open. Says how many
     /// it changed, and what went wrong.
-    pub fn rewrite(&self, open: &[PathBuf]) -> (usize, Option<String>) {
+    pub fn rewrite(&self, open: &[PathBuf], keeping: bool) -> (usize, Option<String>) {
         let (mut count, mut wrong) = (0, None);
         for path in files::under(&self.home, 20_000) {
             let ending = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -190,7 +191,7 @@ impl Move {
             if file::stamp(&path) != stamp {
                 continue;
             }
-            match file::save(&path, &text, encoding) {
+            match versions::save(&path, &text, encoding, keeping) {
                 Ok(_) => count += 1,
                 Err(error) => wrong = Some(error),
             }

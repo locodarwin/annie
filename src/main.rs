@@ -32,6 +32,7 @@ mod import;
 mod markup;
 mod md;
 mod menu;
+mod notes;
 mod outline;
 mod page;
 mod panes;
@@ -57,6 +58,7 @@ mod theme;
 mod unicode;
 mod unicode_data;
 mod update;
+mod versions;
 mod viewer;
 mod vim;
 mod windows;
@@ -75,6 +77,9 @@ impl AssetSource for Assets {
         let icon: &[u8] = match path {
             "icons/caution.svg" => include_bytes!("../assets/icons/caution.svg"),
             "icons/check.svg" => include_bytes!("../assets/icons/check.svg"),
+            "icons/clock.svg" => include_bytes!("../assets/icons/clock.svg"),
+            "icons/headings.svg" => include_bytes!("../assets/icons/headings.svg"),
+            "icons/tag.svg" => include_bytes!("../assets/icons/tag.svg"),
             "icons/copy.svg" => include_bytes!("../assets/icons/copy.svg"),
             "icons/important.svg" => include_bytes!("../assets/icons/important.svg"),
             "icons/note.svg" => include_bytes!("../assets/icons/note.svg"),

@@ -242,18 +242,6 @@ impl Render for Outline {
                     cx.emit(Event::Leave);
                 }
             }))
-            .child(
-                div()
-                    .flex_none()
-                    .h(ui(34.))
-                    .px(ui(18.))
-                    .flex()
-                    .items_center()
-                    .text_size(ui(12.))
-                    .text_color(muted)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Headings"),
-            )
             .map(|d| match none {
                 true => d.child(
                     div()

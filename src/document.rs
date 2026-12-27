@@ -15,6 +15,7 @@ use crate::file::{self, Encoding, Stamp};
 use crate::md::Markdown;
 use crate::settings::Settings;
 use crate::state;
+use crate::versions;
 
 pub struct Document {
     /// Changed only through the document, so that the parse keeps up.
@@ -42,7 +43,7 @@ pub struct Document {
     /// The colors of a file that is code and no markdown, and the version they are for.
     tones: RefCell<(usize, Rc<Vec<Tones>>)>,
     /// The file as it was last read or written here.
-    stamp: Stamp,
+    pub stamp: Stamp,
     /// What another program put in the file while there were changes here too.
     pub theirs: Option<Theirs>,
     /// The last version that was looked at for the two below.
@@ -368,6 +369,7 @@ impl Document {
         self.autosave = None;
         let to = path.clone();
         let known = (self.path.as_ref() == Some(&path)).then_some(self.stamp);
+        let keeping = cx.global::<Settings>().keep_versions;
         let write = cx.background_executor().spawn(async move {
             let now = file::stamp(&to);
             if now.is_some() && known.is_some_and(|known| known != now) {
@@ -379,7 +381,7 @@ impl Document {
                     stamp,
                 }));
             }
-            let encoding = file::save(&to, &text, encoding)?;
+            let encoding = versions::save(&to, &text, encoding, keeping)?;
             Ok::<_, String>(Ok((file::stamp(&to), encoding)))
         });
         cx.spawn(async move |this, cx| {

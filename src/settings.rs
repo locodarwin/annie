@@ -61,6 +61,8 @@ pub struct Settings {
     pub updates: bool,
     /// Links lead on to what is moved in the Files panel.
     pub follow_links: bool,
+    /// What a file had in it at each save is kept on this computer.
+    pub keep_versions: bool,
     /// A bar at the foot of the window: how the document is shown, where the cursor is, words.
     pub status_bar: bool,
     /// Dims all but the paragraph the cursor is in.
@@ -102,6 +104,7 @@ impl Default for Settings {
             vim: false,
             updates: false,
             follow_links: true,
+            keep_versions: true,
             status_bar: false,
             focus: false,
             typewriter: false,
@@ -272,6 +275,7 @@ impl Settings {
             "vim" => self.vim = yes()?,
             "updates" => self.updates = yes()?,
             "follow-links" => self.follow_links = yes()?,
+            "keep-versions" => self.keep_versions = yes()?,
             "status-bar" => self.status_bar = yes()?,
             "focus-mode" => self.focus = yes()?,
             "typewriter" => self.typewriter = yes()?,

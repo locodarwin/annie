@@ -94,17 +94,21 @@ pub struct Buffer {
     pub eol: &'static str,
 }
 
+/// The line ending a text uses, for the lines typed into it.
+pub fn eol(text: &str) -> &'static str {
+    match text.find('\n') {
+        Some(i) if text[..i].ends_with('\r') => "\r\n",
+        Some(_) => "\n",
+        None if cfg!(windows) => "\r\n",
+        None => "\n",
+    }
+}
+
 impl Buffer {
     pub fn new(text: String) -> Self {
         let mut lines = vec![0];
         lines.extend(text.match_indices('\n').map(|(i, _)| i + 1));
-        // The line ending the file uses, for the lines typed into it.
-        let eol = match text.find('\n') {
-            Some(i) if text[..i].ends_with('\r') => "\r\n",
-            Some(_) => "\n",
-            None if cfg!(windows) => "\r\n",
-            None => "\n",
-        };
+        let eol = eol(&text);
         Buffer {
             text,
             lines,

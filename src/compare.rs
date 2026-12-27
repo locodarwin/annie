@@ -34,6 +34,8 @@ struct Part {
 pub struct Compare {
     focus: FocusHandle,
     document: Entity<Document>,
+    /// When the other text is from, if it is an earlier version and nobody else's.
+    earlier: Option<String>,
     /// The texts that are compared.
     mine: String,
     other: String,
@@ -121,21 +123,30 @@ fn joined(mine: &str, theirs: &str, eol: &str, parts: &[Part]) -> String {
 }
 
 impl Compare {
-    pub fn new(document: Entity<Document>, cx: &mut Context<Self>) -> Self {
+    /// With what another program put in the file, or with an earlier version of it: when
+    /// that is from, and its text.
+    pub fn new(
+        document: Entity<Document>,
+        earlier: Option<(String, String)>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         cx.observe(&document, |this, _, cx| {
             // It was settled elsewhere, or the file has changed once more.
             match &this.document.read(cx).theirs {
+                _ if this.earlier.is_some() => this.read(cx),
                 None => cx.emit(Closed),
                 Some(theirs) if theirs.text != this.other => this.read(cx),
                 _ => {}
             }
         })
         .detach();
+        let (earlier, other) = earlier.unzip();
         let mut this = Compare {
             focus: cx.focus_handle(),
             document,
+            earlier,
             mine: String::new(),
-            other: String::new(),
+            other: other.unwrap_or_default(),
             parts: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, ui(400.)),
         };
@@ -146,11 +157,12 @@ impl Compare {
     fn read(&mut self, cx: &mut Context<Self>) {
         let document = self.document.read(cx);
         self.mine = document.buffer.text().to_owned();
-        self.other = document
-            .theirs
-            .as_ref()
-            .map_or(String::new(), |t| t.text.clone());
-        let base = document.buffer.saved_text();
+        let mut base = None;
+        if self.earlier.is_none() {
+            let theirs = document.theirs.as_ref();
+            self.other = theirs.map_or(String::new(), |t| t.text.clone());
+            base = document.buffer.saved_text();
+        }
         self.parts = parts(base.as_deref(), &self.mine, &self.other);
         self.list.reset(self.parts.len());
         cx.notify();
@@ -165,7 +177,10 @@ impl Compare {
         let eol = self.document.read(cx).buffer.eol;
         let text = joined(&self.mine, &self.other, eol, &self.parts);
         self.document
-            .update(cx, |document, cx| document.settle(&text, cx));
+            .update(cx, |document, cx| match self.earlier.is_some() {
+                true => document.become_text(&text, cx),
+                false => document.settle(&text, cx),
+            });
         cx.emit(Closed);
     }
 
@@ -198,11 +213,15 @@ impl Compare {
             (_, ref b) if theirs && b.is_empty() => None,
             _ => Some(StyledText::new(words.clone()).with_highlights(lit)),
         };
-        let label = match (theirs, shown.is_some()) {
-            (false, true) => format!("Mine: {words}"),
-            (false, false) => "Mine: nothing".into(),
-            (true, true) => format!("Theirs: {words}"),
-            (true, false) => "Theirs: nothing".into(),
+        let whose = match (theirs, self.earlier.is_some()) {
+            (false, false) => "Mine",
+            (true, false) => "Theirs",
+            (false, true) => "Now",
+            (true, true) => "Before",
+        };
+        let label = match shown.is_some() {
+            true => format!("{whose}: {words}"),
+            false => format!("{whose}: nothing"),
         };
         let it = div()
             .id(if theirs { "theirs" } else { "mine" })
@@ -286,12 +305,13 @@ impl Compare {
                     .text_size(ui(11.5))
                     .text_color(theme.muted)
                     .child(format!("Line {}", part.line))
-                    .child("·")
-                    .child(
-                        div()
-                            .when(part.both, |d| d.text_color(theme.accent))
-                            .child(who),
-                    ),
+                    .when(self.earlier.is_none(), |d| {
+                        d.child("·").child(
+                            div()
+                                .when(part.both, |d| d.text_color(theme.accent))
+                                .child(who),
+                        )
+                    }),
             )
             .when(!part.before.is_empty(), |d| {
                 d.child(
@@ -322,7 +342,11 @@ impl Render for Compare {
         let (muted, line, panel) = (theme.muted, theme.line, theme.panel);
         let name = self.document.read(cx).name();
         let both = self.parts.iter().filter(|p| p.both).count();
+        let earlier = self.earlier.is_some();
         let said = match (self.parts.len(), both) {
+            (0, _) if earlier => "It is the same now as it was then.".to_owned(),
+            (1, _) if earlier => "One place differs. Choose what comes back.".into(),
+            (n, _) if earlier => format!("{n} places differ. Choose what comes back."),
             (0, _) => "The words are the same. Only how lines end differs.".to_owned(),
             (_, 0) => "Nothing was changed by both, so what each changed is chosen.".into(),
             (_, 1) => "One place was changed by both. Choose which stays there.".into(),
@@ -333,7 +357,19 @@ impl Render for Compare {
             let this = cx.entity();
             move |_: &mut Window, cx: &mut App| this.update(cx, act)
         };
-        let head = |name: &'static str| {
+        let title = match earlier {
+            true => format!("{name}, now and before"),
+            false => format!("What changed in {name}"),
+        };
+        let (mine, theirs) = match &self.earlier {
+            Some(when) => ("Now".to_owned(), when.clone()),
+            None => ("Mine".into(), "Theirs, on the disk".into()),
+        };
+        let (all_mine, all_theirs) = match earlier {
+            true => ("All as it is now", "All as it was"),
+            false => ("All of mine", "All of theirs"),
+        };
+        let head = |name: String| {
             div()
                 .flex_1()
                 .font_weight(gpui::FontWeight::MEDIUM)
@@ -390,7 +426,7 @@ impl Render for Compare {
                                 div()
                                     .text_size(ui(15.))
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                                    .child(format!("What changed in {name}")),
+                                    .child(title),
                             )
                             .child(div().pt(ui(5.)).text_color(muted).child(said)),
                     )
@@ -400,8 +436,8 @@ impl Render for Compare {
                             .pb(ui(10.))
                             .flex()
                             .gap(ui(10.))
-                            .child(head("Mine"))
-                            .child(head("Theirs, on the disk")),
+                            .child(head(mine))
+                            .child(head(theirs)),
                     )
                     .child(
                         div().flex_1().min_h_0().child(
@@ -419,18 +455,8 @@ impl Render for Compare {
                             .p(ui(12.))
                             .border_t_1()
                             .border_color(line)
-                            .child(button(
-                                "All of mine",
-                                false,
-                                cx,
-                                does(|c, cx| c.all(false, cx)),
-                            ))
-                            .child(button(
-                                "All of theirs",
-                                false,
-                                cx,
-                                does(|c, cx| c.all(true, cx)),
-                            ))
+                            .child(button(all_mine, false, cx, does(|c, cx| c.all(false, cx))))
+                            .child(button(all_theirs, false, cx, does(|c, cx| c.all(true, cx))))
                             .child(div().flex_1())
                             .child(button("Cancel", false, cx, does(|_, cx| cx.emit(Closed))))
                             .child(button("Keep what is chosen", true, cx, does(Self::keep))),

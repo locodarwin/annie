@@ -24,7 +24,7 @@ use crate::export::{self, Exporter, Format, Job};
 use crate::files::{self, Files, Ghost};
 use crate::find;
 use crate::menu::{self, Items, Menu};
-use crate::outline::{self, Outline};
+use crate::outline;
 use crate::page::Mode;
 use crate::panes::Node;
 use crate::peek::{self, Peek, Target};
@@ -42,10 +42,14 @@ use crate::templates;
 use crate::theme::editor::{self as colors, Colors};
 use crate::theme::{self, Theme, ui};
 use crate::update::{self, News};
+use crate::versions;
 use crate::viewer::{self, Seen, Viewer};
 use crate::windows;
 
+mod side;
 mod toolbar;
+
+use side::{Side, View};
 
 struct Tab {
     editor: Entity<Editor>,
@@ -76,7 +80,8 @@ pub struct Workspace {
     search_shown: bool,
     /// What the link under the pointer leads to.
     peek: Option<Entity<Peek>>,
-    outline: Option<Entity<Outline>>,
+    /// The panel at the right, which begins with the headings.
+    side: Option<Entity<Side>>,
     outline_shown: bool,
     outline_width: Pixels,
     find: Option<Entity<find::Bar>>,
@@ -190,7 +195,7 @@ impl Workspace {
             search: None,
             search_shown: false,
             peek: None,
-            outline: None,
+            side: None,
             outline_shown: false,
             outline_width: px(220.),
             find: None,
@@ -246,6 +251,11 @@ impl Workspace {
                     false if autosave => document.save_alone(cx),
                     false => {}
                 });
+            }
+            // What other programs did to the files around it shows too.
+            let side = this.side.as_ref().filter(|_| this.outline_shown);
+            if let Some(side) = side.filter(|_| window.is_window_active()) {
+                side.update(cx, |side, cx| side.look(true, cx));
             }
         })
         .detach();
@@ -326,8 +336,9 @@ impl Workspace {
         let editor = self.editor().clone();
         let root = self.files.as_ref().map(|f| f.read(cx).folder.clone());
         editor.update(cx, |editor, _| editor.root = root);
-        if let Some(outline) = self.outline.as_ref().filter(|_| self.outline_shown) {
-            outline.update(cx, |outline, cx| outline.turn_to(&editor, cx));
+        if let Some(side) = self.side.clone().filter(|_| self.outline_shown) {
+            let folder = self.notes_folder(cx);
+            side.update(cx, |side, cx| side.turn_to(&editor, folder, cx));
         }
         if let Some(find) = &self.find {
             find.update(cx, |find, cx| find.turn_to(&editor, window, cx));
@@ -1118,7 +1129,7 @@ impl Workspace {
         self.outline_width = px(from.headings.0.clamp(140., 600.));
         if !self.pane().tabs.is_empty() {
             if from.headings.1 {
-                self.show_outline(window, cx);
+                self.show_side(View::Headings, window, cx);
             }
             self.show_again(window, cx);
         }
@@ -1234,6 +1245,18 @@ impl Workspace {
                     }
                 }
                 Moved(from, to) => {
+                    let (was, is) = (from.clone(), to.clone());
+                    let work = async move {
+                        if is.is_file() {
+                            return versions::moved(&was, &is);
+                        }
+                        for path in files::under(&is, 20_000) {
+                            if let Ok(rest) = path.strip_prefix(&is) {
+                                versions::moved(&was.join(rest), &path);
+                            }
+                        }
+                    };
+                    cx.background_executor().spawn(work).detach();
                     for document in document::all(cx) {
                         let path = document.read(cx).path.clone();
                         let Some(rest) = path.as_ref().and_then(|p| p.strip_prefix(from).ok())
@@ -1288,13 +1311,39 @@ impl Workspace {
 
     // ---- the Headings panel, and finding things
 
-    fn show_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Where notes are looked for, which isn't all of the user's folder for a document that
+    /// has no file.
+    fn notes_folder(&self, cx: &App) -> Option<PathBuf> {
+        let known = self.files.is_some() || self.document(cx).read(cx).path.is_some();
+        known.then(|| self.folder(cx))
+    }
+
+    fn show_side(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
         self.outline_shown = true;
-        let editor = self.editor().clone();
-        if let Some(outline) = &self.outline {
-            return outline.update(cx, |outline, cx| outline.turn_to(&editor, cx));
+        let (editor, folder) = (self.editor().clone(), self.notes_folder(cx));
+        if let Some(side) = &self.side {
+            return side.update(cx, |side, cx| {
+                side.turn_to(&editor, folder, cx);
+                side.show(view, cx);
+            });
         }
-        let outline = cx.new(|cx| Outline::new(&editor, cx));
+        let side = cx.new(|cx| Side::new(&editor, view, folder, cx));
+        cx.subscribe_in(&side, window, |this, _, event, window, cx| match event {
+            side::Event::Go(path, range) => {
+                let none = WeakEntity::new_invalid();
+                this.go_to_match(Some(path.clone()), &none, range.clone(), window, cx);
+            }
+            side::Event::Compare(version, when) => {
+                let document = this.document(cx);
+                match versions::read(version) {
+                    Some(text) => this.compare(&document, Some((when.clone(), text)), window, cx),
+                    None => this.tell("That version can't be read any more", cx),
+                }
+            }
+            side::Event::Leave => this.show_again(window, cx),
+        })
+        .detach();
+        let outline = side.read(cx).outline.clone();
         cx.subscribe_in(&outline, window, |this, _, event, window, cx| match event {
             outline::Event::Go(at) => {
                 let editor = this.editor().clone();
@@ -1312,17 +1361,24 @@ impl Workspace {
             outline::Event::Leave => this.show_again(window, cx),
         })
         .detach();
-        self.outline = Some(outline);
+        self.side = Some(side);
     }
 
-    fn toggle_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.outline_shown {
+    /// What the panel at the right shows, or would if it were there.
+    fn side_view(&self, cx: &App) -> View {
+        self.side
+            .as_ref()
+            .map_or(View::Headings, |s| s.read(cx).view)
+    }
+
+    fn toggle_side(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        if self.outline_shown && self.side_view(cx) == view {
             self.outline_shown = false;
             return self.show_again(window, cx);
         }
-        self.show_outline(window, cx);
-        if let Some(outline) = &self.outline {
-            window.focus(&outline.focus_handle(cx), cx);
+        self.show_side(view, window, cx);
+        if let Some(side) = &self.side {
+            window.focus(&side.focus_handle(cx), cx);
         }
         cx.notify();
     }
@@ -1579,9 +1635,10 @@ impl Workspace {
         }
         let name = to.file_name().unwrap_or_default().to_string_lossy();
         let name = name.into_owned();
+        let keeping = cx.global::<settings::Settings>().keep_versions;
         let work = cx
             .background_executor()
-            .spawn(async move { moved.rewrite(&open) });
+            .spawn(async move { moved.rewrite(&open, keeping) });
         cx.spawn(async move |this, cx| {
             let (closed, wrong) = work.await;
             let _ = this.update(cx, |this, cx| match (count + closed, wrong) {
@@ -2783,7 +2840,11 @@ impl Workspace {
             FullScreen => self.full_screen(window, cx),
             Present => self.present(window, cx),
             GoTo => self.go_to(window, cx),
-            Headings => self.toggle_outline(window, cx),
+            Headings | Backlinks | Tags | Versions => {
+                if let Some(view) = View::of(command) {
+                    self.toggle_side(view, window, cx)
+                }
+            }
             NextHeading | PreviousHeading => {
                 let editor = self.editor().clone();
                 let forward = command == NextHeading;
@@ -3051,8 +3112,14 @@ impl Workspace {
             .into_any_element()
     }
 
-    fn compare(&mut self, of: &Entity<Document>, window: &mut Window, cx: &mut Context<Self>) {
-        let compare = cx.new(|cx| Compare::new(of.clone(), cx));
+    fn compare(
+        &mut self,
+        of: &Entity<Document>,
+        earlier: Option<(String, String)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let compare = cx.new(|cx| Compare::new(of.clone(), earlier, cx));
         cx.subscribe_in(
             &compare,
             window,
@@ -3093,7 +3160,7 @@ impl Workspace {
         let said = format!("{name} was changed by another program, and here too.");
         let (this, both) = (cx.entity(), document.clone());
         let show = crate::controls::button("Show what changed", true, cx, move |window, cx| {
-            this.update(cx, |this, cx| this.compare(&both, window, cx))
+            this.update(cx, |this, cx| this.compare(&both, None, window, cx))
         });
         aloud(div().id("conflict"), said.clone())
             .flex_none()
@@ -3309,7 +3376,10 @@ impl Workspace {
         let files = self.files_shown && !self.search_shown;
         match left != cx.global::<settings::Settings>().swap_panels {
             true => self.top_button("files", icon, files, Command::Files, cx),
-            false => self.top_button("headings", icon, self.outline_shown, Command::Headings, cx),
+            false => {
+                let command = self.side_view(cx).command();
+                self.top_button("headings", icon, self.outline_shown, command, cx)
+            }
         }
     }
 
@@ -3548,7 +3618,7 @@ impl Render for Workspace {
             false => self.files_width,
         };
         let files = files.map(|f| panel(usize::MAX, width, f));
-        let outline = self.outline.as_ref().filter(|_| self.outline_shown);
+        let outline = self.side.as_ref().filter(|_| self.outline_shown);
         let outline = outline.map(|o| panel(usize::MAX - 1, self.outline_width, o.clone().into()));
         let mut sides = [(files, Sizing::Files), (outline, Sizing::Outline)];
         if cx.global::<settings::Settings>().swap_panels {

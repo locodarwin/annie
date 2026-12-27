@@ -70,6 +70,9 @@
 # Links are changed in all of the folder when a file gets another name or place in Files.
 # follow-links = true
 
+# What a file had in it at each save is kept on this computer, to look at and to bring back.
+# keep-versions = true
+
 # Where pasted and dropped pictures go: a folder beside the document, such as "pictures".
 # Without one they go right beside it.
 # pictures = ""

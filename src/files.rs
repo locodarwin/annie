@@ -229,7 +229,7 @@ pub fn is_text(path: &Path) -> bool {
 }
 
 /// For an order where 10 comes after 9, and case makes no difference.
-fn natural(name: &str) -> Vec<(u64, String)> {
+pub fn natural(name: &str) -> Vec<(u64, String)> {
     let mut parts = vec![(0u64, String::new())];
     for c in name.to_lowercase().chars() {
         let last = parts.last_mut().expect("there is one from the start");

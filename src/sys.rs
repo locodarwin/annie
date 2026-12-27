@@ -94,6 +94,11 @@ pub fn now() -> Time {
 }
 
 /// The country that the system is set to, in two letters, or nothing.
+/// A moment by the clock here, from its seconds since 1970.
+pub fn local(seconds: u64) -> Time {
+    system::local(seconds as i64)
+}
+
 pub fn region() -> String {
     let name = system::locale();
     let name = name.split(['.', '@']).next().unwrap_or("");
@@ -169,12 +174,16 @@ mod system {
     }
 
     pub fn now() -> Time {
-        // SAFETY: both only write to what they are given, which is as the C library has it
-        // on 64-bit Linux, the only one annie is built for.
+        // SAFETY: with nothing to write to, it only gives the time.
+        local(unsafe { time(std::ptr::null_mut()) })
+    }
+
+    pub fn local(seconds: i64) -> Time {
+        // SAFETY: it only writes to what it is given, which is as the C library has it on
+        // 64-bit Linux, the only one annie is built for. Zeros are fine for all of it.
         let tm = unsafe {
             let mut tm: Tm = std::mem::zeroed();
-            let now = time(std::ptr::null_mut());
-            localtime_r(&now, &mut tm);
+            localtime_r(&seconds, &mut tm);
             tm
         };
         Time {
@@ -298,6 +307,11 @@ mod system {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn GetLocalTime(to: *mut SystemTime);
+        fn SystemTimeToTzSpecificLocalTime(
+            zone: *const c_void,
+            from: *const SystemTime,
+            to: *mut SystemTime,
+        ) -> i32;
         fn GetUserDefaultLocaleName(name: *mut u16, length: i32) -> i32;
         fn CreateNamedPipeW(
             name: *const u16,
@@ -381,10 +395,7 @@ mod system {
         }
     }
 
-    pub fn now() -> Time {
-        let mut t = SystemTime::default();
-        // SAFETY: it only writes to what it is given.
-        unsafe { GetLocalTime(&mut t) };
+    fn time(t: &SystemTime) -> Time {
         Time {
             year: t.year as i32,
             month: t.month as u32,
@@ -393,6 +404,31 @@ mod system {
             minute: t.minute as u32,
             second: t.second as u32,
         }
+    }
+
+    pub fn now() -> Time {
+        let mut t = SystemTime::default();
+        // SAFETY: it only writes to what it is given.
+        unsafe { GetLocalTime(&mut t) };
+        time(&t)
+    }
+
+    pub fn local(seconds: i64) -> Time {
+        let (year, month, day) = crate::diagram::date(seconds.div_euclid(86_400));
+        let within = seconds.rem_euclid(86_400);
+        let there = SystemTime {
+            year: year as u16,
+            month: month as u16,
+            day: day as u16,
+            hour: (within / 3600) as u16,
+            minute: (within / 60 % 60) as u16,
+            second: (within % 60) as u16,
+            ..SystemTime::default()
+        };
+        let mut here = SystemTime::default();
+        // SAFETY: it reads the one and writes the other. No zone is the one that is set.
+        let done = unsafe { SystemTimeToTzSpecificLocalTime(null(), &there, &mut here) };
+        time(if done == 0 { &there } else { &here })
     }
 
     pub fn trash(path: &Path) -> io::Result<()> {

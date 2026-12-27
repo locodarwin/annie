@@ -333,6 +333,12 @@ impl Preferences {
                         settings.checks,
                     ),
                     turned(
+                        "keep-versions",
+                        "Keep earlier versions",
+                        "One for each save, on this computer only.",
+                        settings.keep_versions,
+                    ),
+                    turned(
                         "follow-links",
                         "Links follow what is moved",
                         "When a file gets another name or place in Files.",

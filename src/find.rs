@@ -367,6 +367,7 @@ pub fn button(
     let (hover, muted, accent, text) = (theme.hover, theme.muted, theme.accent, theme.text);
     let name = match id {
         "regex" => "Regular expression",
+        "replacing" => "Replace too",
         "previous" => "Previous match",
         "next" => "Next match",
         "close" => "Close",
