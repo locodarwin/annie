@@ -91,6 +91,16 @@ pub enum Step {
     Close,
 }
 
+impl Step {
+    pub fn spots(&self) -> Vec<Spot> {
+        match *self {
+            Step::Move(a) | Step::Line(a) => vec![a],
+            Step::Curve(a, b, c) => vec![a, b, c],
+            Step::Close => Vec::new(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stroke {
     pub ink: Ink,

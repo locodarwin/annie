@@ -9,14 +9,18 @@ use std::rc::Rc;
 use crate::diagram::{Drawing, Measure};
 use crate::md::Align;
 
+mod from_adoc;
 mod from_docx;
 mod from_epub;
 mod from_html;
 mod from_md;
 mod from_odt;
+mod from_org;
+mod from_rst;
 mod from_rtf;
 mod from_text;
 mod from_wiki;
+mod light;
 mod media;
 mod to_docx;
 mod to_epub;
@@ -24,14 +28,18 @@ mod to_html;
 mod to_md;
 mod to_odt;
 mod to_pages;
+mod to_png;
 mod to_rtf;
 mod to_text;
 
+pub use from_adoc::read as from_adoc;
 pub use from_docx::read as from_docx;
 pub use from_epub::read as from_epub;
 pub use from_html::page as from_html;
 pub use from_md::read as from_md;
 pub use from_odt::read as from_odt;
+pub use from_org::read as from_org;
+pub use from_rst::read as from_rst;
 pub use from_rtf::read as from_rtf;
 pub use from_text::{csv as from_csv, plain as from_text, sheet as from_sheet};
 pub use from_wiki::{Wiki, read as from_wiki};
@@ -44,6 +52,7 @@ pub use to_html::{Wish, write as to_html};
 pub use to_md::write as to_md;
 pub use to_odt::write as to_odt;
 pub use to_pages::{Setting, write as to_pages};
+pub use to_png::write as to_png;
 pub use to_rtf::write as to_rtf;
 pub use to_text::write as to_text;
 
@@ -719,7 +728,7 @@ mod tests {
                     ""
                 };
                 let kind = format!("{before}{plain}{}", format.ending());
-                let made = job.make(&text, Some(&path), &[]);
+                let made = job.make(&text, Some(&path), &[]).unwrap();
                 std::fs::write(path.with_extension(kind), made).unwrap();
             }
         }

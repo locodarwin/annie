@@ -70,6 +70,7 @@ commands! {
         ExportEpub "export-epub" "Export as EPUB…" []
         ExportHtml "export-html" "Export as HTML…" []
         ExportPlain "export-plain-html" "Export as HTML without styles…" []
+        ExportPng "export-picture" "Export as a picture…" []
         ExportText "export-text" "Export as plain text…" []
     }
     Edit {

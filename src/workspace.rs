@@ -20,7 +20,7 @@ use crate::commands::{self, Command, Run};
 use crate::compare::{self, Compare};
 use crate::document::{self, Document, Told};
 use crate::editor::{Editor, Event};
-use crate::export::{self, Exporter, Format, Job};
+use crate::export::{self, Exporter, Format, Job, Which};
 use crate::files::{self, Files, Ghost};
 use crate::find;
 use crate::menu::{self, Items, Menu};
@@ -1893,7 +1893,13 @@ impl Workspace {
             }));
             items.push(None);
         }
-        let copies = all(&[CopyFormatted, CopyText, CopyMarkdown]);
+        let mut copies = all(&[CopyFormatted, CopyText, CopyMarkdown]);
+        copies.extend([
+            None,
+            menu::item("Save as a picture…", |window, cx| {
+                window.dispatch_action(Box::new(Run(ExportPng)), cx)
+            }),
+        ]);
         if reading {
             items.extend(all(&[Copy]));
             items.push(menu::sub("Copy as", copies));
@@ -2101,11 +2107,13 @@ impl Workspace {
         let folder = self.folder(cx);
         let folder = folder.file_name().map(|n| n.to_string_lossy().into_owned());
         let format = self.format;
-        let exporter = cx.new(|cx| Exporter::new(format, name, folder.map(Into::into), cx));
+        let chosen = !self.editor().read(cx).selection.is_empty();
+        let folder = folder.map(Into::into);
+        let exporter = cx.new(|cx| Exporter::new(format, name, folder, chosen, cx));
         cx.subscribe_in(&exporter, window, |this, _, event, window, cx| {
             match event {
                 export::Event::Set(key, value) => return this.set(key, value, cx),
-                export::Event::Make(format, whole) => this.export(*format, *whole, window, cx),
+                export::Event::Make(format, which) => this.export(*format, *which, window, cx),
                 export::Event::Closed => {}
             }
             this.exporter = None;
@@ -2151,8 +2159,8 @@ impl Workspace {
         }
         let owner = crate::print::front();
         let made = crate::sys::aside(move || {
-            let plain = String::from_utf8(job.make(&text, path.as_deref(), &[]));
-            let plain = plain.unwrap_or_default();
+            let plain = job.make(&text, path.as_deref(), &[]).unwrap_or_default();
+            let plain = String::from_utf8(plain).unwrap_or_default();
             if command == Command::CopyText {
                 return (plain, String::new(), Ok(()));
             }
@@ -2210,14 +2218,26 @@ impl Workspace {
     }
 
     /// Asks where to, and makes a file of the document, or of every one in the folder.
-    fn export(&mut self, format: Format, whole: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn export(
+        &mut self,
+        format: Format,
+        which: Which,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.format = format;
         let job = self.job(format, cx);
-        if whole {
+        if which == Which::Folder {
             return self.export_folder(job, window, cx);
         }
+        let chosen = self.editor().read(cx).selection.range();
         let document = self.document(cx).read(cx);
-        let (path, text) = (document.path.clone(), document.buffer.text().to_owned());
+        let text = document.buffer.text();
+        let text = match which {
+            Which::Selection => text[chosen].to_owned(),
+            _ => text.to_owned(),
+        };
+        let path = document.path.clone();
         let name = Path::new(&document.name()).with_extension(format.ending());
         let folder = path.as_deref().and_then(Path::parent).map(Path::to_owned);
         let folder = folder.unwrap_or_else(|| self.folder(cx));
@@ -2239,7 +2259,7 @@ impl Workspace {
             let _ = this.update(cx, |this, cx| this.tell("Exporting…", cx));
             let place = to.clone();
             let making = cx.background_spawn(async move {
-                crate::file::write(&place, &job.make(&text, path.as_deref(), &[]))
+                crate::file::write(&place, &job.make(&text, path.as_deref(), &[])?)
             });
             let done = making.await;
             let said = done.map_or_else(|e| e, |()| format!("Exported to {}", short_path(&to)));
@@ -2713,6 +2733,7 @@ impl Workspace {
             short(ExportRtf, "Rich text…"),
             short(ExportEpub, "EPUB…"),
             short(ExportHtml, "HTML…"),
+            short(ExportPng, "Picture…"),
             short(ExportText, "Plain text…"),
             None,
             short(Export, "More choices…"),
@@ -2874,9 +2895,15 @@ impl Workspace {
             Print => self.print(cx),
             CopyFormatted | CopyText | CopyMarkdown => self.copy_as(command, cx),
             ExportPdf | ExportDocx | ExportOdt | ExportRtf | ExportEpub | ExportHtml
-            | ExportPlain | ExportText => {
+            | ExportPlain | ExportPng | ExportText => {
                 if let Some(format) = Format::of(command) {
-                    self.export(format, false, window, cx);
+                    // A picture is most often of something in the page.
+                    let chosen = !self.editor().read(cx).selection.is_empty();
+                    let which = match format == Format::Png && chosen {
+                        true => Which::Selection,
+                        false => Which::Document,
+                    };
+                    self.export(format, which, window, cx);
                 }
             }
             SaveAll => {

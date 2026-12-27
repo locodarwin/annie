@@ -43,7 +43,7 @@ mod system {
         path: Option<&Path>,
         _: isize,
     ) -> Result<bool, String> {
-        let data = job.make(text, path, &[]);
+        let data = job.make(text, path, &[])?;
         let place = std::env::temp_dir().join(format!("annie-print-{}.pdf", std::process::id()));
         let mut options = std::fs::File::options();
         let file = options

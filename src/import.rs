@@ -19,6 +19,9 @@ pub enum Kind {
     Html,
     Table,
     Wiki(Wiki),
+    Adoc,
+    Org,
+    Rst,
     Text,
 }
 
@@ -34,6 +37,9 @@ impl Kind {
             "csv" | "tsv" | "tab" => Kind::Table,
             "wiki" | "mediawiki" | "mw" | "wikitext" => Kind::Wiki(Wiki::Media),
             "dokuwiki" | "doku" => Kind::Wiki(Wiki::Doku),
+            "adoc" | "asciidoc" | "asc" => Kind::Adoc,
+            "org" => Kind::Org,
+            "rst" | "rest" => Kind::Rst,
             "txt" | "text" => Kind::Text,
             _ => return None,
         })
@@ -63,6 +69,9 @@ pub fn file(from: &Path, pictures: &str) -> Result<PathBuf, String> {
         Kind::Html => Some(web(&text(), from.parent())),
         Kind::Table => Some(convert::from_csv(&text())),
         Kind::Wiki(wiki) => Some(convert::from_wiki(&text(), wiki)),
+        Kind::Adoc => Some(convert::from_adoc(&text())),
+        Kind::Org => Some(convert::from_org(&text())),
+        Kind::Rst => Some(convert::from_rst(&text())),
         Kind::Text => Some(convert::from_text(&text())),
     };
     let mut doc = doc.ok_or(format!("{name} is damaged, or not what its ending says"))?;
@@ -367,6 +376,27 @@ mod tests {
         };
         for path in all.split(',').map(PathBuf::from) {
             println!("{path:?}: {:?}", file(&path, "pictures"));
+        }
+    }
+
+    /// Imports every file of a folder, to look at what comes out:
+    /// `ANNIE_IMPORT=folder cargo test every_file`.
+    #[test]
+    fn every_file_of_a_folder() {
+        let Ok(folder) = std::env::var("ANNIE_IMPORT") else {
+            return;
+        };
+        for entry in std::fs::read_dir(folder).unwrap().flatten() {
+            let path = entry.path();
+            if super::Kind::of(&path).is_none() {
+                continue;
+            }
+            let begun = std::time::Instant::now();
+            let made = super::file(&path, "pictures");
+            let took = begun.elapsed().as_millis();
+            if took > 200 || made.is_err() {
+                println!("{} {took} ms {made:?}", path.display());
+            }
         }
     }
 }

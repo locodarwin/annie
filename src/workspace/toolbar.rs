@@ -70,7 +70,12 @@ const SHOWN: [(Command, &str); 4] = [
 struct Tip(SharedString, SharedString);
 
 impl Render for Tip {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // It would be over the menu that the button opens.
+        let root = window.root::<Workspace>().flatten();
+        if root.is_some_and(|w| w.read(cx).menu.is_some()) {
+            return div();
+        }
         let theme = cx.global::<Theme>();
         div().pt(ui(16.)).child(
             div()

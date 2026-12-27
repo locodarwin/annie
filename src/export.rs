@@ -12,7 +12,7 @@ use crate::{file, files, font};
 
 mod window;
 
-pub use window::{Event, Exporter};
+pub use window::{Event, Exporter, Which};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Format {
@@ -23,11 +23,12 @@ pub enum Format {
     Epub,
     Html,
     Plain,
+    Png,
     Text,
 }
 
 impl Format {
-    pub const ALL: [Format; 8] = [
+    pub const ALL: [Format; 9] = [
         Format::Pdf,
         Format::Docx,
         Format::Odt,
@@ -35,6 +36,7 @@ impl Format {
         Format::Epub,
         Format::Html,
         Format::Plain,
+        Format::Png,
         Format::Text,
     ];
 
@@ -47,6 +49,7 @@ impl Format {
             Format::Epub => "EPUB",
             Format::Html => "HTML",
             Format::Plain => "Bare HTML",
+            Format::Png => "Picture",
             Format::Text => "Plain text",
         }
     }
@@ -60,6 +63,7 @@ impl Format {
             Format::Epub => "A book for reading devices, with a part for every large heading.",
             Format::Html => "One file for a browser, with its pictures, fonts and colors in it.",
             Format::Plain => "Only the bare tags, to put in a page of your own.",
+            Format::Png => "One tall picture of the page, as a PNG, to show anywhere.",
             Format::Text => "Only the words.",
         }
     }
@@ -72,6 +76,7 @@ impl Format {
             Format::Rtf => "rtf",
             Format::Epub => "epub",
             Format::Html | Format::Plain => "html",
+            Format::Png => "png",
             Format::Text => "txt",
         }
     }
@@ -85,6 +90,7 @@ impl Format {
             Command::ExportEpub => Format::Epub,
             Command::ExportHtml => Format::Html,
             Command::ExportPlain => Format::Plain,
+            Command::ExportPng => Format::Png,
             Command::ExportText => Format::Text,
             _ => return None,
         })
@@ -281,16 +287,21 @@ impl Job {
 
     /// The file for a text. `path` is where the text is from, for its pictures; links to
     /// the documents in `along` lead to what those become.
-    pub fn make(&self, text: &str, path: Option<&Path>, along: &[PathBuf]) -> Vec<u8> {
+    pub fn make(
+        &self,
+        text: &str,
+        path: Option<&Path>,
+        along: &[PathBuf],
+    ) -> Result<Vec<u8>, String> {
         if self.format == Format::Plain {
-            return crate::html::plain(text).into_bytes();
+            return Ok(crate::html::plain(text).into_bytes());
         }
         self.read(text, path, along, |doc, decode, link| {
             self.write(doc, decode, link)
         })
     }
 
-    fn write(&self, doc: &Doc, decode: Decode, link: Link) -> Vec<u8> {
+    fn write(&self, doc: &Doc, decode: Decode, link: Link) -> Result<Vec<u8>, String> {
         let paper = self.theme("paper");
         let office = Office {
             paper: self.sheet.size(),
@@ -298,7 +309,7 @@ impl Job {
             decode,
             link,
         };
-        match self.format {
+        Ok(match self.format {
             Format::Pdf => {
                 let print = self.pages(doc, office.paper, decode, link);
                 let field = |name: &str| {
@@ -320,6 +331,24 @@ impl Job {
             Format::Odt => convert::to_odt(doc, &office),
             Format::Rtf => convert::to_rtf(doc, &office),
             Format::Epub => convert::to_epub(doc, &paper, decode, link),
+            Format::Png => {
+                let margin = 36.;
+                let setting = Setting {
+                    paper: Paper {
+                        wide: 540.,
+                        tall: f32::INFINITY,
+                        margin,
+                    },
+                    theme: &self.theme(&self.sheet.html_theme),
+                    decode,
+                    link,
+                    numbers: false,
+                    header: false,
+                    contents: false,
+                };
+                let print = convert::to_pages(doc, &setting);
+                convert::to_png(&print, margin, decode)?
+            }
             Format::Text => convert::to_text(doc).into_bytes(),
             Format::Html | Format::Plain => {
                 let wish = Wish {
@@ -331,7 +360,7 @@ impl Job {
                 };
                 convert::to_html(doc, &wish).into_bytes()
             }
-        }
+        })
     }
 
     /// Makes a file for each document in a folder, with the folders in it as they are.
@@ -353,7 +382,7 @@ impl Job {
                     let made = std::fs::create_dir_all(folder);
                     made.map_err(|e| format!("{} can't be made: {e}", folder.display()))?;
                 }
-                file::write(&place, &self.make(&text, Some(path), &all))
+                file::write(&place, &self.make(&text, Some(path), &all)?)
             });
             wrong.extend(done.err());
         }

@@ -61,7 +61,7 @@ pub fn write(doc: &Doc, wish: &Wish) -> String {
     out
 }
 
-fn css(color: Hsla) -> String {
+pub fn css(color: Hsla) -> String {
     let c = color.to_rgb();
     let part = |v: f32| (v * 255.).round() as u8;
     match color.a >= 0.999 {
@@ -532,7 +532,7 @@ fn tags(style: Style) -> Vec<&'static str> {
 }
 
 /// Steps as an SVG path has them, moved and made larger.
-fn path(steps: &[Step], x: f32, y: f32, size: f32, out: &mut String) {
+pub fn path(steps: &[Step], x: f32, y: f32, size: f32, out: &mut String) {
     let mut put = |letter: char, spots: &[&crate::diagram::Spot]| {
         out.push(letter);
         for (i, spot) in spots.iter().enumerate() {

@@ -151,9 +151,10 @@ pub fn pixels(image: &gpui::RenderImage) -> Option<(u32, u32, Vec<u8>)> {
     Some((size.width.0 as u32, size.height.0 as u32, pixels))
 }
 
-/// Pixels of four bytes each as a PNG file.
+/// Pixels as a PNG file, of four bytes each, or of three if nothing shows through.
 pub fn png(wide: u32, tall: u32, pixels: &[u8]) -> Vec<u8> {
-    let row = wide as usize * 4;
+    let row = pixels.len() / tall.max(1) as usize;
+    let kind = if row == wide as usize * 3 { 2 } else { 6 };
     let mut rows = Vec::with_capacity(pixels.len() + tall as usize);
     let mut above = vec![0; row];
     for line in pixels.chunks_exact(row) {
@@ -172,7 +173,7 @@ pub fn png(wide: u32, tall: u32, pixels: &[u8]) -> Vec<u8> {
     let head = [
         &wide.to_be_bytes()[..],
         &tall.to_be_bytes(),
-        &[8, 6, 0, 0, 0],
+        &[8, kind, 0, 0, 0],
     ]
     .concat();
     part(b"IHDR", &head);

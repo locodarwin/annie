@@ -9,7 +9,7 @@ The first release: a markdown viewer and editor for Windows and Linux, in one fi
 - **Markdown**: CommonMark and GitHub's, with footnotes, callouts, front matter, Mermaid diagrams, wiki links and embedded notes.
 - **Writing**: a toolbar, tables edited in place, a slash menu, suggestions for links and emoji, brackets and quotes that close, lists that keep their numbers in order, smart punctuation if you want it, colors shown beside their codes, folding, focus and typewriter modes, and slides.
 - **Files**: Files and Headings panels, tabs, splits, search and replace across a folder, what links to a file, `#tags`, links that follow a renamed file, sessions, and recovery after a crash.
-- **Export** to PDF, HTML, Word, OpenDocument, RTF, EPUB and plain text, and **import** from most of them.
+- **Export** to PDF, HTML, Word, OpenDocument, RTF, EPUB, plain text and a picture (PNG), of the document or a selection, and **import** from most of them, and from Org, reStructuredText, AsciiDoc, MediaWiki and DokuWiki.
 - **Yours to change**: the size of the text and, apart from it, of menus and panels; themes with an editor for their colors, Omarchy's themes built in, and every key. Vim's keys are there if you turn them on.
 - **Earlier versions**: what a file had in it at each save is kept on your computer, to compare and to bring back. Settings can turn that off.
 - **Private**: no accounts and no telemetry. annie goes online only to look for a new version, if you turn that on in Settings.

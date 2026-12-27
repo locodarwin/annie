@@ -122,7 +122,7 @@ fn merged(block: Block) -> Block {
 }
 
 /// The rows of a file whose cells are parted by a letter, which can be in quotes.
-fn rows(text: &str, sign: char) -> Vec<Vec<String>> {
+pub(super) fn rows(text: &str, sign: char) -> Vec<Vec<String>> {
     let mut out = vec![vec![String::new()]];
     let mut quoted = false;
     let mut letters = text.chars().peekable();

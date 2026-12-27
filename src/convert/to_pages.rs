@@ -335,7 +335,11 @@ impl Layout<'_> {
         let foot = std::mem::take(&mut self.foot);
         if !foot.is_empty() {
             let tall: f32 = foot.iter().map(|f| f.1).sum();
-            let mut y = self.bottom - tall;
+            // Paper that never ends has them right under the text.
+            let mut y = (self.bottom - tall).min(self.y + 30.);
+            if self.bottom.is_finite() {
+                y = self.bottom - tall;
+            }
             let line = [(0., 0.), (120., 0.)].map(|(x, _)| Spot {
                 x: self.set.paper.margin + x,
                 y: y - 7.,

@@ -12,11 +12,19 @@ use crate::settings::Settings;
 use crate::theme::{Theme, ui};
 
 pub enum Event {
-    /// Makes it, of every document in the folder if that is true.
-    Make(Format, bool),
+    Make(Format, Which),
     /// Another value for a setting.
     Set(&'static str, String),
     Closed,
+}
+
+/// What it is made of.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Which {
+    Document,
+    Selection,
+    /// Every document in the folder.
+    Folder,
 }
 
 pub struct Exporter {
@@ -26,7 +34,9 @@ pub struct Exporter {
     name: SharedString,
     /// The folder that can be exported as a whole.
     folder: Option<SharedString>,
-    whole: bool,
+    which: Which,
+    /// There is a selection to choose.
+    chosen: bool,
 }
 
 impl EventEmitter<Event> for Exporter {}
@@ -42,6 +52,7 @@ impl Exporter {
         format: Format,
         name: SharedString,
         folder: Option<SharedString>,
+        chosen: bool,
         cx: &mut Context<Self>,
     ) -> Self {
         Exporter {
@@ -49,7 +60,8 @@ impl Exporter {
             format,
             name,
             folder,
-            whole: false,
+            which: Which::Document,
+            chosen,
         }
     }
 
@@ -58,7 +70,7 @@ impl Exporter {
         let (at, count) = (at.unwrap_or(0), Format::ALL.len());
         match event.keystroke.key.as_str() {
             "escape" => cx.emit(Event::Closed),
-            "enter" => cx.emit(Event::Make(self.format, self.whole)),
+            "enter" => cx.emit(Event::Make(self.format, self.which)),
             "right" | "down" => self.format = Format::ALL[(at + 1) % count],
             "left" | "up" => self.format = Format::ALL[(at + count - 1) % count],
             _ => return,
@@ -103,7 +115,7 @@ impl Exporter {
     fn rows(&self, sheet: &Sheet, cx: &mut Context<Self>) -> Vec<(&'static str, AnyElement)> {
         let mut rows = Vec::new();
         let theme = match self.format {
-            Format::Html => Some(("html-theme", &sheet.html_theme)),
+            Format::Html | Format::Png => Some(("html-theme", &sheet.html_theme)),
             Format::Pdf => Some(("pdf-theme", &sheet.pdf_theme)),
             _ => None,
         };
@@ -152,12 +164,7 @@ impl Exporter {
                     .child(name)
             };
             let switches: Vec<_> = switches.into_iter().map(both).collect();
-            let all = div()
-                .flex()
-                .flex_wrap()
-                .flex_1()
-                .min_w_0()
-                .children(switches);
+            let all = div().flex().flex_wrap().w(ui(460.)).children(switches);
             rows.push(("Pages", all.into_any_element()));
         }
         rows
@@ -180,24 +187,25 @@ impl Render for Exporter {
                 })
             }
         });
-        let which = self.folder.clone().map(|folder| {
-            let labels = [
-                self.name.clone(),
-                format!("Every document in {folder}").into(),
-            ];
+        let mut which = vec![(Which::Document, self.name.clone())];
+        which.extend(
+            self.chosen
+                .then(|| (Which::Selection, "The selection".into())),
+        );
+        if let Some(folder) = &self.folder {
+            let every = format!("Every document in {folder}");
+            which.push((Which::Folder, every.into()));
+        }
+        let which = (which.len() > 1).then(|| {
+            let labels: Vec<SharedString> = which.iter().map(|w| w.1.clone()).collect();
+            let at = which.iter().position(|w| w.0 == self.which).unwrap_or(0);
             let this = this.clone();
-            choices(
-                "which",
-                &labels,
-                self.whole as usize,
-                cx,
-                move |i, _, cx| {
-                    this.update(cx, |this, cx| {
-                        this.whole = i == 1;
-                        cx.notify();
-                    })
-                },
-            )
+            choices("which", &labels, at, cx, move |i, _, cx| {
+                this.update(cx, |this, cx| {
+                    this.which = which[i].0;
+                    cx.notify();
+                })
+            })
             .into_any_element()
         });
         let theme = cx.global::<Theme>();
@@ -242,7 +250,7 @@ impl Render for Exporter {
             .child(
                 div()
                     .id("export")
-                    .w(ui(660.))
+                    .w(ui(730.))
                     .max_w_full()
                     .max_h(most)
                     .overflow_y_scroll()
@@ -286,7 +294,7 @@ impl Render for Exporter {
                             }))
                             .child(button("Export…", true, cx, move |_, cx| {
                                 make.update(cx, |this, cx| {
-                                    cx.emit(Event::Make(this.format, this.whole))
+                                    cx.emit(Event::Make(this.format, this.which))
                                 })
                             })),
                     ),
