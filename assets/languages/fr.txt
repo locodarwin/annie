@@ -296,6 +296,8 @@ Files in {name}
 	Fichiers de {name}
 Files panel
 	Panneau des fichiers
+Filter
+	Filtrer
 Find
 	Rechercher
 Find a command or a key
@@ -308,6 +310,8 @@ Find the one before
 	Rechercher le précédent
 Focus on the paragraph
 	Se concentrer sur le paragraphe
+Fold every folder
+	Replier tous les dossiers
 Fold or unfold everything
 	Tout replier ou déplier
 Fold or unfold what is here
@@ -362,6 +366,8 @@ Go
 	Aller
 Go between a footnote and its text
 	Aller d’une note à son texte et retour
+Go into this folder
+	Entrer dans ce dossier
 Go to a bookmark
 	Aller à un signet
 Go to a heading, or a line by its number
@@ -398,6 +404,8 @@ Headings panel
 	Panneau des titres
 Help
 	Aide
+Hidden files too
+	Aussi les fichiers cachés
 Home
 	Début
 How it is shown: {name}
@@ -482,6 +490,8 @@ Larger
 	Plus grand
 Larger menus and panels
 	Menus et panneaux plus grands
+Last changed first
+	Derniers modifiés d’abord
 Left
 	Gauche
 Legal
@@ -710,6 +720,8 @@ One place was changed by both. Choose which stays there.|{n} places were changed
 	Un endroit a été modifié par les deux. Choisissez ce qui y reste.|{n} endroits ont été modifiés par les deux. Choisissez ce qui y reste.
 One tall picture of the page, as a PNG, to show anywhere.
 	Une grande image de la page, en PNG, à montrer partout.
+Only documents
+	Documents seulement
 Only the bare tags, to put in a page of your own.
 	Les balises seules, à mettre dans une page à vous.
 Only the words.
@@ -756,6 +768,8 @@ Open…
 	Ouvrir…
 Orange
 	Orange
+Order and what shows
+	Tri et affichage
 Outdent
 	Diminuer le retrait
 Over the page, with what is done most to text.
@@ -968,6 +982,16 @@ Settings as a file
 	Réglages en fichier
 Shift
 	Maj
+Show everything
+	Tout afficher
+Show in its folder
+	Afficher dans son dossier
+Show in the file manager
+	Afficher dans le gestionnaire de fichiers
+Show the open file
+	Afficher le fichier ouvert
+Show this file in the Files panel
+	Afficher ce fichier dans le panneau des fichiers
 Show what changed
 	Voir ce qui a changé
 Size of menus and panels
@@ -982,6 +1006,10 @@ Smaller menus and panels
 	Menus et panneaux plus petits
 Smart punctuation
 	Ponctuation typographique
+Sort by kind
+	Trier par type
+Sort by name
+	Trier par nom
 Source
 	Source
 Space
@@ -1046,6 +1074,8 @@ The first change makes a theme of your own, {name}.
 	La première modification crée un thème à vous, {name}.
 The first {count}
 	Les {count} premiers
+The folder above
+	Dossier parent
 The folder for templates can't be made: {e}
 	Impossible de créer le dossier des modèles : {e}
 The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
@@ -1188,6 +1218,8 @@ This file is UTF-8 already
 	Ce fichier est déjà en UTF-8
 This file was {encoding}. Saving it writes UTF-8
 	Ce fichier était en {encoding}. L’enregistrer le met en UTF-8
+This folder can't be read: {error}
+	Impossible de lire ce dossier : {error}
 This is too much to look for at once
 	C’est trop à chercher en une fois
 This needs curl, which isn't installed
@@ -1470,6 +1502,8 @@ you aren't allowed to
 	{name} a changé depuis
 {name} was edited since. Look through the list again.
 	{name} a été modifié depuis. Relisez la liste.
+{name}, go to another folder
+	{name}, aller à un autre dossier
 {name}, line {line}
 	{name}, ligne {line}
 {name}, not saved

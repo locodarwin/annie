@@ -296,6 +296,8 @@ Files in {name}
 	Bestanden in {name}
 Files panel
 	Paneel Bestanden
+Filter
+	Filteren
 Find
 	Zoeken
 Find a command or a key
@@ -308,6 +310,8 @@ Find the one before
 	Vorige zoeken
 Focus on the paragraph
 	Focus op de alinea
+Fold every folder
+	Alle mappen inklappen
 Fold or unfold everything
 	Alles in- of uitklappen
 Fold or unfold what is here
@@ -362,6 +366,8 @@ Go
 	Ga naar
 Go between a footnote and its text
 	Tussen een voetnoot en zijn tekst springen
+Go into this folder
+	Deze map ingaan
 Go to a bookmark
 	Naar een bladwijzer
 Go to a heading, or a line by its number
@@ -398,6 +404,8 @@ Headings panel
 	Paneel Koppen
 Help
 	Hulp
+Hidden files too
+	Ook verborgen bestanden
 Home
 	Home
 How it is shown: {name}
@@ -482,6 +490,8 @@ Larger
 	Groter
 Larger menus and panels
 	Grotere menu's en panelen
+Last changed first
+	Laatst gewijzigd eerst
 Left
 	Links
 Legal
@@ -710,6 +720,8 @@ One place was changed by both. Choose which stays there.|{n} places were changed
 	Eén plek is door beide gewijzigd. Kies wat daar blijft.|{n} plekken zijn door beide gewijzigd. Kies wat daar blijft.
 One tall picture of the page, as a PNG, to show anywhere.
 	Eén hoge afbeelding van de pagina, als PNG, om overal te laten zien.
+Only documents
+	Alleen documenten
 Only the bare tags, to put in a page of your own.
 	Alleen de kale tags, voor in een eigen pagina.
 Only the words.
@@ -756,6 +768,8 @@ Open…
 	Openen…
 Orange
 	Oranje
+Order and what shows
+	Volgorde en weergave
 Outdent
 	Uitspringen
 Over the page, with what is done most to text.
@@ -968,6 +982,16 @@ Settings as a file
 	Instellingen als bestand
 Shift
 	Shift
+Show everything
+	Alles tonen
+Show in its folder
+	In zijn map tonen
+Show in the file manager
+	In bestandsbeheer tonen
+Show the open file
+	Het geopende bestand tonen
+Show this file in the Files panel
+	Dit bestand in het paneel Bestanden tonen
 Show what changed
 	Tonen wat er wijzigde
 Size of menus and panels
@@ -982,6 +1006,10 @@ Smaller menus and panels
 	Kleinere menu's en panelen
 Smart punctuation
 	Slimme leestekens
+Sort by kind
+	Op soort sorteren
+Sort by name
+	Op naam sorteren
 Source
 	Bron
 Space
@@ -1046,6 +1074,8 @@ The first change makes a theme of your own, {name}.
 	De eerste wijziging maakt een eigen thema, {name}.
 The first {count}
 	De eerste {count}
+The folder above
+	Bovenliggende map
 The folder for templates can't be made: {e}
 	De map voor sjablonen kan niet worden gemaakt: {e}
 The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
@@ -1188,6 +1218,8 @@ This file is UTF-8 already
 	Dit bestand is al UTF-8
 This file was {encoding}. Saving it writes UTF-8
 	Dit bestand was {encoding}. Bij opslaan wordt het UTF-8
+This folder can't be read: {error}
+	Deze map kan niet worden gelezen: {error}
 This is too much to look for at once
 	Dit is te veel om ineens te zoeken
 This needs curl, which isn't installed
@@ -1470,6 +1502,8 @@ you aren't allowed to
 	{name} is sindsdien gewijzigd
 {name} was edited since. Look through the list again.
 	{name} is sindsdien bewerkt. Kijk de lijst nog eens na.
+{name}, go to another folder
+	{name}, naar een andere map gaan
 {name}, line {line}
 	{name}, regel {line}
 {name}, not saved

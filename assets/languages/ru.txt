@@ -296,6 +296,8 @@ Files in {name}
 	Файлы в {name}
 Files panel
 	Панель файлов
+Filter
+	Фильтр
 Find
 	Найти
 Find a command or a key
@@ -308,6 +310,8 @@ Find the one before
 	Найти предыдущее
 Focus on the paragraph
 	Сосредоточиться на абзаце
+Fold every folder
+	Свернуть все папки
 Fold or unfold everything
 	Свернуть или развернуть всё
 Fold or unfold what is here
@@ -362,6 +366,8 @@ Go
 	Переход
 Go between a footnote and its text
 	Перейти между сноской и её текстом
+Go into this folder
+	Войти в эту папку
 Go to a bookmark
 	Перейти к закладке
 Go to a heading, or a line by its number
@@ -398,6 +404,8 @@ Headings panel
 	Панель заголовков
 Help
 	Справка
+Hidden files too
+	Также скрытые файлы
 Home
 	Home
 How it is shown: {name}
@@ -482,6 +490,8 @@ Larger
 	Больше
 Larger menus and panels
 	Крупнее меню и панели
+Last changed first
+	Сначала последние изменённые
 Left
 	Влево
 Legal
@@ -710,6 +720,8 @@ One place was changed by both. Choose which stays there.|{n} places were changed
 	{n} место изменили оба. Выберите, что там останется.|{n} места изменили оба. Выберите, что там останется.|{n} мест изменили оба. Выберите, что там останется.
 One tall picture of the page, as a PNG, to show anywhere.
 	Одно высокое изображение страницы в PNG, чтобы показать где угодно.
+Only documents
+	Только документы
 Only the bare tags, to put in a page of your own.
 	Только теги, чтобы вставить в свою страницу.
 Only the words.
@@ -756,6 +768,8 @@ Open…
 	Открыть…
 Orange
 	Оранжевый
+Order and what shows
+	Порядок и показ
 Outdent
 	Уменьшить отступ
 Over the page, with what is done most to text.
@@ -968,6 +982,16 @@ Settings as a file
 	Настройки как файл
 Shift
 	Shift
+Show everything
+	Показать всё
+Show in its folder
+	Показать в его папке
+Show in the file manager
+	Показать в файловом менеджере
+Show the open file
+	Показать открытый файл
+Show this file in the Files panel
+	Показать этот файл на панели файлов
 Show what changed
 	Показать, что изменилось
 Size of menus and panels
@@ -982,6 +1006,10 @@ Smaller menus and panels
 	Мельче меню и панели
 Smart punctuation
 	Типографские знаки
+Sort by kind
+	Сортировать по типу
+Sort by name
+	Сортировать по имени
 Source
 	Исходный текст
 Space
@@ -1046,6 +1074,8 @@ The first change makes a theme of your own, {name}.
 	Первое изменение создаёт собственную тему, {name}.
 The first {count}
 	Первые {count}
+The folder above
+	Папка выше
 The folder for templates can't be made: {e}
 	Не удаётся создать папку для шаблонов: {e}
 The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
@@ -1188,6 +1218,8 @@ This file is UTF-8 already
 	Этот файл уже в UTF-8
 This file was {encoding}. Saving it writes UTF-8
 	Этот файл был в {encoding}. После сохранения он будет в UTF-8
+This folder can't be read: {error}
+	Не удаётся прочитать эту папку: {error}
 This is too much to look for at once
 	Это слишком много, чтобы искать за один раз
 This needs curl, which isn't installed
@@ -1470,6 +1502,8 @@ you aren't allowed to
 	{name} с тех пор изменился
 {name} was edited since. Look through the list again.
 	{name} с тех пор правили. Просмотрите список ещё раз.
+{name}, go to another folder
+	{name}, перейти в другую папку
 {name}, line {line}
 	{name}, строка {line}
 {name}, not saved

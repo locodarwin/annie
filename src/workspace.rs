@@ -51,6 +51,7 @@ mod side;
 mod toolbar;
 
 use side::{Side, View};
+pub use toolbar::{says, tipped};
 
 struct Tab {
     editor: Entity<Editor>,
@@ -334,15 +335,22 @@ impl Workspace {
         if let (Some(files), Some(path)) = (&self.files, document.path.clone()) {
             files.update(cx, |files, cx| files.show(&path, cx));
         }
+        self.around(cx);
+        let editor = self.editor().clone();
+        if let Some(find) = &self.find {
+            find.update(cx, |find, cx| find.turn_to(&editor, window, cx));
+        }
+        cx.notify();
+    }
+
+    /// Tells the others which folder is the one that links and tags are looked for in.
+    fn around(&mut self, cx: &mut Context<Self>) {
         let editor = self.editor().clone();
         let root = self.files.as_ref().map(|f| f.read(cx).folder.clone());
         editor.update(cx, |editor, _| editor.root = root);
         if let Some(side) = self.side.clone().filter(|_| self.outline_shown) {
             let folder = self.notes_folder(cx);
             side.update(cx, |side, cx| side.turn_to(&editor, folder, cx));
-        }
-        if let Some(find) = &self.find {
-            find.update(cx, |find, cx| find.turn_to(&editor, window, cx));
         }
         cx.notify();
     }
@@ -1232,7 +1240,7 @@ impl Workspace {
     fn set_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         self.files_shown = true;
         if let Some(files) = &self.files {
-            return files.update(cx, |files, cx| files.set_folder(folder, cx));
+            return files.update(cx, |files, cx| files.enter(folder, cx));
         }
         let files = cx.new(|cx| Files::new(folder, cx));
         cx.subscribe_in(&files, window, |this, _, event, window, cx| {
@@ -1288,13 +1296,27 @@ impl Workspace {
                 Tell(what) => this.tell(what.clone(), cx),
                 Menu(at, items) => this.show_menu(*at, items, window, cx),
                 Leave => this.show_again(window, cx),
+                Went => this.around(cx),
+                Find => this.show_file(cx),
+                Set(key, value) => this.set(key, value, cx),
             }
         })
         .detach();
         self.files = Some(files);
     }
 
+    /// Shows the file in front in the Files panel, also if another folder is there.
+    fn show_file(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.document(cx).read(cx).path.clone() else {
+            return self.tell(say!("This document isn't a file yet."), cx);
+        };
+        if let Some(files) = &self.files {
+            files.update(cx, |files, cx| files.reveal(&path, cx));
+        }
+    }
+
     fn open_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        state::opened_folder(&folder);
         self.set_folder(folder, window, cx);
         if !self.pane().tabs.is_empty() {
             self.shown(window, cx);
@@ -3000,6 +3022,12 @@ impl Workspace {
             }
             OnlyPane => self.only_pane(window, cx),
             Files => self.toggle_files(window, cx),
+            ShowFile => {
+                if !self.files_shown || self.search_shown {
+                    self.toggle_files(window, cx);
+                }
+                self.show_file(cx);
+            }
             Autosave => {
                 let on = !cx.global::<settings::Settings>().autosave;
                 self.tell(
@@ -3645,7 +3673,7 @@ impl Workspace {
 }
 
 /// A path, from the home folder if it is in there.
-fn short_path(path: &Path) -> String {
+pub fn short_path(path: &Path) -> String {
     let home = std::env::home_dir();
     match home.and_then(|home| path.strip_prefix(home).ok().map(Path::to_owned)) {
         Some(rest) if rest.as_os_str().is_empty() => "~".into(),
@@ -3655,7 +3683,7 @@ fn short_path(path: &Path) -> String {
 }
 
 /// The end of a path that is long, from a folder's name on.
-fn brief(path: &str) -> String {
+pub fn brief(path: &str) -> String {
     const MOST: usize = 30;
     let from = path.char_indices().rev().nth(MOST).map_or(0, |(i, _)| i);
     if from == 0 {

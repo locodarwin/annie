@@ -155,6 +155,7 @@ commands! {
         Reading "reading" "Reading" ["alt-4"]
         NextMode "next-mode" "Next way of showing the document" ["ctrl-e"]
         Files "files" "Files panel" ["ctrl-shift-e"]
+        ShowFile "show-file" "Show this file in the Files panel" ["alt-shift-f"]
         Headings "headings" "Headings panel" ["ctrl-shift-h"]
         Backlinks "backlinks" "Links to this file" ["alt-shift-l"]
         Tags "tags" "Tags in the folder" ["alt-shift-t"]

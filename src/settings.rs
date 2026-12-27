@@ -8,6 +8,7 @@ use gpui::{App, Global, KeyBinding, Keystroke, WindowAppearance};
 use crate::commands::{self, ALL, Command, Info, Run};
 use crate::export::Sheet;
 use crate::file;
+use crate::files;
 use crate::lang::{self, say};
 use crate::state;
 use crate::theme::{self, Theme, Type};
@@ -45,6 +46,8 @@ pub struct Settings {
     pub restore: bool,
     /// The Files panel is at the right, and Headings at the left.
     pub swap_panels: bool,
+    /// What the Files panel shows, and in which order.
+    pub files: files::Look,
     /// A small map of the document along the scroll bar.
     pub map: bool,
     /// The bar under the title.
@@ -98,6 +101,7 @@ impl Default for Settings {
             wrap: true,
             restore: true,
             swap_panels: false,
+            files: files::Look::default(),
             map: false,
             toolbar: true,
             selection_bar: true,
@@ -268,6 +272,19 @@ impl Settings {
             "wrap" => self.wrap = yes()?,
             "restore" => self.restore = yes()?,
             "swap-panels" => self.swap_panels = yes()?,
+            "files-order" => {
+                self.files.order = match value {
+                    "name" => files::Order::Name,
+                    "changed" => files::Order::Changed,
+                    "kind" => files::Order::Kind,
+                    _ => {
+                        let names = "name, changed, kind";
+                        return Err(say!("{key} is one of {names}", key, names));
+                    }
+                }
+            }
+            "files-documents" => self.files.documents = yes()?,
+            "files-hidden" => self.files.hidden = yes()?,
             "map" => self.map = yes()?,
             "toolbar" => self.toolbar = yes()?,
             "selection-bar" => self.selection_bar = yes()?,

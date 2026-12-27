@@ -8,7 +8,7 @@ The first release: a markdown viewer and editor for Windows and Linux, in one fi
 - **Your file stays yours**: annie keeps no other copy of the text, and what you don't touch stays the same to the byte.
 - **Markdown**: CommonMark and GitHub's, with footnotes, callouts, front matter, Mermaid diagrams, wiki links and embedded notes.
 - **Writing**: a toolbar, tables edited in place, a slash menu, suggestions for links and emoji, brackets and quotes that close, lists that keep their numbers in order, smart punctuation if you want it, colors shown beside their codes, folding, focus and typewriter modes, and slides.
-- **Files**: Files and Headings panels, tabs, splits, search and replace across a folder, what links to a file, `#tags`, links that follow a renamed file, sessions, and recovery after a crash.
+- **Files**: a Files panel with back, forward and up, recent folders, a filter that finds what is in the folders below, and a choice of order; a Headings panel, tabs, splits, search and replace across a folder, what links to a file, `#tags`, links that follow a renamed file, sessions, and recovery after a crash.
 - **Export** to PDF, HTML, Word, OpenDocument, RTF, EPUB, plain text and a picture (PNG), of the document or a selection, and **import** from most of them, and from Org, reStructuredText, AsciiDoc, MediaWiki and DokuWiki.
 - **Yours to change**: the size of the text and, apart from it, of menus and panels; themes with an editor for their colors, Omarchy's themes built in, and every key. Vim's keys are there if you turn them on.
 - **In nine languages**: English, German, Spanish, French, Dutch, Norwegian, Swedish, Ukrainian and Russian. annie speaks the system's, or the one you choose in Settings.

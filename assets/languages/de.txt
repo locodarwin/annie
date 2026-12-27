@@ -296,6 +296,8 @@ Files in {name}
 	Dateien in {name}
 Files panel
 	Dateien-Leiste
+Filter
+	Filtern
 Find
 	Suchen
 Find a command or a key
@@ -308,6 +310,8 @@ Find the one before
 	Rückwärts suchen
 Focus on the paragraph
 	Auf den Absatz konzentrieren
+Fold every folder
+	Alle Ordner einklappen
 Fold or unfold everything
 	Alles ein- oder ausklappen
 Fold or unfold what is here
@@ -362,6 +366,8 @@ Go
 	Gehen
 Go between a footnote and its text
 	Zwischen Fußnote und ihrem Text wechseln
+Go into this folder
+	In diesen Ordner gehen
 Go to a bookmark
 	Zu einem Lesezeichen gehen
 Go to a heading, or a line by its number
@@ -398,6 +404,8 @@ Headings panel
 	Überschriften-Leiste
 Help
 	Hilfe
+Hidden files too
+	Auch versteckte Dateien
 Home
 	Pos1
 How it is shown: {name}
@@ -482,6 +490,8 @@ Larger
 	Größer
 Larger menus and panels
 	Menüs und Leisten größer
+Last changed first
+	Zuletzt geändert zuerst
 Left
 	Links
 Legal
@@ -710,6 +720,8 @@ One place was changed by both. Choose which stays there.|{n} places were changed
 	Eine Stelle wurde von beiden geändert. Wähle, was dort bleibt.|{n} Stellen wurden von beiden geändert. Wähle, was dort bleibt.
 One tall picture of the page, as a PNG, to show anywhere.
 	Ein hohes Bild der Seite als PNG, überall vorzeigbar.
+Only documents
+	Nur Dokumente
 Only the bare tags, to put in a page of your own.
 	Nur die reinen Tags, für eine eigene Seite.
 Only the words.
@@ -756,6 +768,8 @@ Open…
 	Öffnen…
 Orange
 	Orange
+Order and what shows
+	Sortierung und Anzeige
 Outdent
 	Ausrücken
 Over the page, with what is done most to text.
@@ -968,6 +982,16 @@ Settings as a file
 	Einstellungen als Datei
 Shift
 	Umschalt
+Show everything
+	Alles zeigen
+Show in its folder
+	Im Ordner zeigen
+Show in the file manager
+	In der Dateiverwaltung zeigen
+Show the open file
+	Geöffnete Datei zeigen
+Show this file in the Files panel
+	Diese Datei in der Dateien-Leiste zeigen
 Show what changed
 	Änderungen zeigen
 Size of menus and panels
@@ -982,6 +1006,10 @@ Smaller menus and panels
 	Menüs und Leisten kleiner
 Smart punctuation
 	Typografische Zeichen
+Sort by kind
+	Nach Art sortieren
+Sort by name
+	Nach Namen sortieren
 Source
 	Quelltext
 Space
@@ -1046,6 +1074,8 @@ The first change makes a theme of your own, {name}.
 	Mit der ersten Änderung entsteht ein eigenes Design, {name}.
 The first {count}
 	Die ersten {count}
+The folder above
+	Übergeordneter Ordner
 The folder for templates can't be made: {e}
 	Der Ordner für Vorlagen kann nicht angelegt werden: {e}
 The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
@@ -1188,6 +1218,8 @@ This file is UTF-8 already
 	Diese Datei ist schon UTF-8
 This file was {encoding}. Saving it writes UTF-8
 	Diese Datei war {encoding}. Beim Speichern wird sie UTF-8
+This folder can't be read: {error}
+	Dieser Ordner kann nicht gelesen werden: {error}
 This is too much to look for at once
 	Das ist zu viel für eine Suche
 This needs curl, which isn't installed
@@ -1470,6 +1502,8 @@ you aren't allowed to
 	{name} wurde seitdem geändert
 {name} was edited since. Look through the list again.
 	{name} wurde seitdem bearbeitet. Sieh die Liste noch einmal durch.
+{name}, go to another folder
+	{name}, zu einem anderen Ordner gehen
 {name}, line {line}
 	{name}, Zeile {line}
 {name}, not saved

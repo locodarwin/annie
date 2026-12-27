@@ -296,6 +296,8 @@ Files in {name}
 	Filer i {name}
 Files panel
 	Filpanelen
+Filter
+	Filtrera
 Find
 	Sök
 Find a command or a key
@@ -308,6 +310,8 @@ Find the one before
 	Sök föregående
 Focus on the paragraph
 	Fokus på stycket
+Fold every folder
+	Fäll ihop alla mappar
 Fold or unfold everything
 	Fäll ihop eller ut allt
 Fold or unfold what is here
@@ -362,6 +366,8 @@ Go
 	Gå
 Go between a footnote and its text
 	Gå mellan en fotnot och dess text
+Go into this folder
+	Gå in i den här mappen
 Go to a bookmark
 	Gå till ett bokmärke
 Go to a heading, or a line by its number
@@ -398,6 +404,8 @@ Headings panel
 	Rubrikpanelen
 Help
 	Hjälp
+Hidden files too
+	Även dolda filer
 Home
 	Home
 How it is shown: {name}
@@ -482,6 +490,8 @@ Larger
 	Större
 Larger menus and panels
 	Större menyer och paneler
+Last changed first
+	Senast ändrade först
 Left
 	Vänster
 Legal
@@ -710,6 +720,8 @@ One place was changed by both. Choose which stays there.|{n} places were changed
 	Ett ställe ändrades av båda. Välj vad som ska stå där.|{n} ställen ändrades av båda. Välj vad som ska stå där.
 One tall picture of the page, as a PNG, to show anywhere.
 	En hög bild av sidan, som PNG, att visa var som helst.
+Only documents
+	Bara dokument
 Only the bare tags, to put in a page of your own.
 	Bara taggarna, att lägga på en egen sida.
 Only the words.
@@ -756,6 +768,8 @@ Open…
 	Öppna…
 Orange
 	Orange
+Order and what shows
+	Ordning och visning
 Outdent
 	Minska indraget
 Over the page, with what is done most to text.
@@ -968,6 +982,16 @@ Settings as a file
 	Inställningar som fil
 Shift
 	Skift
+Show everything
+	Visa allt
+Show in its folder
+	Visa i sin mapp
+Show in the file manager
+	Visa i filhanteraren
+Show the open file
+	Visa den öppna filen
+Show this file in the Files panel
+	Visa den här filen i filpanelen
 Show what changed
 	Visa vad som ändrats
 Size of menus and panels
@@ -982,6 +1006,10 @@ Smaller menus and panels
 	Mindre menyer och paneler
 Smart punctuation
 	Typografiska tecken
+Sort by kind
+	Sortera efter typ
+Sort by name
+	Sortera efter namn
 Source
 	Källtext
 Space
@@ -1046,6 +1074,8 @@ The first change makes a theme of your own, {name}.
 	Första ändringen skapar ett eget tema, {name}.
 The first {count}
 	De första {count}
+The folder above
+	Mappen ovanför
 The folder for templates can't be made: {e}
 	Det går inte att skapa mappen för mallar: {e}
 The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
@@ -1188,6 +1218,8 @@ This file is UTF-8 already
 	Den här filen är redan UTF-8
 This file was {encoding}. Saving it writes UTF-8
 	Den här filen var {encoding}. När den sparas blir den UTF-8
+This folder can't be read: {error}
+	Det går inte att läsa den här mappen: {error}
 This is too much to look for at once
 	Det här är för mycket att söka efter på en gång
 This needs curl, which isn't installed
@@ -1470,6 +1502,8 @@ you aren't allowed to
 	{name} har ändrats sedan dess
 {name} was edited since. Look through the list again.
 	{name} har redigerats sedan dess. Gå igenom listan igen.
+{name}, go to another folder
+	{name}, gå till en annan mapp
 {name}, line {line}
 	{name}, rad {line}
 {name}, not saved

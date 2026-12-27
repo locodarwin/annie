@@ -99,13 +99,18 @@ impl Render for Tip {
 }
 
 /// Says what a button does, with its keys, once the pointer rests on it.
-pub(super) fn tipped(button: Stateful<Div>, command: Command) -> Stateful<Div> {
+pub fn tipped(button: Stateful<Div>, command: Command) -> Stateful<Div> {
     button.tooltip(move |_, cx| {
         let title = commands::info(command).title();
         let title = title.trim_end_matches('…');
         let keys = settings::key(command, cx);
         cx.new(|_| Tip(title.into(), keys.into())).into()
     })
+}
+
+/// Says anything, and the keys for it, once the pointer rests on something.
+pub fn says(button: Stateful<Div>, what: SharedString, keys: SharedString) -> Stateful<Div> {
+    button.tooltip(move |_, cx| cx.new(|_| Tip(what.clone(), keys.clone())).into())
 }
 
 /// What there is room for. All of it is still there without: in menus, or in a second row.

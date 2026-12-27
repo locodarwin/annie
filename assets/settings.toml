@@ -33,6 +33,15 @@
 # Files at the right, and Headings at the left.
 # swap-panels = false
 
+# The order in the Files panel: "name", "changed" for the last changed first, or "kind".
+# files-order = "name"
+
+# Only markdown and plain text in the Files panel.
+# files-documents = false
+
+# Hidden files in the Files panel too.
+# files-hidden = false
+
 # A small map of the document along the scroll bar.
 # map = false
 

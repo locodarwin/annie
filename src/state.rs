@@ -46,12 +46,24 @@ pub fn recent() -> Vec<PathBuf> {
 }
 
 pub fn opened(path: &Path) {
-    let mut paths = recent();
+    put_first(path, recent(), "recent");
+}
+
+/// The folders that the Files panel was opened with lately.
+pub fn recent_folders() -> Vec<PathBuf> {
+    read("folders").lines().map(PathBuf::from).collect()
+}
+
+pub fn opened_folder(path: &Path) {
+    put_first(path, recent_folders(), "folders");
+}
+
+fn put_first(path: &Path, mut paths: Vec<PathBuf>, name: &str) {
     paths.retain(|p| p != path);
     paths.insert(0, path.to_owned());
     paths.truncate(60);
     let lines: Vec<String> = paths.iter().filter_map(|p| line(p)).collect();
-    write("recent", &lines.join("\n"));
+    write(name, &lines.join("\n"));
 }
 
 /// How much larger than usual the page is.

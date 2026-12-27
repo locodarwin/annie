@@ -296,6 +296,8 @@ Files in {name}
 	Файли в {name}
 Files panel
 	Панель файлів
+Filter
+	Фільтр
 Find
 	Знайти
 Find a command or a key
@@ -308,6 +310,8 @@ Find the one before
 	Знайти попереднє
 Focus on the paragraph
 	Зосередитися на абзаці
+Fold every folder
+	Згорнути всі теки
 Fold or unfold everything
 	Згорнути або розгорнути все
 Fold or unfold what is here
@@ -362,6 +366,8 @@ Go
 	Перехід
 Go between a footnote and its text
 	Перейти між виноскою та її текстом
+Go into this folder
+	Увійти в цю теку
 Go to a bookmark
 	Перейти до закладки
 Go to a heading, or a line by its number
@@ -398,6 +404,8 @@ Headings panel
 	Панель заголовків
 Help
 	Довідка
+Hidden files too
+	Також приховані файли
 Home
 	Home
 How it is shown: {name}
@@ -482,6 +490,8 @@ Larger
 	Більше
 Larger menus and panels
 	Більші меню й панелі
+Last changed first
+	Спершу останні змінені
 Left
 	Ліворуч
 Legal
@@ -710,6 +720,8 @@ One place was changed by both. Choose which stays there.|{n} places were changed
 	{n} місце змінили обидва. Виберіть, що там лишиться.|{n} місця змінили обидва. Виберіть, що там лишиться.|{n} місць змінили обидва. Виберіть, що там лишиться.
 One tall picture of the page, as a PNG, to show anywhere.
 	Одне високе зображення сторінки у PNG, щоб показати будь-де.
+Only documents
+	Лише документи
 Only the bare tags, to put in a page of your own.
 	Лише теги, щоб вставити у власну сторінку.
 Only the words.
@@ -756,6 +768,8 @@ Open…
 	Відкрити…
 Orange
 	Помаранчевий
+Order and what shows
+	Порядок і показ
 Outdent
 	Зменшити відступ
 Over the page, with what is done most to text.
@@ -968,6 +982,16 @@ Settings as a file
 	Налаштування як файл
 Shift
 	Shift
+Show everything
+	Показати все
+Show in its folder
+	Показати в його теці
+Show in the file manager
+	Показати у файловому менеджері
+Show the open file
+	Показати відкритий файл
+Show this file in the Files panel
+	Показати цей файл на панелі файлів
 Show what changed
 	Показати, що змінилося
 Size of menus and panels
@@ -982,6 +1006,10 @@ Smaller menus and panels
 	Менші меню й панелі
 Smart punctuation
 	Типографські знаки
+Sort by kind
+	Сортувати за типом
+Sort by name
+	Сортувати за назвою
 Source
 	Вихідний текст
 Space
@@ -1046,6 +1074,8 @@ The first change makes a theme of your own, {name}.
 	Перша зміна створює власну тему, {name}.
 The first {count}
 	Перші {count}
+The folder above
+	Тека вище
 The folder for templates can't be made: {e}
 	Не вдається створити теку для шаблонів: {e}
 The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
@@ -1188,6 +1218,8 @@ This file is UTF-8 already
 	Цей файл уже в UTF-8
 This file was {encoding}. Saving it writes UTF-8
 	Цей файл був у {encoding}. Після збереження він буде в UTF-8
+This folder can't be read: {error}
+	Не вдається прочитати цю теку: {error}
 This is too much to look for at once
 	Це забагато, щоб шукати за один раз
 This needs curl, which isn't installed
@@ -1470,6 +1502,8 @@ you aren't allowed to
 	{name} відтоді змінився
 {name} was edited since. Look through the list again.
 	{name} відтоді редагували. Перегляньте список ще раз.
+{name}, go to another folder
+	{name}, перейти до іншої теки
 {name}, line {line}
 	{name}, рядок {line}
 {name}, not saved

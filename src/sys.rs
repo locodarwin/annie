@@ -112,6 +112,11 @@ pub fn region() -> String {
     region.to_uppercase()
 }
 
+/// The disks there are, apart from the one with the system where that has no name.
+pub fn drives() -> Vec<PathBuf> {
+    system::drives()
+}
+
 pub fn trash(path: &Path) -> Result<(), String> {
     system::trash(path).map_err(|e| {
         say!(
@@ -136,6 +141,23 @@ mod system {
         let named = |name| std::env::var(name).ok().filter(|v| !v.is_empty());
         let all = ["LC_ALL", "LC_PAPER", "LANG"].into_iter().find_map(named);
         all.unwrap_or_default()
+    }
+
+    pub fn drives() -> Vec<PathBuf> {
+        // Only the list of them: asking a share that is gone could take forever.
+        let mounts = fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+        let places = mounts.lines().filter_map(|l| l.split(' ').nth(1));
+        let places = places.filter(|p| {
+            let from = ["/mnt/", "/media/", "/run/media/"];
+            from.iter().any(|f| p.starts_with(f))
+        });
+        let mut out: Vec<_> = places
+            .map(|p| PathBuf::from(p.replace("\\040", " ")))
+            .collect();
+        out.sort();
+        out.dedup();
+        out.truncate(12);
+        out
     }
 
     pub fn languages() -> Vec<String> {
@@ -337,6 +359,7 @@ mod system {
             to: *mut SystemTime,
         ) -> i32;
         fn GetUserDefaultUILanguage() -> u16;
+        fn GetLogicalDrives() -> u32;
         fn GetUserDefaultLocaleName(name: *mut u16, length: i32) -> i32;
         fn CreateNamedPipeW(
             name: *const u16,
@@ -388,6 +411,16 @@ mod system {
         known
             .map(|(_, code)| code.to_string())
             .into_iter()
+            .collect()
+    }
+
+    pub fn drives() -> Vec<PathBuf> {
+        // SAFETY: it takes nothing.
+        let there = unsafe { GetLogicalDrives() };
+        let letters = ('A'..='Z').enumerate();
+        letters
+            .filter(|(at, _)| there & (1 << at) != 0)
+            .map(|(_, letter)| PathBuf::from(format!(r"{letter}:\")))
             .collect()
     }
 

@@ -21,6 +21,8 @@ pub struct Item {
     /// What it is now, and what makes it less and more, for something that has a size. The
     /// menu stays open for that.
     size: Option<Size>,
+    /// Whether it is on, for something that can be.
+    on: bool,
 }
 
 #[derive(Clone)]
@@ -45,7 +47,19 @@ pub fn item(
         act: Rc::new(act),
         inside: Vec::new(),
         size: None,
+        on: false,
     })
+}
+
+/// Something that is on or off.
+pub fn ticked(
+    on: bool,
+    label: &'static str,
+    act: impl Fn(&mut Window, &mut App) + 'static,
+) -> Option<Item> {
+    let mut item = item(label, act)?;
+    item.on = on;
+    Some(item)
 }
 
 /// Something with a size, which `act` makes the usual one again.
@@ -261,6 +275,11 @@ impl Menu {
                 .child(div().whitespace_nowrap().child(item.label.clone()))
                 .map(|d| match item.inside.is_empty() {
                     true if let Some(size) = &item.size => d.child(self.sizer(size, cx)),
+                    true if item.on => {
+                        let tick = svg().path("icons/check.svg").size(ui(13.));
+                        d.aria_toggled(gpui::Toggled::True)
+                            .child(tick.text_color(text))
+                    }
                     true => d.child(
                         div()
                             .whitespace_nowrap()
