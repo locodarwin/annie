@@ -1,5 +1,5 @@
-//! The toolbar under the title: what is done most to text, and how the document is shown.
-//! What there is no room for goes into a menu at its end.
+//! The bar over the page: what is done most to text, the file's name, and how it is shown.
+//! With several files open their tabs come first, and the rest goes under them.
 
 use gpui::{
     AnyElement, Bounds, Context, Div, Focusable, FontWeight, MouseButton, Pixels, Role,
@@ -8,23 +8,23 @@ use gpui::{
 
 use super::Workspace;
 use crate::commands::{self, Command, Run};
-use crate::editor::write::{HEADINGS, Here};
+use crate::editor::write::Here;
 use crate::menu::Items;
 use crate::settings::{self, Settings};
+use crate::shell;
 use crate::spoken::called;
 use crate::theme::{self, Theme, ui};
 
 const BUTTON: f32 = 30.;
 /// The line between two groups, with the room around it.
 const LINE: f32 = 15.;
-const KIND: f32 = 118.;
-const MODES: f32 = 252.;
-const MODE: f32 = 98.;
+const KIND: f32 = 122.;
+const INSERT: f32 = 88.;
+const MODE: f32 = 82.;
+/// The menu's button and the panel's, and those of the window.
+const CORNER: f32 = 66.;
+const WINDOW: f32 = 110.;
 
-const UNDO: &[(Command, &str)] = &[
-    (Command::Undo, "icons/undo.svg"),
-    (Command::Redo, "icons/redo.svg"),
-];
 const MARKS: &[(Command, &str)] = &[
     (Command::Bold, "B"),
     (Command::Italic, "I"),
@@ -32,17 +32,32 @@ const MARKS: &[(Command, &str)] = &[
     (Command::Code, "icons/code.svg"),
     (Command::Link, "icons/link.svg"),
 ];
-const LISTS: &[(Command, &str)] = &[
-    (Command::BulletList, "icons/list.svg"),
-    (Command::NumberedList, "icons/numbers.svg"),
-    (Command::TaskList, "icons/task.svg"),
-];
-const BLOCKS: &[(Command, &str)] = &[
-    (Command::Quote, "icons/quote.svg"),
-    (Command::CodeBlock, "icons/code-block.svg"),
-    (Command::Table, "icons/table.svg"),
-    (Command::Picture, "icons/picture.svg"),
-    (Command::Rule, "icons/rule.svg"),
+/// What a paragraph can be instead. None is a line between them.
+const KINDS: &[Option<Command>] = {
+    use Command::*;
+    &[
+        Some(Paragraph),
+        Some(Heading1),
+        Some(Heading2),
+        Some(Heading3),
+        None,
+        Some(BulletList),
+        Some(NumberedList),
+        Some(TaskList),
+        None,
+        Some(Quote),
+        Some(CodeBlock),
+    ]
+};
+const INSERTS: &[Option<(Command, &str)>] = &[
+    Some((Command::Table, "Table")),
+    Some((Command::Picture, "Picture…")),
+    Some((Command::Rule, "Rule")),
+    None,
+    Some((Command::Callout, "Callout")),
+    Some((Command::Footnote, "Footnote")),
+    Some((Command::Diagram, "Diagram")),
+    Some((Command::Contents, "Table of contents")),
 ];
 const SHOWN: [(Command, &str); 4] = [
     (Command::Live, "Live"),
@@ -89,27 +104,40 @@ pub(super) fn tipped(button: Stateful<Div>, command: Command) -> Stateful<Div> {
     })
 }
 
-/// The groups that there is room for, in their order, and whether the ways of showing the
-/// document fit beside each other. `room` is in the measures above.
-fn fitting(room: f32) -> ([bool; 3], bool) {
-    let wide = |group: &[(Command, &str)]| group.len() as f32 * BUTTON + LINE;
-    // Always there: the kind of text, its marks, and the menu for the rest.
-    let least = 24. + KIND + LINE + wide(MARKS) + BUTTON;
-    let groups = [wide(UNDO), wide(LISTS), wide(BLOCKS)];
-    let all: f32 = groups.iter().sum();
-    if least + all + MODES <= room {
-        return ([true; 3], true);
+/// What there is room for. All of it is still there without: in menus, or in a second row.
+#[derive(Debug, PartialEq, Clone, Copy)]
+struct Fit {
+    /// The tools have a row of their own.
+    apart: bool,
+    /// Each mark has a button.
+    marks: bool,
+    /// "Insert" is written out.
+    words: bool,
+    /// Enough of the file's name can be read.
+    name: bool,
+    find: bool,
+}
+
+/// `room` is in the measures above, and `ends` what of it the first row needs for other things.
+fn fitting(room: f32, ends: f32, tabs: bool) -> Fit {
+    let least = 16. + KIND + 2. * BUTTON + MODE + 2. * BUTTON;
+    let marks = MARKS.len() as f32 * BUTTON + 2. * LINE - BUTTON;
+    let words = INSERT - BUTTON;
+    let apart = tabs || least + ends > room;
+    let left = room - least - if apart { 0. } else { ends };
+    let all = left >= marks + words;
+    let taken = match (all, left >= marks) {
+        (true, _) => marks + words,
+        (_, true) => marks,
+        _ => 0.,
+    };
+    Fit {
+        apart,
+        marks: left >= marks,
+        words: all,
+        name: apart || left - taken >= 110.,
+        find: left >= 0.,
     }
-    let mut left = room - least - MODE;
-    let mut shown = [false; 3];
-    for at in [0, 1, 2] {
-        if groups[at] > left {
-            break;
-        }
-        left -= groups[at];
-        shown[at] = true;
-    }
-    (shown, false)
 }
 
 impl Workspace {
@@ -129,8 +157,7 @@ impl Workspace {
         let (hover, accent, text) = (theme.hover, theme.accent, theme.text);
         let on = here.on.contains(&command);
         let works = match command {
-            Command::Undo => here.undo,
-            Command::Redo => here.redo,
+            Command::Find => true,
             _ => here.marks,
         };
         let ink = match (works, on) {
@@ -221,144 +248,71 @@ impl Workspace {
             })
     }
 
-    pub(super) fn toolbar(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !cx.global::<Settings>().toolbar || self.bare.is_some() {
-            return None;
+    /// The rows over the page. `alone` is whether no panel is at the left, whose width is
+    /// `taken` if there is one.
+    pub(super) fn bars(
+        &self,
+        alone: bool,
+        taken: Pixels,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let tools = cx.global::<Settings>().toolbar;
+        let tabs = self.tabs_above();
+        // With a title bar of the desktop's own there may be nothing left to show here.
+        if self.bare.is_some() || !(tools || tabs || shell::ours(window)) {
+            return Vec::new();
         }
-        let here = self.editor().read(cx).here(cx);
-        let theme = cx.global::<Theme>();
-        let (line, text, page) = (theme.line, theme.text, theme.background);
-        let dark = page.l < 0.5;
-        let room = f32::from(window.viewport_size().width) / theme::ui_scale();
-        let ([undo, lists, blocks], spread) = fitting(room);
-        let between = || {
-            let line = div().w(px(1.)).h(ui(16.)).bg(line);
-            let around = div().w(ui(LINE)).pr(ui(2.)).flex().flex_none();
-            around.justify_center().child(line).into_any_element()
-        };
-        let down = |ink| svg().path("icons/down.svg").size(ui(12.)).text_color(ink);
+        let line = cx.global::<Theme>().line;
+        let room = f32::from(window.viewport_size().width) / theme::ui_scale() - f32::from(taken);
+        let ends = match shell::ours(window) {
+            true => WINDOW,
+            false => 0.,
+        } + if alone { CORNER } else { 0. };
+        let fit = fitting(room, ends, tabs);
+        let split = tools && fit.apart;
 
-        let mut all = Vec::new();
-        let group = |tools: &[(Command, &'static str)], cx: &mut Context<Self>| {
-            let tools = tools.iter().map(|tool| self.tool(*tool, &here, cx));
-            tools.collect::<Vec<_>>()
+        // With several panes each has its own tabs, and a name here would say it twice.
+        let name = match (
+            tabs,
+            self.panes.len() > 1 || !shell::ours(window) || (tools && !fit.name),
+        ) {
+            (true, _) => self.tabs(self.focused, cx).into_any_element(),
+            (_, true) => div().into_any_element(),
+            _ => self.title(cx),
         };
-        if undo {
-            all.extend(group(UNDO, cx));
-            all.push(between());
+        let middle = div()
+            .flex_1()
+            .min_w_0()
+            .px(ui(8.))
+            .flex()
+            .overflow_hidden()
+            .when(!tabs, |d| d.justify_center())
+            .child(name);
+        let (mut left, mut right) = (None, None);
+        if tools {
+            let here = self.editor().read(cx).here(cx);
+            left = Some(self.tools(&here, fit, cx));
+            right = Some(self.ways(&here, fit, cx));
         }
-        let kind = commands::info(here.kind).title;
-        let kind = if here.kind == Command::Paragraph {
-            "Paragraph"
-        } else {
-            kind
-        };
-        let ink = text.opacity(if here.marks { 0.82 } else { 0.28 });
-        let kinds = |this: &Workspace, cx: &gpui::App| -> Items {
-            HEADINGS.map(|c| this.command_item(c, cx)).into()
-        };
-        all.push(
-            self.opens(
-                "kind",
-                format!("Kind of text: {kind}"),
-                here.marks,
-                kinds,
-                cx,
-            )
-            .w(ui(KIND))
-            .px(ui(9.))
-            .justify_between()
-            .text_color(ink)
-            .child(kind)
-            .child(down(ink.opacity(0.6)))
-            .into_any_element(),
-        );
-        all.push(between());
-        all.extend(group(MARKS, cx));
-        for (shown, tools) in [(lists, LISTS), (blocks, BLOCKS)] {
-            if shown {
-                all.push(between());
-                all.extend(group(tools, cx));
-            }
+        let panel = self.panel_button(false, cx);
+        let first = shell::bar("top")
+            .pl(ui(8.))
+            .when(!shell::ours(window), |d| d.pr(ui(8.)))
+            .when(!split, |d| d.border_b_1().border_color(line))
+            .when(alone, |d| d.child(self.corner(cx)))
+            .when(alone && !split && tools, |d| d.child(between(line)));
+        if !split {
+            let first = first
+                .children(left)
+                .child(middle)
+                .children(right)
+                .child(panel)
+                .children(shell::buttons(window, cx));
+            return vec![first.into_any_element()];
         }
-        if !(undo && lists && blocks) {
-            let rest = move |this: &Workspace, cx: &gpui::App| -> Items {
-                let mut items = Items::new();
-                for (shown, tools) in [(undo, UNDO), (lists, LISTS), (blocks, BLOCKS)] {
-                    if !shown {
-                        if !items.is_empty() {
-                            items.push(None);
-                        }
-                        items.extend(tools.iter().map(|(c, _)| this.command_item(*c, cx)));
-                    }
-                }
-                items
-            };
-            let more = svg().path("icons/more.svg").size(ui(16.));
-            all.push(
-                self.opens("more", "More".into(), here.writes, rest, cx)
-                    .w(ui(BUTTON - 2.))
-                    .justify_center()
-                    .child(more.text_color(ink))
-                    .into_any_element(),
-            );
-        }
-
-        let modes = match spread {
-            true => {
-                // What is chosen is nearer to the light.
-                let chosen = if dark { text.opacity(0.14) } else { page };
-                let one = |(command, name): (Command, &'static str)| {
-                    let on = here.mode == command;
-                    let one = div()
-                        .id(name)
-                        .role(Role::RadioButton)
-                        .aria_label(commands::info(command).title)
-                        .aria_toggled(Toggled::from(on))
-                        .px(ui(9.))
-                        .h(ui(22.))
-                        .flex()
-                        .items_center()
-                        .rounded(ui(5.))
-                        .border_1()
-                        .map(|d| match on {
-                            true => d.bg(chosen).border_color(line).shadow_xs(),
-                            false => d
-                                .border_color(gpui::transparent_black())
-                                .text_color(text.opacity(0.62))
-                                .hover(move |d| d.text_color(text)),
-                        })
-                        .child(name)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.press(command, window, cx);
-                        }));
-                    tipped(one, command)
-                };
-                called(div().id("modes"), Role::RadioGroup, "How it is shown")
-                    .flex()
-                    .flex_none()
-                    .p(ui(2.))
-                    .rounded(ui(7.))
-                    .bg(text.opacity(0.055))
-                    .children(SHOWN.map(one))
-                    .into_any_element()
-            }
-            false => {
-                let name = SHOWN.iter().find(|(c, _)| *c == here.mode);
-                let name = name.map_or("Live", |(_, name)| name);
-                let modes = |this: &Workspace, cx: &gpui::App| -> Items {
-                    SHOWN.map(|(c, _)| this.command_item(c, cx)).into()
-                };
-                self.opens("mode", format!("How it is shown: {name}"), true, modes, cx)
-                    .px(ui(9.))
-                    .gap(ui(6.))
-                    .text_color(text.opacity(0.82))
-                    .child(name)
-                    .child(down(text.opacity(0.5)))
-                    .into_any_element()
-            }
-        };
-        let bar = called(div().id("toolbar"), Role::Toolbar, "Toolbar")
+        let first = first.child(middle).children(shell::buttons(window, cx));
+        let second = div()
             .flex_none()
             .w_full()
             .h(ui(38.))
@@ -368,17 +322,147 @@ impl Workspace {
             .overflow_hidden()
             .border_b_1()
             .border_color(line)
-            .text_size(ui(12.5))
-            // The text keeps the focus, and with it what is selected.
-            .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                cx.stop_propagation();
-                window.prevent_default();
-            })
-            .children(all)
+            .children(left)
             .child(div().flex_1())
-            .child(modes);
-        Some(bar.into_any_element())
+            .children(right)
+            .child(panel);
+        vec![first.into_any_element(), second.into_any_element()]
     }
+
+    /// What is done to the text.
+    fn tools(&self, here: &Here, fit: Fit, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.global::<Theme>();
+        let (line, text) = (theme.line, theme.text);
+        let ink = |works: bool| text.opacity(if works { 0.82 } else { 0.28 });
+        let on = |command: &Command| here.on.contains(command);
+        let table = on(&Command::Table);
+        let kind = match here.kind {
+            Command::Paragraph if table => "Table",
+            Command::Paragraph => match KINDS.iter().flatten().find(|c| on(c)) {
+                Some(command) => commands::info(*command).title,
+                None => "Paragraph",
+            },
+            heading => commands::info(heading).title,
+        };
+        let now = match KINDS.iter().flatten().find(|c| on(c)) {
+            Some(command) if here.kind == Command::Paragraph => *command,
+            _ => here.kind,
+        };
+        let kinds = move |this: &Workspace, cx: &gpui::App| -> Items {
+            let item = |command: &Option<Command>| {
+                let mut item = this.command_item((*command)?, cx)?;
+                if *command == Some(Command::Paragraph) {
+                    item.label = "Paragraph".into();
+                }
+                // It is that already. Doing it again would take it away.
+                if *command == Some(now) {
+                    item.act = std::rc::Rc::new(|_, _| {});
+                }
+                Some(item)
+            };
+            KINDS.iter().map(item).collect()
+        };
+        let works = here.marks && !table;
+        let kind = self
+            .opens("kind", format!("Kind of text: {kind}"), works, kinds, cx)
+            .w(ui(KIND))
+            .px(ui(9.))
+            .justify_between()
+            .text_color(ink(works))
+            .child(kind)
+            .child(down(ink(works)));
+
+        let mut all = vec![kind.into_any_element()];
+        if fit.marks {
+            all.push(between(line));
+            all.extend(MARKS.iter().map(|tool| self.tool(*tool, here, cx)));
+            all.push(between(line));
+        } else {
+            let marks = |this: &Workspace, cx: &gpui::App| -> Items {
+                let items = MARKS.iter().map(|(c, _)| this.command_item(*c, cx));
+                items.collect()
+            };
+            all.push(
+                self.opens("marks", "Bold and the like".into(), here.marks, marks, cx)
+                    .w(ui(BUTTON))
+                    .justify_center()
+                    .text_color(ink(here.marks))
+                    .child("Aa")
+                    .into_any_element(),
+            );
+        }
+        let inserts = |this: &Workspace, cx: &gpui::App| -> Items {
+            let item = |insert: &Option<(Command, &'static str)>| {
+                let (command, name) = (*insert)?;
+                let mut item = this.command_item(command, cx)?;
+                item.label = name.into();
+                Some(item)
+            };
+            INSERTS.iter().map(item).collect()
+        };
+        let plus = svg().path("icons/plus.svg").size(ui(15.));
+        all.push(
+            self.opens("insert", "Insert".into(), here.marks, inserts, cx)
+                .px(ui(7.))
+                .gap(ui(6.))
+                .text_color(ink(here.marks))
+                .child(plus.text_color(ink(here.marks)))
+                .when(fit.words, |d| {
+                    d.child("Insert").child(down(ink(here.marks)))
+                })
+                .into_any_element(),
+        );
+        group("toolbar", "Toolbar").children(all).into_any_element()
+    }
+
+    /// How the document is shown, and finding things in it.
+    fn ways(&self, here: &Here, fit: Fit, cx: &mut Context<Self>) -> AnyElement {
+        let ink = cx.global::<Theme>().text.opacity(0.82);
+        let name = SHOWN.iter().find(|(c, _)| *c == here.mode);
+        let name = name.map_or("Live", |(_, name)| name);
+        let modes = |this: &Workspace, cx: &gpui::App| -> Items {
+            SHOWN.map(|(c, _)| this.command_item(c, cx)).into()
+        };
+        let mode = self
+            .opens("mode", format!("How it is shown: {name}"), true, modes, cx)
+            .px(ui(9.))
+            .gap(ui(6.))
+            .mr(ui(2.))
+            .text_color(ink)
+            .child(name)
+            .child(down(ink));
+        group("ways", "The document")
+            .child(mode)
+            .when(fit.find, |d| {
+                d.child(self.tool((Command::Find, "icons/search.svg"), here, cx))
+            })
+            .into_any_element()
+    }
+}
+
+/// Buttons in the bar. The text keeps the focus, and with it what is selected.
+fn group(id: &'static str, name: &'static str) -> Stateful<Div> {
+    called(div().id(id), Role::Toolbar, name)
+        .flex()
+        .flex_none()
+        .items_center()
+        .text_size(ui(12.5))
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, window, cx| {
+            cx.stop_propagation();
+            window.prevent_default();
+        })
+}
+
+fn between(line: gpui::Hsla) -> AnyElement {
+    let line = div().w(px(1.)).h(ui(16.)).bg(line);
+    let around = div().w(ui(LINE)).pr(ui(2.)).flex().flex_none();
+    around.justify_center().child(line).into_any_element()
+}
+
+fn down(ink: gpui::Hsla) -> impl IntoElement {
+    let icon = svg().path("icons/down.svg").size(ui(12.));
+    icon.text_color(ink.opacity(0.6))
 }
 
 #[cfg(test)]
@@ -387,9 +471,19 @@ mod tests {
 
     #[test]
     fn a_narrow_window_shows_less() {
-        assert_eq!(fitting(1100.), ([true; 3], true));
-        assert_eq!(fitting(800.), ([true; 3], false));
-        assert_eq!(fitting(650.), ([true, true, false], false));
-        assert_eq!(fitting(300.), ([false; 3], false));
+        let fit = |apart, marks, words, name| Fit {
+            apart,
+            marks,
+            words,
+            name,
+            find: true,
+        };
+        assert_eq!(fitting(1100., 110., false), fit(false, true, true, true));
+        assert_eq!(fitting(1100., 110., true), fit(true, true, true, true));
+        assert_eq!(fitting(700., 110., false), fit(false, true, true, false));
+        assert_eq!(fitting(600., 110., false), fit(false, true, false, false));
+        assert_eq!(fitting(500., 110., false), fit(false, false, false, false));
+        assert_eq!(fitting(440., 110., false), fit(true, false, false, true));
+        assert!(!fitting(300., 110., false).find);
     }
 }

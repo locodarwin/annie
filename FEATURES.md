@@ -121,7 +121,7 @@ The tag is the size of the work, given that annie writes everything itself:
 - [x] `S` Set a picture's size by dragging its corner
 - [x] `M` Slash menu: `/` at the start of a line offers headings, tables, callouts and so on
 - [x] `S` Floating toolbar over a selection
-- [x] `M` Toolbar across the top: undo, the kind of text, marks, lists, tables, pictures, and how the document is shown; it can be hidden
+- [x] `M` One bar over the page: the kind of text, marks, things to insert, the file's name and how it is shown; its tools can be hidden
 - [x] `S` Insert a table of contents that stays up to date
 - [x] `S` Emoji by name, `:smile:`, with suggestions
 - [x] `S` Suggestions for wikilinks, headings and file paths while typing a link

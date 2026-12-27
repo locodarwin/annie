@@ -2958,16 +2958,13 @@ impl Workspace {
             .children((0..count).map(|i| self.tab(id, i, cx)))
     }
 
-    /// Whether the tabs are in the title bar. With several panes each has its own.
+    /// Whether the tabs are at the top of the window. With several panes each has its own.
     fn tabs_above(&self) -> bool {
         self.panes.len() == 1 && self.pane().tabs.len() > 1
     }
 
-    /// What is in the middle of the title bar: the file's name, or a tab for each.
+    /// The file's name, and whether it is saved.
     fn title(&self, cx: &mut Context<Self>) -> AnyElement {
-        if self.tabs_above() {
-            return self.tabs(self.focused, cx).into_any_element();
-        }
         let document = self.document(cx);
         let document = document.read(cx);
         let theme = cx.global::<Theme>();
@@ -3238,47 +3235,63 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// What is at the left of the title bar: the menu, and the Files panel.
-    fn buttons(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// Opens and closes the panel at the left or at the right, from that end of the bar.
+    fn panel_button(&self, left: bool, cx: &mut Context<Self>) -> AnyElement {
+        let icon = if left {
+            "icons/files.svg"
+        } else {
+            "icons/panel.svg"
+        };
+        let files = self.files_shown && !self.search_shown;
+        match left != cx.global::<settings::Settings>().swap_panels {
+            true => self.top_button("files", icon, files, Command::Files, cx),
+            false => self.top_button("headings", icon, self.outline_shown, Command::Headings, cx),
+        }
+    }
+
+    fn top_button(
+        &self,
+        name: &'static str,
+        icon: &'static str,
+        lit: bool,
+        command: Command,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.global::<Theme>();
         let (hover, text, muted) = (theme.hover, theme.text, theme.muted);
-        let button = |name: &'static str, icon: &'static str, lit: bool, command: Command| {
-            div()
-                .id(name)
-                .role(Role::Button)
-                .aria_label(commands::info(command).title)
-                .aria_expanded(lit)
-                .group(name)
-                .occlude()
-                .size(ui(30.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(ui(6.))
-                .hover(move |d| d.bg(hover))
-                .child(
-                    svg()
-                        .path(icon)
-                        .size(ui(16.))
-                        .text_color(if lit { text } else { muted })
-                        .group_hover(name, move |s| s.text_color(text)),
-                )
-                .on_click(cx.listener(move |this, _, window, cx| this.run(command, window, cx)))
-                .map(|button| toolbar::tipped(button, command))
-        };
-        let menu = self.menu.is_some();
-        let shown = self.files_shown && !self.search_shown;
+        let button = div()
+            .id(name)
+            .role(Role::Button)
+            .aria_label(commands::info(command).title)
+            .aria_expanded(lit)
+            .group(name)
+            .occlude()
+            .size(ui(28.))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(ui(6.))
+            .hover(move |d| d.bg(hover))
+            .child(
+                svg()
+                    .path(icon)
+                    .size(ui(16.))
+                    .text_color(if lit { text } else { muted })
+                    .group_hover(name, move |s| s.text_color(text)),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| this.run(command, window, cx)));
+        toolbar::tipped(button, command).into_any_element()
+    }
+
+    /// What is first in the window: the menu, and the panel under it.
+    fn corner(&self, cx: &mut Context<Self>) -> AnyElement {
         div()
             .flex()
-            .ml(ui(6.))
-            .child(button("menu", "icons/menu.svg", menu, Command::Menu))
-            .child(button("files", "icons/files.svg", shown, Command::Files))
-            .child(button(
-                "headings",
-                "icons/headings.svg",
-                self.outline_shown,
-                Command::Headings,
-            ))
+            .flex_none()
+            .gap(ui(2.))
+            .child(self.top_button("menu", "icons/menu.svg", false, Command::Menu, cx))
+            .child(self.panel_button(true, cx))
             .into_any_element()
     }
 
@@ -3466,10 +3479,28 @@ impl Render for Workspace {
             sides.reverse();
         }
         let [left, right] = sides;
-        let mut row = div().size_full().flex();
+        // Panels are as wide as they are drawn, in what the bars are measured by.
+        let taken = match &left {
+            (None, _) => px(0.),
+            (_, Sizing::Files) => width,
+            _ => self.outline_width,
+        };
+        let bars = self.bars(left.0.is_none(), taken, window, cx);
+        // What lies over the page leaves the first bar free, to move and close the window by.
+        let under = ui(if bars.is_empty() { 0. } else { shell::BAR });
+        let mut whole = div().size_full().flex();
         if let (Some(panel), sizing) = left {
-            row = row.child(panel).child(self.divider(true, sizing, line, cx));
+            let top = (!bars.is_empty()).then(|| {
+                let top = shell::bar("corner").px(ui(8.));
+                top.child(self.corner(cx))
+            });
+            let side = div().h_full().flex_none().flex().flex_col();
+            let side = side.children(top);
+            whole = whole
+                .child(side.child(div().flex_1().min_h_0().child(panel)))
+                .child(self.divider(true, sizing, line, cx));
         }
+        let mut row = div().size_full().flex();
         row = row.child(
             div()
                 .flex_1()
@@ -3488,19 +3519,22 @@ impl Render for Workspace {
         }
         let bar = cx.global::<settings::Settings>().status_bar && self.bare.is_none();
         let bar = bar.then(|| self.status_bar(cx));
-        let page = div()
-            .size_full()
-            .relative()
+        let main = div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
             .flex()
             .flex_col()
-            .id("annie")
-            .role(Role::Group)
-            .aria_label("annie")
-            .track_focus(&self.focus)
-            .children(self.toolbar(window, cx))
+            .children(bars)
             .children(self.news(cx).filter(|_| self.bare.is_none()))
             .child(div().flex_1().min_h_0().w_full().child(row))
-            .children(bar)
+            .children(bar);
+        let over = div()
+            .absolute()
+            .top(under)
+            .bottom_0()
+            .left_0()
+            .right_0()
             .children(self.preferences.clone())
             .when_some(self.picker.as_ref(), |d, (picker, what)| {
                 d.child(
@@ -3510,7 +3544,7 @@ impl Render for Workspace {
                         .left_0()
                         .size_full()
                         .px(ui(24.))
-                        .pt(ui(46.))
+                        .pt(ui(30.))
                         .flex()
                         .items_start()
                         .map(|d| match what {
@@ -3537,10 +3571,17 @@ impl Render for Workspace {
             .children(self.peek.clone())
             .children(self.menu.clone())
             .children(self.viewer.clone())
-            .children(self.slides.as_ref().map(|s| s.0.clone()))
+            .children(self.slides.as_ref().map(|s| s.0.clone()));
+        let page = div()
+            .size_full()
+            .relative()
+            .id("annie")
+            .role(Role::Group)
+            .aria_label("annie")
+            .track_focus(&self.focus)
+            .child(whole.child(main))
+            .child(over)
             .into_any_element();
-        let title = self.title(cx);
-        let left = self.buttons(cx);
         div()
             .size_full()
             .key_context("Annie")
@@ -3588,9 +3629,6 @@ impl Render for Workspace {
                 d.child(canvas(|_, _, _| (), follow).absolute())
             })
             .child(shell::shell(
-                left,
-                title,
-                self.tabs_above(),
                 self.bare.is_some() || self.slides.is_some(),
                 page,
                 window,

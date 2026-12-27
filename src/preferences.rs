@@ -383,7 +383,7 @@ impl Preferences {
                 turned(
                     "toolbar",
                     "Toolbar",
-                    "Under the title, with what is done most to text.",
+                    "Over the page, with what is done most to text.",
                     settings.toolbar,
                 ),
                 turned(

@@ -327,8 +327,8 @@ impl Focusable for Picker {
 
 impl Render for Picker {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // Under the title bar, with the field over it and some room below.
-        let most = window.viewport_size().height - ui(38. + 46. + 48.) - gpui::px(40.);
+        // Under the bar, with the field over it and some room below.
+        let most = window.viewport_size().height - ui(42. + 30. + 48.) - gpui::px(40.);
         let theme = cx.global::<Theme>();
         let (panel, line, muted) = (theme.panel, theme.line, theme.muted);
         let count = self.shown.len();

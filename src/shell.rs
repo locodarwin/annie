@@ -1,32 +1,30 @@
-//! The window: its title bar, its buttons and its edges, around whatever it holds. annie
+//! The window: its bar, its buttons and its edges, around whatever it holds. annie
 //! draws these itself, so that they take the theme's colors, except where the desktop
 //! insists on its own.
 
 use gpui::{
-    AnyElement, App, Bounds, BoxShadow, CursorStyle, Decorations, HitboxBehavior, MouseButton,
-    Pixels, Point, ResizeEdge, Role, SharedString, Size, Window, WindowControlArea, black, canvas,
-    div, point, prelude::*, px, svg,
+    AnyElement, App, Bounds, BoxShadow, CursorStyle, Decorations, Div, HitboxBehavior, MouseButton,
+    Pixels, Point, ResizeEdge, Role, SharedString, Size, Stateful, Window, WindowControlArea,
+    black, canvas, div, point, prelude::*, px, svg,
 };
 
 use crate::commands::{Command, Run};
 use crate::theme::{Theme, ui};
 
-const TITLE_BAR: f32 = 38.;
+/// How high the bar is at the top, over the page and over the panel at the left.
+pub const BAR: f32 = 42.;
 /// The room around the window that its shadow falls on and its edges are dragged by.
 const EDGE: Pixels = px(12.);
 const CORNER: Pixels = px(10.);
 
-/// `tabs` is whether the title is needed even under a title bar of the desktop's own, and
-/// `bare` whether there is only the page.
-pub fn shell(
-    left: AnyElement,
-    title: AnyElement,
-    tabs: bool,
-    bare: bool,
-    page: AnyElement,
-    window: &mut Window,
-    cx: &App,
-) -> AnyElement {
+/// Whether the window's buttons are annie's to draw. A Linux desktop may have a title bar of
+/// its own above this.
+pub fn ours(window: &Window) -> bool {
+    cfg!(windows) || !matches!(window.window_decorations(), Decorations::Server)
+}
+
+/// `bare` is whether there is only the page.
+pub fn shell(bare: bool, page: AnyElement, window: &mut Window, cx: &App) -> AnyElement {
     let theme = cx.global::<Theme>();
     let framed = |corners: [bool; 4]| {
         div()
@@ -48,14 +46,7 @@ pub fn shell(
     let tiling = match window.window_decorations() {
         Decorations::Server => {
             window.set_client_inset(px(0.));
-            // Windows leaves the title bar to annie; a Linux desktop that draws its own
-            // has one above this already.
-            return framed([false; 4])
-                .when(cfg!(windows) || tabs, |d| {
-                    d.child(title_bar(left, title, cfg!(windows), window, cx))
-                })
-                .child(div().flex_1().min_h_0().child(page))
-                .into_any_element();
+            return framed([false; 4]).child(page).into_any_element();
         }
         Decorations::Client { tiling } => tiling,
     };
@@ -92,28 +83,18 @@ pub fn shell(
                         BoxShadow::new(px(0.), px(2.), black().opacity(0.28)).blur_radius(px(9.)),
                     ])
                 })
-                .child(title_bar(left, title, true, window, cx))
-                .child(div().flex_1().min_h_0().child(page)),
+                .child(page),
         )
         .into_any_element()
 }
 
-fn title_bar(
-    left: AnyElement,
-    title: AnyElement,
-    buttons: bool,
-    window: &Window,
-    cx: &App,
-) -> impl IntoElement {
-    let theme = cx.global::<Theme>();
-    let controls = window.window_controls();
-    let (grow, grow_icon) = match window.is_maximized() {
-        true => ("Restore", "restore"),
-        false => ("Maximize", "maximize"),
-    };
+/// A row at the top, by which the window is dragged. What can be pressed in it has to
+/// occlude it.
+pub fn bar(id: &'static str) -> Stateful<Div> {
     div()
-        .id("title-bar")
-        .h(ui(TITLE_BAR))
+        .id(id)
+        .h(ui(BAR))
+        .w_full()
         .flex_none()
         .flex()
         .items_center()
@@ -129,53 +110,39 @@ fn title_bar(
                 window.show_window_menu(event.position)
             })
         })
-        // As wide as the buttons, so that the title is in the middle of the window.
-        .child(div().w(ui(120.)).flex_none().child(left))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .justify_center()
-                .child(title),
-        )
-        .child(
-            div()
-                .w(ui(120.))
-                .h_full()
-                .flex_none()
-                .flex()
-                .justify_end()
-                .items_center()
-                .pr(ui(6.))
-                .when(buttons && controls.minimize, |d| {
-                    d.child(button(
-                        "Minimize",
-                        "minimize",
-                        WindowControlArea::Min,
-                        theme,
-                        |w, _| w.minimize_window(),
-                    ))
-                })
-                .when(buttons && controls.maximize, |d| {
-                    d.child(button(
-                        grow,
-                        grow_icon,
-                        WindowControlArea::Max,
-                        theme,
-                        |w, _| w.zoom_window(),
-                    ))
-                })
-                .when(buttons, |d| {
-                    d.child(button(
-                        "Close",
-                        "close",
-                        WindowControlArea::Close,
-                        theme,
-                        |w, cx| w.dispatch_action(Box::new(Run(Command::CloseWindow)), cx),
-                    ))
-                }),
-        )
+}
+
+/// The window's own buttons, for the right end of the bar.
+pub fn buttons(window: &Window, cx: &App) -> Option<impl IntoElement> {
+    let theme = cx.global::<Theme>();
+    let controls = window.window_controls();
+    let (grow, grow_icon) = match window.is_maximized() {
+        true => ("Restore", "restore"),
+        false => ("Maximize", "maximize"),
+    };
+    let (min, max, close) = (
+        WindowControlArea::Min,
+        WindowControlArea::Max,
+        WindowControlArea::Close,
+    );
+    let buttons = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .pl(ui(10.))
+        .pr(ui(6.))
+        .when(controls.minimize, |d| {
+            d.child(button("Minimize", "minimize", min, theme, |w, _| {
+                w.minimize_window()
+            }))
+        })
+        .when(controls.maximize, |d| {
+            d.child(button(grow, grow_icon, max, theme, |w, _| w.zoom_window()))
+        })
+        .child(button("Close", "close", close, theme, |w, cx| {
+            w.dispatch_action(Box::new(Run(Command::CloseWindow)), cx)
+        }));
+    ours(window).then_some(buttons)
 }
 
 fn button(

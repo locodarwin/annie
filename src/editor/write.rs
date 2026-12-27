@@ -61,11 +61,8 @@ fn is_address(text: &str) -> bool {
 pub struct Here {
     /// How the document is shown.
     pub mode: Command,
-    /// Whether it can be changed, and whether what is typed is markdown.
-    pub writes: bool,
+    /// Whether it can be changed, and what is typed is markdown.
     pub marks: bool,
-    pub undo: bool,
-    pub redo: bool,
     /// What the text is: a heading, or a paragraph.
     pub kind: Command,
     /// What would be taken away again.
@@ -76,13 +73,9 @@ impl Editor {
     pub fn here(&self, cx: &gpui::App) -> Here {
         let document = self.document.read(cx);
         let buffer = &document.buffer;
-        let writes = self.mode != Mode::Reading;
         let mut here = Here {
             mode: self.place().0,
-            writes,
-            marks: writes && document.language().is_none(),
-            undo: writes && buffer.can_undo(),
-            redo: writes && buffer.can_redo(),
+            marks: self.mode != Mode::Reading && document.language().is_none(),
             kind: Command::Paragraph,
             on: Vec::new(),
         };
@@ -390,9 +383,41 @@ impl Editor {
         self.edit(changes, after, false, window, cx);
     }
 
-    /// Puts fences around the selected lines.
+    /// Puts fences around the selected lines, or takes them away from around the cursor.
     pub(super) fn fence(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let buffer = &self.document.read(cx).buffer;
+        let document = self.document.read(cx);
+        let buffer = &document.buffer;
+        let code = document.markdown.leaf_at(self.selection.range().start);
+        let code = code.filter(|(_, b)| matches!(b.kind, Kind::Code { .. }));
+        if let Some((top, block)) = code {
+            let first = buffer.line_of(top + block.src.start);
+            let last = buffer.line_of(top + block.src.end.max(block.src.start + 1) - 1);
+            let fenced = |line: usize| {
+                let text = &buffer.text()[buffer.line(line)];
+                let text = text[md::marks(text).text..].trim();
+                text.starts_with("```") || text.starts_with("~~~")
+            };
+            let mut changes = Vec::new();
+            if fenced(first) {
+                let line = buffer.line(first);
+                let next = &buffer.text()[line.end..];
+                let end = next.starts_with(buffer.eol) as usize * buffer.eol.len();
+                changes.push((line.start..line.end + end, "".into()));
+            }
+            // With nothing inside, the first took the end of its line with it.
+            if last > first && fenced(last) {
+                let from = match last == first + 1 {
+                    true => buffer.line(last).start,
+                    false => buffer.line(last - 1).end,
+                };
+                changes.push((from..buffer.line(last).end, "".into()));
+            }
+            if changes.is_empty() {
+                return;
+            }
+            let after = super::carried(&changes, self.selection);
+            return self.edit(changes, after, false, window, cx);
+        }
         let lines = self.lines(cx);
         let (start, end) = (
             buffer.line(lines.start).start,
@@ -410,6 +435,31 @@ impl Editor {
             head: self.selection.head + by,
         };
         self.edit(changes, after, false, window, cx);
+    }
+
+    /// Puts a footnote at the cursor and goes to its text, at the end.
+    pub(super) fn footnote(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let buffer = &self.document.read(cx).buffer;
+        let (text, eol) = (buffer.text(), buffer.eol);
+        let free = (1..).find(|n| !text.contains(&format!("[^{n}]")));
+        let sign = format!("[^{}]", free.unwrap_or(1));
+        let at = self.selection.range().end;
+        let gap = match text.trim_end_matches([' ', '\t']) {
+            text if text.ends_with(&format!("{eol}{eol}")) => "".to_owned(),
+            text if text.ends_with(eol) => eol.to_owned(),
+            _ => format!("{eol}{eol}"),
+        };
+        let last = format!("{gap}{sign}: ");
+        let end = text.len() + sign.len() + last.len();
+        let changes = match at == text.len() {
+            true => vec![(at..at, format!("{sign}{eol}{eol}{sign}: "))],
+            false => vec![(at..at, sign), (text.len()..text.len(), last)],
+        };
+        let end = match changes.as_slice() {
+            [(_, new)] => at + new.len(),
+            _ => end,
+        };
+        self.edit(changes, Selection::at(end), false, window, cx);
     }
 
     /// Puts something on lines of its own, with the cursor where `§` is.

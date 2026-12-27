@@ -220,8 +220,8 @@ impl Render for Exporter {
         };
         let close = this.clone();
         let make = this.clone();
-        // Under the title bar, and with some room around it.
-        let most = window.viewport_size().height - ui(38. + 76.) - gpui::px(40.);
+        // Under the bar, and with some room around it.
+        let most = window.viewport_size().height - ui(42. + 76.) - gpui::px(40.);
         div()
             .absolute()
             .top_0()

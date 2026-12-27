@@ -1355,10 +1355,11 @@ impl Editor {
             }
             // Nothing here changes the document.
             Undo | Redo | Cut | Paste | PastePlain | BulletList | NumberedList | TaskList
-            | Quote | CodeBlock | Table | Picture | Rule | Contents | DeleteLine | Newline
-            | LineBreak | Indent | Outdent | Backspace | Delete | BackspaceWord | DeleteWord
-            | Tick | Bold | Italic | Code | Strike | Link | Paragraph | Heading1 | Heading2
-            | Heading3 | Heading4 | Heading5 | Heading6 | JumpNote => return true,
+            | Quote | CodeBlock | Table | Picture | Rule | Contents | Callout | Footnote
+            | Diagram | DeleteLine | Newline | LineBreak | Indent | Outdent | Backspace
+            | Delete | BackspaceWord | DeleteWord | Tick | Bold | Italic | Code | Strike | Link
+            | Paragraph | Heading1 | Heading2 | Heading3 | Heading4 | Heading5 | Heading6
+            | JumpNote => return true,
             _ => return false,
         };
         self.scroll_by(by, window, cx);
@@ -1454,12 +1455,25 @@ impl Editor {
 
     /// Makes the selected lines headings, or plain again if that is what they are.
     fn heading(&mut self, level: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let on = self.here(cx).on;
+        if on.contains(&Command::CodeBlock) {
+            // `#` begins a comment in there. Plain text again is what it can be.
+            if level == 0 {
+                self.fence(window, cx);
+            }
+            return;
+        }
         let buffer = &self.document.read(cx).buffer;
         let mut changes: Vec<(Range<usize>, String)> = Vec::new();
         for line in self.lines(cx) {
             let line = buffer.line(line);
             let text = &buffer.text()[line.clone()];
             let from = md::marks(text).text;
+            // A plain item or a quote gives up its mark to be a plain paragraph.
+            if level == 0 && !text[from..].starts_with('#') {
+                changes.push((line.start..line.start + from, String::new()));
+                continue;
+            }
             let signs = text[from..].bytes().take_while(|b| *b == b'#').count();
             let space = text[from + signs..].starts_with(' ') as usize;
             let old = if signs > 0 && space > 0 { signs + 1 } else { 0 };
@@ -1930,6 +1944,15 @@ impl Editor {
             | AlignCenter | AlignRight | TidyTable => self.change_grid(command, window, cx),
             Rule => self.insert_block("---\n\n§", window, cx),
             Contents => self.contents(window, cx),
+            Callout => self.insert_block("> [!NOTE]\n> §", window, cx),
+            Footnote => self.footnote(window, cx),
+            Diagram => {
+                self.insert_block(
+                    "```mermaid\nflowchart LR\n    A[§] --> B[End]\n```",
+                    window,
+                    cx,
+                );
+            }
             Picture => self.ask_picture(window, cx),
             Link => self.link(window, cx),
             Paragraph => self.heading(0, window, cx),

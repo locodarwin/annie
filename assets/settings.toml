@@ -33,7 +33,7 @@
 # A small map of the document along the scroll bar.
 # map = false
 
-# The toolbar under the title.
+# The tools in the bar over the page.
 # toolbar = true
 
 # Buttons for bold and the like over what is selected.
