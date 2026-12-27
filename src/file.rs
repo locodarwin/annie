@@ -1,5 +1,6 @@
 //! Reading files and saving them.
 
+use crate::lang::say;
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -90,8 +91,9 @@ pub fn encode(text: &str, encoding: Encoding) -> Option<Vec<u8>> {
 /// A file's text as it is, and how it is written.
 pub fn read(path: &Path) -> Result<(String, Encoding), String> {
     let name = path.display();
-    let bytes = fs::read(path).map_err(|e| format!("{name} can't be read: {}", why(&e)))?;
-    decode(&bytes).ok_or_else(|| format!("{name} isn't text, so annie would damage it"))
+    let bytes =
+        fs::read(path).map_err(|e| say!("{name} can't be read: {why}", name, why = why(&e)))?;
+    decode(&bytes).ok_or_else(|| say!("{name} isn't text, so annie would damage it", name))
 }
 
 /// Writes the text beside the file, then puts it in the file's place, so that the file is
@@ -102,15 +104,25 @@ pub fn save(path: &Path, text: &str, encoding: Encoding) -> Result<Encoding, Str
         Some(data) => (data, encoding),
         None => (text.as_bytes().to_vec(), Encoding::Utf8),
     };
-    write_beside(path, &data)
-        .map_err(|e| format!("{} can't be saved: {}", path.display(), why(&e)))?;
+    write_beside(path, &data).map_err(|e| {
+        say!(
+            "{path} can't be saved: {why}",
+            path = path.display(),
+            why = why(&e)
+        )
+    })?;
     Ok(encoding)
 }
 
 /// Writes a file that isn't text in the same way.
 pub fn write(path: &Path, data: &[u8]) -> Result<(), String> {
-    write_beside(path, data)
-        .map_err(|e| format!("{} can't be written: {}", path.display(), why(&e)))
+    write_beside(path, data).map_err(|e| {
+        say!(
+            "{path} can't be written: {why}",
+            path = path.display(),
+            why = why(&e)
+        )
+    })
 }
 
 fn write_beside(path: &Path, data: &[u8]) -> io::Result<()> {
@@ -139,11 +151,11 @@ fn write_beside(path: &Path, data: &[u8]) -> io::Result<()> {
 
 fn why(error: &io::Error) -> String {
     match error.kind() {
-        io::ErrorKind::NotFound => "there is no such file or folder".into(),
-        io::ErrorKind::PermissionDenied => "you aren't allowed to".into(),
-        io::ErrorKind::IsADirectory => "it is a folder".into(),
-        io::ErrorKind::StorageFull => "the disk is full".into(),
-        io::ErrorKind::ReadOnlyFilesystem => "it is read-only".into(),
+        io::ErrorKind::NotFound => say!("there is no such file or folder").into(),
+        io::ErrorKind::PermissionDenied => say!("you aren't allowed to").into(),
+        io::ErrorKind::IsADirectory => say!("it is a folder").into(),
+        io::ErrorKind::StorageFull => say!("the disk is full").into(),
+        io::ErrorKind::ReadOnlyFilesystem => say!("it is read-only").into(),
         _ => error.to_string(),
     }
 }

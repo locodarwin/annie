@@ -12,6 +12,7 @@ use crate::buffer::{Buffer, Edit, Selection};
 use crate::check::{self, Problem};
 use crate::code::{self, Tones};
 use crate::file::{self, Encoding, Stamp};
+use crate::lang::say;
 use crate::md::Markdown;
 use crate::settings::Settings;
 use crate::state;
@@ -174,9 +175,9 @@ impl Document {
             false => match path.parent().is_none_or(Path::is_dir) {
                 true => Default::default(),
                 false => {
-                    return Err(format!(
-                        "{} is in a folder that isn't there",
-                        path.display()
+                    return Err(say!(
+                        "{path} is in a folder that isn't there",
+                        path = path.display()
                     ));
                 }
             },
@@ -326,8 +327,8 @@ impl Document {
                 .to_string_lossy()
                 .into(),
             None if self.title.is_some() => self.title.unwrap_or_default().into(),
-            None if self.untitled > 1 => format!("Untitled {}", self.untitled),
-            None => "Untitled".into(),
+            None if self.untitled > 1 => say!("Untitled {number}", number = self.untitled),
+            None => say!("Untitled").into(),
         }
     }
 
@@ -350,8 +351,9 @@ impl Document {
     pub fn save(&mut self, path: PathBuf, cx: &mut Context<Self>) -> Task<Result<(), String>> {
         if self.theirs.is_some() && self.path.as_ref() == Some(&path) {
             let name = self.name();
-            return Task::ready(Err(format!(
-                "{name} was changed by another program too: choose which to keep first"
+            return Task::ready(Err(say!(
+                "{name} was changed by another program too: choose which to keep first",
+                name
             )));
         }
         if self.language().is_none() && crate::contents::found(self.buffer.text()).is_some() {
@@ -394,8 +396,8 @@ impl Document {
                         if went != encoding {
                             this.encoding = went;
                             let name = this.name();
-                            let why = "it has letters that its old encoding doesn't";
-                            cx.emit(Told(format!("{name} is saved as UTF-8 now: {why}")));
+                            let why = say!("it has letters that its old encoding doesn't");
+                            cx.emit(Told(say!("{name} is saved as UTF-8 now: {why}", name, why)));
                         }
                         this.stamp = stamp;
                         this.theirs = None;
@@ -408,9 +410,10 @@ impl Document {
                     Err(theirs) => {
                         this.met(theirs, cx);
                         match this.theirs {
-                            Some(_) => {
-                                Err(format!("{} was changed by another program", this.name()))
-                            }
+                            Some(_) => Err(say!(
+                                "{name} was changed by another program",
+                                name = this.name()
+                            )),
                             None => Ok(()),
                         }
                     }
@@ -462,8 +465,9 @@ impl Document {
                         this.theirs = None;
                         this.buffer.mark_unsaved();
                         let name = this.name();
-                        let what = "is gone from its folder. Saving puts it back";
-                        cx.emit(Told(format!("{name} {what}")));
+                        let said =
+                            say!("{name} is gone from its folder. Saving puts it back", name);
+                        cx.emit(Told(said));
                     }
                 }
                 cx.notify();

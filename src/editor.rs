@@ -39,6 +39,7 @@ use crate::code::Tones;
 use crate::commands::{Command, Run};
 use crate::diagram::Drawing;
 use crate::document::Document;
+use crate::lang::say;
 use crate::md::{self, Kind, Notes};
 use crate::page::{self, Hot, Item, Laid, Mode, Pictures, Setting};
 use crate::settings::{self, Settings};
@@ -639,7 +640,7 @@ impl Editor {
         links.retain(|l| l.picture);
         let next = links.iter().find(|l| l.src.start > here).or(links.first());
         let Some(next) = next else {
-            return "There are no pictures here".into();
+            return say!("There are no pictures here").into();
         };
         let said = match next.url.contains("://") {
             true => next.url.clone(),
@@ -667,8 +668,8 @@ impl Editor {
         };
         let Some(next) = next.or(around).cloned() else {
             let said = match cx.global::<Settings>().checks {
-                true => "No problems found",
-                false => "Looking for problems is off",
+                true => say!("No problems found"),
+                false => say!("Looking for problems is off"),
             };
             return cx.emit(Event::Say(said.into()));
         };
@@ -2698,9 +2699,9 @@ impl Render for Editor {
         self.speak(div().id("editor"), window, cx)
             .size_full()
             .key_context(match self.mode {
-                Mode::Reading => "Reading",
-                _ if self.is_vim_on(cx) => "Editing Normal",
-                _ => "Editing",
+                Mode::Reading => say!("Reading"),
+                _ if self.is_vim_on(cx) => say!("Editing Normal"),
+                _ => say!("Editing"),
             })
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, Run(command): &Run, window, cx| {

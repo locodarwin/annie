@@ -15,6 +15,7 @@ use crate::embed::Found;
 use crate::file;
 use crate::files::Home;
 use crate::html::{address, escape, words};
+use crate::lang::say;
 use crate::markup::Tag;
 use crate::md::{Flow, Refs, Span, inlines};
 use crate::page::{Mode, Shown};
@@ -174,7 +175,7 @@ impl Editor {
                     strike: false,
                     raise: px(0.),
                 };
-                let said = format!("{} px", (*width / theme::px(1.)).round());
+                let said = say!("{wide} px", wide = (*width / theme::px(1.)).round());
                 let corner = shown.area.bottom_right();
                 return Some(Handle {
                     corner: corner + point(self.left(), y),

@@ -12,6 +12,7 @@ use crate::commands::Run;
 use crate::controls::{button, pressable, tabbed};
 use crate::diff::{self, Hunk, diff, lines};
 use crate::document::Document;
+use crate::lang::say;
 use crate::theme::{Theme, ui};
 
 pub struct Closed;
@@ -214,14 +215,14 @@ impl Compare {
             _ => Some(StyledText::new(words.clone()).with_highlights(lit)),
         };
         let whose = match (theirs, self.earlier.is_some()) {
-            (false, false) => "Mine",
-            (true, false) => "Theirs",
-            (false, true) => "Now",
-            (true, true) => "Before",
+            (false, false) => say!("Mine"),
+            (true, false) => say!("Theirs"),
+            (false, true) => say!("Now"),
+            (true, true) => say!("Before"),
         };
         let label = match shown.is_some() {
             true => format!("{whose}: {words}"),
-            false => format!("{whose}: nothing"),
+            false => say!("{whose}: nothing", whose),
         };
         let it = div()
             .id(if theirs { "theirs" } else { "mine" })
@@ -266,7 +267,7 @@ impl Compare {
                 None => div()
                     .line_height(ui(19.))
                     .text_color(muted)
-                    .child("Nothing here"),
+                    .child(say!("Nothing here")),
             });
         let this = cx.entity();
         pressable(it, Role::RadioButton, label, cx, move |_, cx| {
@@ -290,9 +291,9 @@ impl Compare {
             .clone()
             .unwrap_or("JetBrains Mono".into());
         let who = match (part.both, part.alone) {
-            (true, _) => "Both changed this",
-            (_, true) => "They changed this",
-            (_, false) => "You changed this",
+            (true, _) => say!("Both changed this"),
+            (_, true) => say!("They changed this"),
+            (_, false) => say!("You changed this"),
         };
         div()
             .id(("part", at))
@@ -304,7 +305,7 @@ impl Compare {
                     .gap(ui(8.))
                     .text_size(ui(11.5))
                     .text_color(theme.muted)
-                    .child(format!("Line {}", part.line))
+                    .child(say!("Line {line}", line = part.line))
                     .when(self.earlier.is_none(), |d| {
                         d.child("·").child(
                             div()
@@ -344,13 +345,17 @@ impl Render for Compare {
         let both = self.parts.iter().filter(|p| p.both).count();
         let earlier = self.earlier.is_some();
         let said = match (self.parts.len(), both) {
-            (0, _) if earlier => "It is the same now as it was then.".to_owned(),
-            (1, _) if earlier => "One place differs. Choose what comes back.".into(),
-            (n, _) if earlier => format!("{n} places differ. Choose what comes back."),
-            (0, _) => "The words are the same. Only how lines end differs.".to_owned(),
-            (_, 0) => "Nothing was changed by both, so what each changed is chosen.".into(),
-            (_, 1) => "One place was changed by both. Choose which stays there.".into(),
-            (_, n) => format!("{n} places were changed by both. Choose which stays there."),
+            (0, _) if earlier => say!("It is the same now as it was then.").to_owned(),
+            (n, _) if earlier => say!(
+                "One place differs. Choose what comes back.|{n} places differ. Choose what comes back.",
+                n
+            ),
+            (0, _) => say!("The words are the same. Only how lines end differs.").to_owned(),
+            (_, 0) => say!("Nothing was changed by both, so what each changed is chosen.").into(),
+            (_, n) => say!(
+                "One place was changed by both. Choose which stays there.|{n} places were changed by both. Choose which stays there.",
+                n
+            ),
         };
         let tall = (window.viewport_size().height - ui(140.)).clamp(ui(260.), ui(720.));
         let does = |act: fn(&mut Self, &mut Context<Self>)| {
@@ -358,16 +363,16 @@ impl Render for Compare {
             move |_: &mut Window, cx: &mut App| this.update(cx, act)
         };
         let title = match earlier {
-            true => format!("{name}, now and before"),
-            false => format!("What changed in {name}"),
+            true => say!("{name}, now and before", name),
+            false => say!("What changed in {name}", name),
         };
         let (mine, theirs) = match &self.earlier {
-            Some(when) => ("Now".to_owned(), when.clone()),
-            None => ("Mine".into(), "Theirs, on the disk".into()),
+            Some(when) => (say!("Now").to_owned(), when.clone()),
+            None => (say!("Mine").into(), say!("Theirs, on the disk").into()),
         };
         let (all_mine, all_theirs) = match earlier {
-            true => ("All as it is now", "All as it was"),
-            false => ("All of mine", "All of theirs"),
+            true => (say!("All as it is now"), say!("All as it was")),
+            false => (say!("All of mine"), say!("All of theirs")),
         };
         let head = |name: String| {
             div()
@@ -378,7 +383,7 @@ impl Render for Compare {
         div()
             .id("compare")
             .role(Role::Dialog)
-            .aria_label("What changed")
+            .aria_label(say!("What changed"))
             .absolute()
             .top_0()
             .left_0()
@@ -458,8 +463,18 @@ impl Render for Compare {
                             .child(button(all_mine, false, cx, does(|c, cx| c.all(false, cx))))
                             .child(button(all_theirs, false, cx, does(|c, cx| c.all(true, cx))))
                             .child(div().flex_1())
-                            .child(button("Cancel", false, cx, does(|_, cx| cx.emit(Closed))))
-                            .child(button("Keep what is chosen", true, cx, does(Self::keep))),
+                            .child(button(
+                                say!("Cancel"),
+                                false,
+                                cx,
+                                does(|_, cx| cx.emit(Closed)),
+                            ))
+                            .child(button(
+                                say!("Keep what is chosen"),
+                                true,
+                                cx,
+                                does(Self::keep),
+                            )),
                     ),
             )
             .with_animation(

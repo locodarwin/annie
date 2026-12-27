@@ -11,6 +11,7 @@ The first release: a markdown viewer and editor for Windows and Linux, in one fi
 - **Files**: Files and Headings panels, tabs, splits, search and replace across a folder, what links to a file, `#tags`, links that follow a renamed file, sessions, and recovery after a crash.
 - **Export** to PDF, HTML, Word, OpenDocument, RTF, EPUB, plain text and a picture (PNG), of the document or a selection, and **import** from most of them, and from Org, reStructuredText, AsciiDoc, MediaWiki and DokuWiki.
 - **Yours to change**: the size of the text and, apart from it, of menus and panels; themes with an editor for their colors, Omarchy's themes built in, and every key. Vim's keys are there if you turn them on.
+- **In nine languages**: English, German, Spanish, French, Dutch, Norwegian, Swedish, Ukrainian and Russian. annie speaks the system's, or the one you choose in Settings.
 - **Earlier versions**: what a file had in it at each save is kept on your computer, to compare and to bring back. Settings can turn that off.
 - **Private**: no accounts and no telemetry. annie goes online only to look for a new version, if you turn that on in Settings.
 

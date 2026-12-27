@@ -10,6 +10,7 @@ use gpui::{
 };
 
 use crate::editor::Editor;
+use crate::lang::say;
 use crate::page::Slide;
 use crate::spoken::{self, aloud};
 use crate::theme::{self, Theme, ui};
@@ -156,7 +157,12 @@ impl Render for Slides {
         let said = said.unwrap_or_default();
         aloud(
             div().id("slides"),
-            format!("Slide {} of {count}. {said}", self.at + 1),
+            say!(
+                "Slide {at} of {count}. {said}",
+                at = self.at + 1,
+                count,
+                said
+            ),
         )
         .absolute()
         .top_0()

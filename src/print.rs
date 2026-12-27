@@ -4,6 +4,7 @@
 use std::path::Path;
 
 use crate::export::Job;
+use crate::lang::say;
 
 /// Asks how to print a text and prints it, on a thread that may wait for the answer.
 /// `owner` is the window that asks, from `front`. False if nothing was printed.
@@ -59,9 +60,9 @@ mod system {
             file.seek(SeekFrom::Start(0))?;
             Ok(file)
         });
-        let file = written.map_err(|e| format!("The pages can't be given to the printer: {e}"))?;
+        let file = written.map_err(|e| say!("The pages can't be given to the printer: {e}", e))?;
         let asked = ask(title, &file);
-        asked.map_err(|e| format!("The print window can't be opened: {e}"))
+        asked.map_err(|e| say!("The print window can't be opened: {e}", e))
     }
 
     /// Bytes as D-Bus has them: every value at a multiple of its own size.
@@ -170,7 +171,9 @@ mod system {
                 let run = std::env::var_os("XDG_RUNTIME_DIR")?;
                 UnixStream::connect(Path::new(&run).join("bus")).ok()
             };
-            let stream = stream.or_else(usual).ok_or("there is no session bus")?;
+            let stream = stream
+                .or_else(usual)
+                .ok_or(say!("there is no session bus"))?;
             let mut bus = Bus { stream, serial: 0 };
             let user = said(std::fs::metadata("/proc/self"))?.uid().to_string();
             let user: String = user.bytes().map(|b| format!("{b:02x}")).collect();
@@ -197,7 +200,7 @@ mod system {
             }
             match line.starts_with(hear.as_bytes()) {
                 true => Ok(()),
-                false => Err("the session bus doesn't let annie in".into()),
+                false => Err(say!("the session bus doesn't let annie in").into()),
             }
         }
 
@@ -279,7 +282,7 @@ mod system {
             };
             let (body, fields) = (number(4) as usize, number(12) as usize);
             if body + fields > 1 << 26 {
-                return Err("the session bus says something odd".into());
+                return Err(say!("the session bus says something odd").into());
             }
             let mut rest = vec![0; fields.next_multiple_of(8) + body];
             said(self.stream.read_exact(&mut rest))?;
@@ -339,7 +342,7 @@ mod system {
             "not activatable",
         ];
         match text.is_empty() || missing.iter().any(|m| text.contains(m)) {
-            true => "this desktop has none. Export a PDF and print that".into(),
+            true => say!("this desktop has none. Export a PDF and print that").into(),
             false => text,
         }
     }
@@ -567,14 +570,15 @@ mod system {
             // SAFETY: it only asks what went wrong last.
             return match unsafe { CommDlgExtendedError() } {
                 0 => Ok(false),
-                0x1008 => Err("There is no printer on this computer".into()),
-                error => Err(format!(
-                    "The print window can't be opened (error {error:#x})"
+                0x1008 => Err(say!("There is no printer on this computer").into()),
+                error => Err(say!(
+                    "The print window can't be opened (error {error})",
+                    error = format!("{error:#x}")
                 )),
             };
         }
         if ask.context.is_null() {
-            return Err("The printer doesn't answer".into());
+            return Err(say!("The printer doesn't answer").into());
         }
         let canvas = Canvas::new(ask.context);
         let paper = Paper {
@@ -717,7 +721,7 @@ mod system {
                 if !drawn {
                     // SAFETY: the document that was begun is given up.
                     unsafe { AbortDoc(self.context) };
-                    return Err("The printer stopped".into());
+                    return Err(say!("The printer stopped").into());
                 }
             }
             // SAFETY: the document that was begun is ended.

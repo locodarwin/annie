@@ -8,6 +8,7 @@ use gpui::{
 use super::{Format, MARGINS, SIZES, Sheet};
 use crate::commands::Run;
 use crate::controls::{button, choices, switch};
+use crate::lang::{say, word};
 use crate::settings::Settings;
 use crate::theme::{Theme, ui};
 
@@ -121,35 +122,41 @@ impl Exporter {
         };
         if let Some((key, now)) = theme {
             let mut all = vec![
-                ("paper".to_owned(), "Paper".into()),
-                ("current".to_owned(), "As on the screen".into()),
+                ("paper".to_owned(), say!("Paper").into()),
+                ("current".to_owned(), say!("As on the screen").into()),
             ];
             if !all.iter().any(|(name, _)| name == now) {
                 all.push((now.clone(), now.clone().into()));
             }
-            rows.push(("Theme", self.setting(key, all, now, cx)));
+            rows.push((say!("Theme"), self.setting(key, all, now, cx)));
         }
         if self.format.has_paper() {
-            let all = SIZES.iter().map(|s| (s.0.to_owned(), s.1.into())).collect();
-            rows.push(("Paper", self.setting("paper", all, sheet.paper, cx)));
+            let all = SIZES
+                .iter()
+                .map(|s| (s.0.to_owned(), word(s.1).into()))
+                .collect();
+            rows.push((say!("Paper"), self.setting("paper", all, sheet.paper, cx)));
             let all = MARGINS
                 .iter()
-                .map(|m| (m.0.to_owned(), m.1.into()))
+                .map(|m| (m.0.to_owned(), word(m.1).into()))
                 .collect();
-            rows.push(("Margins", self.setting("margins", all, sheet.margins, cx)));
+            rows.push((
+                say!("Margins"),
+                self.setting("margins", all, sheet.margins, cx),
+            ));
         }
         let pdf = self.format == Format::Pdf;
         let switches = [
             (
-                "Landscape",
+                say!("Landscape"),
                 "landscape",
                 sheet.landscape,
                 self.format.has_paper(),
             ),
-            ("Page numbers", "page-numbers", sheet.numbers, pdf),
-            ("Title on top", "page-header", sheet.header, pdf),
-            ("Contents", "pdf-contents", sheet.contents, pdf),
-            ("Bookmarks", "pdf-bookmarks", sheet.bookmarks, pdf),
+            (say!("Page numbers"), "page-numbers", sheet.numbers, pdf),
+            (say!("Title on top"), "page-header", sheet.header, pdf),
+            (say!("Contents"), "pdf-contents", sheet.contents, pdf),
+            (say!("Bookmarks"), "pdf-bookmarks", sheet.bookmarks, pdf),
         ];
         let switches: Vec<_> = switches.into_iter().filter(|s| s.3).collect();
         if !switches.is_empty() {
@@ -158,14 +165,14 @@ impl Exporter {
                     .flex()
                     .items_center()
                     .gap(ui(8.))
-                    .w(ui(148.))
+                    .w(ui(186.))
                     .h(ui(28.))
                     .child(self.turned(key, name, on, cx))
                     .child(name)
             };
             let switches: Vec<_> = switches.into_iter().map(both).collect();
-            let all = div().flex().flex_wrap().w(ui(460.)).children(switches);
-            rows.push(("Pages", all.into_any_element()));
+            let all = div().flex().flex_wrap().w(ui(570.)).children(switches);
+            rows.push((say!("Pages"), all.into_any_element()));
         }
         rows
     }
@@ -190,10 +197,10 @@ impl Render for Exporter {
         let mut which = vec![(Which::Document, self.name.clone())];
         which.extend(
             self.chosen
-                .then(|| (Which::Selection, "The selection".into())),
+                .then(|| (Which::Selection, say!("The selection").into())),
         );
         if let Some(folder) = &self.folder {
-            let every = format!("Every document in {folder}");
+            let every = say!("Every document in {folder}", folder);
             which.push((Which::Folder, every.into()));
         }
         let which = (which.len() > 1).then(|| {
@@ -250,7 +257,7 @@ impl Render for Exporter {
             .child(
                 div()
                     .id("export")
-                    .w(ui(730.))
+                    .w(ui(760.))
                     .max_w_full()
                     .max_h(most)
                     .overflow_y_scroll()
@@ -270,7 +277,7 @@ impl Render for Exporter {
                             .text_size(ui(15.))
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .mb(ui(6.))
-                            .child("Export"),
+                            .child(say!("Export")),
                     )
                     .child(div().flex().child(formats))
                     .child(
@@ -281,7 +288,7 @@ impl Render for Exporter {
                             .mb(ui(8.))
                             .child(self.format.said()),
                     )
-                    .children(which.map(|w| row(("Of", w))))
+                    .children(which.map(|w| row((say!("Of"), w))))
                     .children(rows.into_iter().map(row))
                     .child(
                         div()
@@ -289,10 +296,10 @@ impl Render for Exporter {
                             .justify_end()
                             .gap(ui(6.))
                             .mt(ui(14.))
-                            .child(button("Cancel", false, cx, move |_, cx| {
+                            .child(button(say!("Cancel"), false, cx, move |_, cx| {
                                 close.update(cx, |_, cx| cx.emit(Event::Closed))
                             }))
-                            .child(button("Export…", true, cx, move |_, cx| {
+                            .child(button(say!("Export…"), true, cx, move |_, cx| {
                                 make.update(cx, |this, cx| {
                                     cx.emit(Event::Make(this.format, this.which))
                                 })

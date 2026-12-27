@@ -1,0 +1,1524 @@
+   {part} of {all}
+	   {part} van {all}
+ can't be shown
+	 kan niet worden getoond
++  Add a field
+	+  Veld toevoegen
+, not saved yet
+	, nog niet opgeslagen
+. The one that is open isn't saved yet|. The {n} that are open aren't saved yet
+	. Het geopende bestand is nog niet opgeslagen|. De {n} geopende bestanden zijn nog niet opgeslagen
+. {wrong}, so that was left alone
+	. {wrong}, dus dat bleef zoals het was
+1 file that isn't open is changed and saved at once.|{n} files that aren't open are changed and saved at once.
+	1 bestand dat niet open is, wordt meteen gewijzigd en opgeslagen.|{n} bestanden die niet open zijn, worden meteen gewijzigd en opgeslagen.
+1 minute|{n} minutes
+	1 minuut|{n} minuten
+A ) is missing
+	Er ontbreekt een )
+A ] is missing
+	Er ontbreekt een ]
+A book for reading devices, with a part for every large heading.
+	Een boek voor e-readers, met een deel voor elke grote kop.
+A folder can't be chosen: {error}
+	Er kan geen map worden gekozen: {error}
+A folder can't go into itself
+	Een map kan niet in zichzelf
+A heading in a quote or a list stays where it is
+	Een kop in een citaat of lijst blijft waar hij is
+A level {level} heading right after one of level {before}
+	Een kop van niveau {level} direct na een van niveau {before}
+A place to save can't be chosen: {error}
+	Er kan geen plek worden gekozen: {error}
+A range goes from a letter to a letter
+	Een bereik gaat van teken tot teken
+A theme is a file in {themes}, named after the theme, such as {name}. It counts as soon as it is saved. This is one, and it can leave out any of these lines:
+	Een thema is een bestand in {themes} dat naar het thema heet, zoals {name}. Het geldt zodra het opgeslagen is. Dit is er een, en elk van deze regels mag ontbreken:
+Add a column to the left
+	Kolom links toevoegen
+Add a column to the right
+	Kolom rechts toevoegen
+Add a row above
+	Rij erboven toevoegen
+Add a row below
+	Rij eronder toevoegen
+Added lines
+	Nieuwe regels
+Align the column left
+	Kolom links uitlijnen
+Align the column right
+	Kolom rechts uitlijnen
+All
+	Alles
+All as it is now
+	Alles zoals nu
+All as it was
+	Alles zoals toen
+All commands…
+	Alle opdrachten…
+All of mine
+	Alles van mij
+All of theirs
+	Alles van de ander
+All of them…
+	Allemaal…
+An empty line
+	Een lege regel
+And of what is printed.
+	En van wat wordt afgedrukt.
+And put them around what is selected.
+	En zet ze om wat geselecteerd is.
+April
+	april
+As on the screen
+	Zoals op het scherm
+As the system is
+	Zoals het systeem
+As the theme has it
+	Zoals het thema
+As usual
+	Zoals gewoonlijk
+Attributes
+	Attributen
+August
+	augustus
+Autosave is off
+	Automatisch opslaan staat uit
+Autosave is on
+	Automatisch opslaan staat aan
+Back
+	Terug
+Backspace
+	Backspace
+Bare HTML
+	Kale HTML
+Before
+	Eerder
+Begin it
+	Maken
+Begin it? It would be {path}.
+	Maken? Het wordt {path}.
+Begin with a template
+	Met een sjabloon beginnen
+Beside the document
+	Naast het document
+Blue
+	Blauw
+Bold
+	Vet
+Bold and the like
+	Vet en dergelijke
+Bookmark this line
+	Bladwijzer bij deze regel
+Bookmarks
+	Bladwijzers
+Bookmarks…
+	Bladwijzers…
+Both changed this
+	Beide hebben dit gewijzigd
+Broken links, missing pictures and footnotes.
+	Kapotte links, ontbrekende afbeeldingen en voetnoten.
+Brought back what wasn't saved: {names}
+	Teruggehaald wat niet opgeslagen was: {names}
+Bullet list
+	Opsomming
+Buttons over what is selected
+	Knoppen boven de selectie
+Callout
+	Kader
+Cancel
+	Annuleren
+Caution
+	Voorzichtig
+Center the column
+	Kolom centreren
+Changes go into {name}.toml.
+	Wijzigingen komen in {name}.toml.
+Characters
+	Tekens
+Checklist
+	Takenlijst
+Choose a font
+	Kies een lettertype
+Choose a language
+	Kies een taal
+Choose a theme
+	Kies een thema
+Choose a theme…
+	Thema kiezen…
+Choose the theme for a dark system
+	Kies het thema voor een donker systeem
+Choose the theme for a light system
+	Kies het thema voor een licht systeem
+Choose the theme for dark…
+	Thema voor donker kiezen…
+Choose the theme for exports
+	Kies het thema voor exports
+Choose the theme for light…
+	Thema voor licht kiezen…
+Close
+	Sluiten
+Close brackets and quotes
+	Haakjes en aanhalingstekens sluiten
+Close others
+	Andere sluiten
+Close window
+	Venster sluiten
+Code
+	Code
+Code block
+	Codeblok
+Colors
+	Kleuren
+Colors of the theme
+	Kleuren van het thema
+Column
+	Kolom
+Command
+	Opdracht
+Comments
+	Opmerkingen
+Contents
+	Inhoud
+Copied {url}
+	{url} gekopieerd
+Copy
+	Kopiëren
+Copy as
+	Kopiëren als
+Copy as markdown
+	Kopiëren als markdown
+Copy as plain text
+	Kopiëren als platte tekst
+Copy its address
+	Adres kopiëren
+Copy path
+	Pad kopiëren
+Copy with formatting
+	Kopiëren met opmaak
+Ctrl
+	Ctrl
+Cursor
+	Cursor
+Cut
+	Knippen
+Cyan
+	Cyaan
+December
+	december
+Del
+	Del
+Delete
+	Verwijderen
+Delete a word
+	Woord verwijderen
+Delete a word back
+	Woord ervoor verwijderen
+Delete back
+	Teken ervoor verwijderen
+Delete line
+	Regel verwijderen
+Diagram
+	Diagram
+Don't save
+	Niet opslaan
+Done
+	Klaar
+Down
+	Omlaag
+EPUB…
+	EPUB…
+Earlier versions of the file
+	Eerdere versies van het bestand
+Edit
+	Bewerken
+Edit the colors…
+	Kleuren bewerken…
+Edit the theme's colors…
+	Kleuren van het thema bewerken…
+Editing
+	Bewerken
+Editing Normal
+	Bewerken, normale modus
+End
+	End
+Enter
+	Enter
+Enter follows it    Ctrl+\ opens it in a split    Ctrl+C copies it
+	Enter volgt hem    Ctrl+\ opent hem ernaast    Ctrl+C kopieert hem
+Esc
+	Esc
+Every command can be run by its name: {palette} opens a list, and typing a part of the name finds it.
+	Elke opdracht is met zijn naam uit te voeren: {palette} opent een lijst, en een deel van de naam typen is genoeg.
+Every document in {folder}
+	Elk document in {folder}
+Export
+	Exporteren
+Export as EPUB…
+	Exporteren als EPUB…
+Export as HTML without styles…
+	Exporteren als HTML zonder stijlen…
+Export as HTML…
+	Exporteren als HTML…
+Export as OpenDocument…
+	Exporteren als OpenDocument…
+Export as PDF…
+	Exporteren als PDF…
+Export as Word…
+	Exporteren voor Word…
+Export as a picture…
+	Exporteren als afbeelding…
+Export as plain text…
+	Exporteren als platte tekst…
+Export as rich text…
+	Exporteren als RTF…
+Export here
+	Hierheen exporteren
+Exported 1 document to {path}|Exported {n} documents to {path}
+	1 document geëxporteerd naar {path}|{n} documenten geëxporteerd naar {path}
+Exported to {path}
+	Geëxporteerd naar {path}
+Exported {done} of {n} documents. {first}
+	{done} van {n} documenten geëxporteerd. {first}
+Exporting…
+	Bezig met exporteren…
+Export…
+	Exporteren…
+February
+	februari
+File
+	Bestand
+Files at the right, and Headings at the left.
+	Bestanden rechts en Koppen links.
+Files can't be chosen: {error}
+	Er kunnen geen bestanden worden gekozen: {error}
+Files in {name}
+	Bestanden in {name}
+Files panel
+	Paneel Bestanden
+Find
+	Zoeken
+Find a command or a key
+	Zoek een opdracht of toets
+Find and replace
+	Zoeken en vervangen
+Find the next
+	Volgende zoeken
+Find the one before
+	Vorige zoeken
+Focus on the paragraph
+	Focus op de alinea
+Fold or unfold everything
+	Alles in- of uitklappen
+Fold or unfold what is here
+	Dit in- of uitklappen
+Folder
+	Map
+Folder for pictures
+	Map voor afbeeldingen
+Follow a link
+	Een link volgen
+Follow the link
+	De link volgen
+Follow the system
+	Het systeem volgen
+Font
+	Lettertype
+Font of code
+	Lettertype van code
+Font of headings
+	Lettertype van koppen
+Footnote
+	Voetnoot
+For LibreOffice and others that open OpenDocument files.
+	Voor LibreOffice en andere die OpenDocument-bestanden openen.
+For Word and Google Docs, with real headings, lists and footnotes.
+	Voor Word en Google Docs, met echte koppen, lijsten en voetnoten.
+For any word processor, however old.
+	Voor elke tekstverwerker, hoe oud ook.
+For bold, links and the like.
+	Voor vet, links en dergelijke.
+Forget the session
+	Sessie vergeten
+Format
+	Opmaak
+Forward
+	Vooruit
+Friday
+	vrijdag
+Front matter
+	Metagegevens (front matter)
+Full screen
+	Volledig scherm
+Full screen, with only the page
+	Volledig scherm, met alleen de pagina
+Functions
+	Functies
+Getting annie {version}…
+	annie {version} wordt opgehaald…
+Given to the printer
+	Aan de printer gegeven
+Go
+	Ga naar
+Go between a footnote and its text
+	Tussen een voetnoot en zijn tekst springen
+Go to a bookmark
+	Naar een bladwijzer
+Go to a heading, or a line by its number
+	Naar een kop, of naar een regel met zijn nummer
+Go to a line or a heading…
+	Naar een regel of kop…
+Go to the end
+	Naar het einde
+Go to the end of the line
+	Naar het einde van de regel
+Go to the start
+	Naar het begin
+Go to the start of the line
+	Naar het begin van de regel
+Green
+	Groen
+HTML…
+	HTML…
+Heading 1
+	Kop 1
+Heading 2
+	Kop 2
+Heading 3
+	Kop 3
+Heading 4
+	Kop 4
+Heading 5
+	Kop 5
+Heading 6
+	Kop 6
+Headings
+	Koppen
+Headings panel
+	Paneel Koppen
+Help
+	Hulp
+Home
+	Home
+How it is shown: {name}
+	Weergave: {name}
+Import
+	Importeren
+Important
+	Belangrijk
+Import…
+	Importeren…
+In PDF files.
+	In PDF-bestanden.
+In letters.
+	In letters.
+In percent, with the tabs, the toolbar and this window.
+	In procenten, met de tabs, de werkbalk en dit venster.
+In source.
+	In de bron.
+In spaces, which the Tab key puts in.
+	In spaties, die de Tab-toets invoegt.
+In the corner.
+	In de hoek.
+Indent
+	Inspringen
+Ins
+	Ins
+Insert
+	Invoegen
+Insert a callout
+	Kader invoegen
+Insert a diagram
+	Diagram invoegen
+Insert a footnote
+	Voetnoot invoegen
+Insert a rule
+	Lijn invoegen
+Insert a table
+	Tabel invoegen
+It has changes that will be lost otherwise.
+	De wijzigingen erin gaan anders verloren.
+It is said twice how many times
+	Er staat twee keer hoe vaak
+It is the same now as it was then.
+	Het is nu hetzelfde als toen.
+It shows itself, so it stops here
+	Het toont zichzelf, dus het stopt hier
+Italic
+	Cursief
+January
+	januari
+July
+	juli
+June
+	juni
+Keep earlier versions
+	Eerdere versies houden
+Keep mine
+	De mijne houden
+Keep one pane
+	Eén deelvenster houden
+Keep the cursor's line at one height
+	De cursorregel op één hoogte houden
+Keep the line at one height
+	De regel op één hoogte houden
+Keep what is chosen
+	De keuze houden
+Keys
+	Toetsen
+Keys and commands
+	Toetsen en opdrachten
+Keys and fields
+	Sleutels en velden
+Keywords
+	Sleutelwoorden
+Kind of text: {kind}
+	Soort tekst: {kind}
+Landscape
+	Liggend
+Language
+	Taal
+Larger
+	Groter
+Larger menus and panels
+	Grotere menu's en panelen
+Left
+	Links
+Legal
+	Legal
+Letter
+	Letter
+Line length
+	Regellengte
+Line numbers
+	Regelnummers
+Line numbers in source
+	Regelnummers in de bron
+Line spacing
+	Regelafstand
+Line {line}
+	Regel {line}
+Line {line}, column {column}
+	Regel {line}, kolom {column}
+Line {line}: {text}
+	Regel {line}: {text}
+Lines
+	Regels
+Link
+	Link
+Links and accents
+	Links en accenten
+Links follow what is moved
+	Links volgen wat verplaatst wordt
+Links here
+	Links hierheen
+Links in 1 document follow {name}|Links in {n} documents follow {name}
+	Links in 1 document volgen {name}|Links in {n} documenten volgen {name}
+Links to this file
+	Links naar dit bestand
+Links…
+	Links…
+Live
+	Live
+Live editing
+	Live bewerken
+Live preview
+	Voorbeeld ernaast
+Look
+	Uiterlijk
+Look for a new version
+	Zoeken naar een nieuwe versie
+Look for new versions
+	Zoeken naar nieuwe versies
+Looking for a new version…
+	Zoeken naar een nieuwe versie…
+Looking for problems is off
+	Zoeken naar problemen staat uit
+Looking…
+	Zoeken…
+Looks through every file in {folder}
+	Doorzoekt elk bestand in {folder}
+Looks through the files that are open
+	Doorzoekt de open bestanden
+Magenta
+	Magenta
+Make panes even
+	Deelvensters gelijk maken
+Make the theme your own, with the page beside it.
+	Maak het thema je eigen, met de pagina ernaast.
+Map of the document
+	Overzicht van het document
+March
+	maart
+Margins
+	Marges
+Markdown document
+	Markdown-document
+Markdown files
+	Markdown-bestanden
+Markdown files open with annie now
+	Markdown-bestanden openen nu met annie
+Math
+	Formule
+Maximize
+	Maximaliseren
+May
+	mei
+Medium
+	Medium
+Menu
+	Menu
+Menus and panels at their usual size
+	Menu's en panelen op gewone grootte
+Menus and panels: {to}%
+	Menu's en panelen: {to}%
+Mine
+	De mijne
+Minimize
+	Minimaliseren
+Modes, motions, operators, registers and “:” lines.
+	Modi, bewegingen, operatoren, registers en “:”-regels.
+Monday
+	maandag
+More choices…
+	Meer keuzes…
+Move a page down
+	Een pagina omlaag
+Move a page up
+	Een pagina omhoog
+Move a word left
+	Een woord naar links
+Move a word right
+	Een woord naar rechts
+Move down
+	Omlaag
+Move half a page down
+	Een halve pagina omlaag
+Move half a page up
+	Een halve pagina omhoog
+Move left
+	Naar links
+Move right
+	Naar rechts
+Move tab left
+	Tab naar links verplaatsen
+Move tab right
+	Tab naar rechts verplaatsen
+Move the column left
+	Kolom naar links verplaatsen
+Move the column right
+	Kolom naar rechts verplaatsen
+Move the row down
+	Rij omlaag verplaatsen
+Move the row up
+	Rij omhoog verplaatsen
+Move to trash
+	Naar de prullenbak
+Move up
+	Omhoog
+Name in the settings
+	Naam in de instellingen
+Narrow
+	Smal
+New file
+	Nieuw bestand
+New folder
+	Nieuwe map
+New from a template…
+	Nieuw met een sjabloon…
+New line
+	Nieuwe regel
+New line in the same paragraph
+	Nieuwe regel in dezelfde alinea
+New versions can't be looked up: the answer was {code}
+	Nieuwe versies kunnen niet worden opgezocht: het antwoord was {code}
+New versions can't be looked up: {said}
+	Nieuwe versies kunnen niet worden opgezocht: {said}
+New window
+	Nieuw venster
+Next heading
+	Volgende kop
+Next match
+	Volgende treffer
+Next pane
+	Volgend deelvenster
+Next picture
+	Volgende afbeelding
+Next problem in the document
+	Volgende probleem in het document
+Next tab
+	Volgende tab
+Next theme
+	Volgend thema
+Next way of showing the document
+	Volgende weergave
+No line is marked. “Bookmark this line” marks one.
+	Er is geen regel gemarkeerd. “Bladwijzer bij deze regel” markeert er een.
+No other file was open lately
+	Er was de laatste tijd geen ander bestand open
+No problems found
+	Geen problemen gevonden
+None
+	Geen
+Normal
+	Normaal
+Not now
+	Niet nu
+Note
+	Opmerking
+Nothing found
+	Niets gevonden
+Nothing here
+	Hier is niets
+Nothing in {folder} has a #tag yet.
+	In {folder} heeft nog niets een #tag.
+Nothing in {folder} links to {name}.
+	Niets in {folder} verwijst naar {name}.
+Nothing refers to this footnote
+	Niets verwijst naar deze voetnoot
+Nothing was changed by both, so what each changed is chosen.
+	Niets is door beide gewijzigd, dus gekozen is wat elk wijzigde.
+Nothing was found
+	Er is niets gevonden
+November
+	november
+Now
+	Nu
+Numbered list
+	Genummerde lijst
+Numbers
+	Getallen
+October
+	oktober
+Of
+	Van
+Of each page of a PDF file.
+	Op elke pagina van een PDF-bestand.
+Of the groups with a ? only (?: is known
+	Van de groepen met een ? is alleen (?: bekend
+On a page before a PDF file's others.
+	Op een pagina vóór de andere van een PDF-bestand.
+Once a day, at github.com. annie asks nothing else of the network.
+	Eén keer per dag, op github.com. Verder vraagt annie niets aan het netwerk.
+One file for a browser, with its pictures, fonts and colors in it.
+	Eén bestand voor een browser, met zijn afbeeldingen, lettertypen en kleuren erin.
+One for each save, on this computer only.
+	Eén per keer opslaan, alleen op deze computer.
+One place differs. Choose what comes back.|{n} places differ. Choose what comes back.
+	Eén plek verschilt. Kies wat terugkomt.|{n} plekken verschillen. Kies wat terugkomt.
+One place was changed by both. Choose which stays there.|{n} places were changed by both. Choose which stays there.
+	Eén plek is door beide gewijzigd. Kies wat daar blijft.|{n} plekken zijn door beide gewijzigd. Kies wat daar blijft.
+One tall picture of the page, as a PNG, to show anywhere.
+	Eén hoge afbeelding van de pagina, als PNG, om overal te laten zien.
+Only the bare tags, to put in a page of your own.
+	Alleen de kale tags, voor in een eigen pagina.
+Only the words.
+	Alleen de woorden.
+Open
+	Openen
+Open a file
+	Een bestand openen
+Open a folder to see its tags.
+	Open een map om de tags erin te zien.
+Open a recent file
+	Een recent bestand openen
+Open beside
+	Ernaast openen
+Open by name…
+	Openen op naam…
+Open files
+	Open bestanden
+Open folder…
+	Map openen…
+Open it to read on
+	Open het om verder te lezen
+Open markdown files with annie
+	Markdown-bestanden met annie openen
+Open recent
+	Recent geopend
+Open recent…
+	Recent geopend…
+Open the file
+	Bestand openen
+Open the folder
+	De map openen
+Open the templates
+	De sjablonen openen
+Open them with annie, from the desktop and other programs.
+	Open ze met annie, vanaf het bureaublad en vanuit andere programma's.
+Open what was open
+	Openen wat open was
+OpenDocument
+	OpenDocument
+OpenDocument…
+	OpenDocument…
+Open…
+	Openen…
+Orange
+	Oranje
+Outdent
+	Uitspringen
+Over the page, with what is done most to text.
+	Boven de pagina, met wat je het meest met tekst doet.
+PDF…
+	PDF…
+Page
+	Pagina
+Page numbers
+	Paginanummers
+Pages
+	Pagina's
+Pages that look the same everywhere, to send or to print.
+	Pagina's die er overal hetzelfde uitzien, om te sturen of af te drukken.
+Palette
+	Palet
+Panels and code
+	Panelen en code
+Paper
+	Papier
+Paragraph
+	Alinea
+Paragraphs
+	Alinea's
+Parts
+	Onderdelen
+Paste
+	Plakken
+Paste as plain text
+	Plakken als platte tekst
+PgDn
+	PgDn
+PgUp
+	PgUp
+Picture
+	Afbeelding
+Picture from a file…
+	Afbeelding uit een bestand…
+Picture: {name}
+	Afbeelding: {name}
+Picture: {words}
+	Afbeelding: {words}
+Pictures can't be chosen: {error}
+	Er kunnen geen afbeeldingen worden gekozen: {error}
+Picture…
+	Afbeelding…
+Pin tab
+	Tab vastzetten
+Plain paragraph
+	Gewone alinea
+Plain text
+	Platte tekst
+Plain text…
+	Platte tekst…
+Present as slides
+	Als dia's tonen
+Press the new keys. Esc: leave it, Backspace: none
+	Druk op de nieuwe toetsen. Esc: zo laten, Backspace: geen
+Preview
+	Voorbeeld
+Previous heading
+	Vorige kop
+Previous match
+	Vorige treffer
+Previous pane
+	Vorig deelvenster
+Previous tab
+	Vorige tab
+Previous theme
+	Vorig thema
+Print…
+	Afdrukken…
+Problem before
+	Vorige probleem
+Quiet text
+	Rustige tekst
+Quit
+	Stoppen
+Quote
+	Citaat
+Read and write markdown
+	Markdown lezen en schrijven
+Reading
+	Lezen
+Reading time
+	Leestijd
+Red
+	Rood
+Redo
+	Opnieuw
+Regular expression
+	Reguliere expressie
+Remove the column
+	Kolom verwijderen
+Remove the row
+	Rij verwijderen
+Removed lines
+	Verwijderde regels
+Rename
+	Naam wijzigen
+Reopen closed file
+	Gesloten bestand weer openen
+Replace
+	Vervangen
+Replace all
+	Alles vervangen
+Replace here
+	Hier vervangen
+Replace in the open files
+	In de open bestanden vervangen
+Replace too
+	Ook vervangen
+Replace with
+	Vervangen door
+Replaced {count} in 1 file|Replaced {count} in {n} files
+	{count} vervangen in 1 bestand|{count} vervangen in {n} bestanden
+Reset
+	Herstellen
+Restore
+	Vorig formaat
+Rich text
+	RTF
+Rich text…
+	RTF…
+Right
+	Rechts
+Row
+	Rij
+Rule
+	Lijn
+Run a command
+	Een opdracht uitvoeren
+Run a command…
+	Opdracht uitvoeren…
+Saturday
+	zaterdag
+Save
+	Opslaan
+Save all
+	Alles opslaan
+Save as UTF-8 from now on
+	Voortaan als UTF-8 opslaan
+Save as a picture…
+	Opslaan als afbeelding…
+Save as a template
+	Opslaan als sjabloon
+Save as…
+	Opslaan als…
+Save by itself
+	Automatisch opslaan
+Save this document first: its pictures are kept beside it
+	Sla dit document eerst op: de afbeeldingen komen ernaast
+Save {name}?
+	{name} opslaan?
+Save {n} file?|Save {n} files?
+	{n} bestand opslaan?|{n} bestanden opslaan?
+Scroll down
+	Omlaag schuiven
+Scroll up
+	Omhoog schuiven
+Search
+	Zoeken
+Search every file in the folder
+	Elk bestand in de map doorzoeken
+Search in files
+	In bestanden zoeken
+Search the folder
+	De map doorzoeken
+Select a page down
+	Een pagina omlaag selecteren
+Select a page up
+	Een pagina omhoog selecteren
+Select a word left
+	Een woord naar links selecteren
+Select a word right
+	Een woord naar rechts selecteren
+Select all
+	Alles selecteren
+Select down
+	Omlaag selecteren
+Select left
+	Naar links selecteren
+Select line
+	Regel selecteren
+Select right
+	Naar rechts selecteren
+Select to the end
+	Tot het einde selecteren
+Select to the end of the line
+	Tot het einde van de regel selecteren
+Select to the start
+	Tot het begin selecteren
+Select to the start of the line
+	Tot het begin van de regel selecteren
+Select up
+	Omhoog selecteren
+Selected
+	Geselecteerd
+Selected text
+	Geselecteerde tekst
+Semibold
+	Halfvet
+September
+	september
+Set up
+	Instellen
+Settings
+	Instellingen
+Settings as a file
+	Instellingen als bestand
+Shift
+	Shift
+Show what changed
+	Tonen wat er wijzigde
+Size of menus and panels
+	Grootte van menu's en panelen
+Slide {at} of {count}. {said}
+	Dia {at} van {count}. {said}
+Small, along the scroll bar.
+	Klein, langs de schuifbalk.
+Smaller
+	Kleiner
+Smaller menus and panels
+	Kleinere menu's en panelen
+Smart punctuation
+	Slimme leestekens
+Source
+	Bron
+Space
+	Spatie
+Split down
+	Naar onderen splitsen
+Split right
+	Naar rechts splitsen
+Standard
+	Standaard
+Statistics
+	Statistieken
+Status bar
+	Statusbalk
+Strikethrough
+	Doorgehaald
+Suggestions
+	Suggesties
+Sunday
+	zondag
+Super
+	Super
+Swap the sides of the panels
+	Panelen van kant wisselen
+Tab width
+	Tabbreedte
+Table
+	Tabel
+Table of contents
+	Inhoudsopgave
+Tabs
+	Tabs
+Tags
+	Tags
+Tags in the folder
+	Tags in de map
+Take theirs
+	De andere nemen
+Template
+	Sjabloon
+Templates
+	Sjablonen
+Text
+	Tekst
+Text in quotes
+	Tekst tussen aanhalingstekens
+Text size
+	Tekstgrootte
+That can't be kept here: {e}
+	Dat kan hier niet worden opgeslagen: {e}
+That can't be undone.
+	Dat kan niet ongedaan worden gemaakt.
+That version can't be read any more
+	Die versie is niet meer te lezen
+The color it had
+	De kleur van eerst
+The cursor's place, line ends, encoding and words.
+	De plek van de cursor, regeleinden, codering en woorden.
+The document
+	Het document
+The first change makes a theme of your own, {name}.
+	De eerste wijziging maakt een eigen thema, {name}.
+The first {count}
+	De eerste {count}
+The folder for templates can't be made: {e}
+	De map voor sjablonen kan niet worden gemaakt: {e}
+The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
+	Lettertypen, tekstgrootte en regellengte kunnen ook in de instellingen staan, en gaan dan voor die van het thema.
+The headings, for the reader of a PDF file.
+	De koppen, voor het programma dat de PDF toont.
+The keys can be changed, along with everything else, in the settings: {open} opens them. They are in {settings}, and count as soon as the file is saved.
+	De toetsen zijn, net als al het andere, te wijzigen in de instellingen: {open} opent ze. Ze staan in {settings} en gelden zodra het bestand opgeslagen is.
+The new version can't be put in place: {e}
+	De nieuwe versie kan niet op zijn plek worden gezet: {e}
+The page
+	de pagina
+The page moves under it as you type.
+	De pagina beweegt eronder terwijl je typt.
+The pages can't be given to the printer: {e}
+	De pagina's kunnen niet aan de printer worden gegeven: {e}
+The print window can't be opened (error {error})
+	Het afdrukvenster kan niet worden geopend (fout {error})
+The print window can't be opened: {e}
+	Het afdrukvenster kan niet worden geopend: {e}
+The printer doesn't answer
+	De printer antwoordt niet
+The printer stopped
+	De printer is gestopt
+The release doesn't say what its file has to be like
+	De uitgave zegt niet hoe haar bestand eruit moet zien
+The rest of the page stands back.
+	De rest van de pagina stapt terug.
+The selection
+	De selectie
+The settings can't be saved: {e}
+	De instellingen kunnen niet worden opgeslagen: {e}
+The theme can't be saved: {e}
+	Het thema kan niet worden opgeslagen: {e}
+The usual keys for {command}
+	De gewone toetsen voor {command}
+The words are the same. Only how lines end differs.
+	De woorden zijn gelijk. Alleen de regeleinden verschillen.
+Theirs
+	De andere
+Theirs, on the disk
+	De andere, op de schijf
+Theme
+	Thema
+Theme of HTML files
+	Thema van HTML-bestanden
+Theme of PDF files
+	Thema van PDF-bestanden
+Theme when the system is dark
+	Thema als het systeem donker is
+Theme when the system is light
+	Thema als het systeem licht is
+Theme: {name}
+	Thema: {name}
+Theme…
+	Thema…
+There are no documents in the folder
+	Er zijn geen documenten in de map
+There are no pictures here
+	Er zijn hier geen afbeeldingen
+There are no releases of annie to be seen yet
+	Er zijn nog geen uitgaven van annie te zien
+There are no such links here
+	Zulke links zijn er hier niet
+There are none yet
+	Er zijn er nog geen
+There are none yet. annie keeps one each time you save.
+	Er zijn er nog geen. annie houdt er een elke keer dat je opslaat.
+There are too many groups in groups
+	Er zitten te veel groepen in elkaar
+There is a ) too many
+	Er is een ) te veel
+There is a {name} here already
+	Er is hier al een {name}
+There is no \{c}
+	\{c} bestaat niet
+There is no file {file} beside this one
+	Er is geen bestand {file} naast dit bestand
+There is no file {file} to show here
+	Er is geen bestand {file} om hier te tonen
+There is no file {name}
+	Er is geen bestand {name}
+There is no folder for templates
+	Er is geen map voor sjablonen
+There is no folder for the settings
+	Er is geen map voor de instellingen
+There is no folder for themes
+	Er is geen map voor thema's
+There is no font {font} on this computer
+	Er is geen lettertype {font} op deze computer
+There is no heading {heading} here
+	Er is hier geen kop {heading}
+There is no heading {heading} in it
+	Er is geen kop {heading} in
+There is no heading {heading} in {name}
+	Er is geen kop {heading} in {name}
+There is no home folder to put it in
+	Er is geen thuismap om het in te zetten
+There is no printer on this computer
+	Er is geen printer op deze computer
+There is no such command
+	Zo'n opdracht is er niet
+There is no such file here
+	Zo'n bestand is er hier niet
+There is no such font
+	Zo'n lettertype is er niet
+There is no such heading
+	Zo'n kop is er niet
+There is no such language
+	Zo'n taal is er niet
+There is no such template
+	Zo'n sjabloon is er niet
+There is no such theme
+	Zo'n thema is er niet
+There is no {find} here
+	{find} is hier niet
+There is no {name} yet
+	{name} is er nog niet
+There is no {what} here
+	{what} is er hier niet
+There is none like that
+	Zoiets is er niet
+There is nothing after the \
+	Er staat niets na de \
+There is nothing before the {c}
+	Er staat niets voor de {c}
+There is nothing in {name} that annie can import
+	Er staat niets in {name} dat annie kan importeren
+There is nothing to show yet
+	Er is nog niets te tonen
+They aren't kept: that is turned off in Settings.
+	Ze worden niet gehouden: dat staat uit in Instellingen.
+They changed this
+	De ander wijzigde dit
+This annie isn't one that can replace itself
+	Deze annie kan zichzelf niet vervangen
+This document isn't a file yet.
+	Dit document is nog geen bestand.
+This file is UTF-8 already
+	Dit bestand is al UTF-8
+This file was {encoding}. Saving it writes UTF-8
+	Dit bestand was {encoding}. Bij opslaan wordt het UTF-8
+This is too much to look for at once
+	Dit is te veel om ineens te zoeken
+This needs curl, which isn't installed
+	Hiervoor is curl nodig, en dat is niet geïnstalleerd
+Thursday
+	donderdag
+Tick a checkbox
+	Een vakje afvinken
+Tidy the table's source
+	De bron van de tabel netjes maken
+Tip
+	Tip
+Title on top
+	Titel bovenaan
+Today, {time}
+	Vandaag, {time}
+Too many are in each other, so it stops here
+	Er zitten er te veel in elkaar, dus het stopt hier
+Toolbar
+	Werkbalk
+Tuesday
+	dinsdag
+Types
+	Typen
+Under the pointer
+	Onder de aanwijzer
+Underline broken links and other problems
+	Kapotte links en andere problemen onderstrepen
+Underline problems
+	Problemen onderstrepen
+Undo
+	Ongedaan maken
+Unpin
+	Losmaken
+Unpin tab
+	Tab losmaken
+Untitled
+	Naamloos
+Untitled {number}
+	Naamloos {number}
+Up
+	Omhoog
+Update
+	Bijwerken
+Usual size
+	Gewone grootte
+Versions
+	Versies
+View
+	Beeld
+Vim keys
+	Vim-toetsen
+Visual
+	Visueel
+Visual line
+	Visueel, regels
+Warning
+	Waarschuwing
+Wednesday
+	woensdag
+Weight of headings
+	Dikte van koppen
+What a new file can begin with.
+	Waarmee een nieuw bestand kan beginnen.
+What came isn't what the release has. Nothing was changed
+	Wat aankwam is niet wat de uitgave heeft. Er is niets gewijzigd
+What changed
+	Wat er wijzigde
+What changed in {name}
+	Wat er wijzigde in {name}
+What is new
+	Wat is er nieuw
+What was in them stays in their Versions.
+	Wat erin stond, blijft in hun Versies.
+When a file gets another name or place in Files.
+	Als een bestand in Bestanden een andere naam of plek krijgt.
+When annie starts without a file.
+	Als annie zonder bestand start.
+When the system is dark
+	Als het systeem donker is
+When the system is light
+	Als het systeem licht is
+When you pause, and when you leave the window.
+	Als je even stopt, en als je het venster verlaat.
+Where those go that you paste or drop, such as “pictures”.
+	Waar afbeeldingen komen die je plakt of sleept, zoals “pictures”.
+Wide
+	Breed
+Window
+	Venster
+Windows lets only you decide this: choose annie for .md there
+	Windows laat alleen jou dit beslissen: kies daar annie voor .md
+Without spaces
+	Zonder spaties
+Word
+	Word
+Word count
+	Aantal woorden
+Words
+	Woorden
+Word…
+	Word…
+Wrap long lines
+	Lange regels afbreken
+Yellow
+	Geel
+Yesterday, {time}
+	Gisteren, {time}
+You changed this
+	Jij wijzigde dit
+Your own theme
+	Je eigen thema
+\b means nothing between [ and ]
+	\b betekent niets tussen [ en ]
+\{c}{code} is no letter
+	\{c}{code} is geen teken
+a line across
+	een streep over de breedte
+a theme has no {key}
+	een thema heeft geen {key}
+annie can't be registered: {error}
+	annie kan niet worden aangemeld: {error}
+annie can't find itself: {e}
+	annie kan zichzelf niet vinden: {e}
+annie can't import files like {name}
+	annie kan bestanden als {name} niet importeren
+annie doesn't know :{name}
+	annie kent :{name} niet
+annie doesn't speak {value}
+	annie spreekt geen {value}
+annie starts empty the next time
+	annie start de volgende keer leeg
+annie {own} is the newest there is
+	annie {own} is de nieuwste die er is
+annie {version} is out.
+	annie {version} is uit.
+annie {version} runs from the next start on
+	annie {version} draait vanaf de volgende start
+as plain text
+	als platte tekst
+callout
+	kader
+curl can't be started: {error}
+	curl kan niet worden gestart: {error}
+formula
+	formule
+it has letters that its old encoding doesn't
+	er staan tekens in die de oude codering niet heeft
+it is a folder
+	het is een map
+it is read-only
+	het is alleen-lezen
+it was cancelled
+	het werd geannuleerd
+line {line}
+	regel {line}
+no keys
+	geen toetsen
+none
+	geen
+press the new keys
+	druk op de nieuwe toetsen
+settings.toml, line {line}: {what}
+	settings.toml, regel {line}: {what}
+tasks to do
+	taken om te doen
+the ] is missing
+	de ] ontbreekt
+the disk is full
+	de schijf is vol
+the folder
+	de map
+the session bus doesn't let annie in
+	de sessiebus laat annie niet binnen
+the session bus says something odd
+	de sessiebus zegt iets vreemds
+the value of {key} has no closing quote
+	de waarde van {key} mist het laatste aanhalingsteken
+there is no [{name}]: only [keys], [keys.reading] and [keys.editing]
+	[{name}] bestaat niet: alleen [keys], [keys.reading] en [keys.editing]
+there is no command {name}
+	er is geen opdracht {name}
+there is no session bus
+	er is geen sessiebus
+there is no setting {key}
+	er is geen instelling {key}
+there is no such file or folder
+	dat bestand of die map is er niet
+there is no theme {value}
+	er is geen thema {value}
+there is no theme {value} to be based on
+	er is geen thema {value} om op te bouwen
+this desktop has none. Export a PDF and print that
+	dit bureaublad heeft er geen. Exporteer een PDF en druk die af
+this isn't a name, = and a value
+	dit is geen naam, = en waarde
+under a minute
+	minder dan een minuut
+with its formatting
+	met opmaak
+you aren't allowed to
+	je mag dat niet
+{at} of {count_said}
+	{at} van {count_said}
+{count_said} found
+	{count_said} gevonden
+{count} in 1 file|{count} in {n} files
+	{count} in 1 bestand|{count} in {n} bestanden
+{count} replaced
+	{count} vervangen
+{day} {month} {year}
+	{day} {month} {year}
+{day} {month} {year}, {time}
+	{day} {month} {year}, {time}
+{day} {month}, {time}
+	{day} {month}, {time}
+{file}, line {line}: {text}
+	{file}, regel {line}: {text}
+{first} (and {n} more)
+	{first} (en nog {n})
+{from} is now {to} beside it
+	{from} is nu {to} ernaast
+{from}-{to} goes backwards
+	{from}-{to} loopt achteruit
+{hours} h {minutes} min
+	{hours} u {minutes} min
+{key} brings the rest of annie back
+	{key} haalt de rest van annie terug
+{key} in Vim's normal mode
+	{key} in de normale modus van Vim
+{key} is a number from {from} to {to}
+	{key} is een getal van {from} tot {to}
+{key} is a number from {least} to {most}
+	{key} is een getal van {least} tot {most}
+{key} is normal, medium, semibold or bold
+	{key} is normal, medium, semibold of bold
+{key} is one of {names}
+	{key} is een van {names}
+{key} is true or false
+	{key} is true of false
+{key} was for “{other}” until now
+	{key} was tot nu toe voor “{other}”
+{key} while editing
+	{key} tijdens bewerken
+{key} while reading
+	{key} tijdens lezen
+{label}: {said}, now {shown}
+	{label}: {said}, nu {shown}
+{names} have changes that will be lost otherwise.
+	Anders gaan er wijzigingen verloren in: {names}.
+{name} can't be made: {error}
+	{name} kan niet worden gemaakt: {error}
+{name} can't be read: {e}
+	{name} kan niet worden gelezen: {e}
+{name} can't be read: {why}
+	{name} kan niet worden gelezen: {why}
+{name} can't be the name of a file
+	{name} kan geen bestandsnaam zijn
+{name} is a template now
+	{name} is nu een sjabloon
+{name} is damaged, or not what its ending says
+	{name} is beschadigd, of niet wat de extensie zegt
+{name} is gone from its folder. Saving puts it back
+	{name} is weg uit zijn map. Opslaan zet het terug
+{name} is in the trash
+	{name} ligt in de prullenbak
+{name} is open already. Close it to write over it
+	{name} is al open. Sluit het om eroverheen te schrijven
+{name} is saved as UTF-8 now: {why}
+	{name} is nu als UTF-8 opgeslagen: {why}
+{name} isn't text, so annie would damage it
+	{name} is geen tekst, dus annie zou het beschadigen
+{name} was changed by another program
+	{name} is door een ander programma gewijzigd
+{name} was changed by another program too: choose which to keep first
+	{name} is ook door een ander programma gewijzigd: kies eerst wat blijft
+{name} was changed by another program, and here too.
+	{name} is door een ander programma gewijzigd, en hier ook.
+{name} was changed since
+	{name} is sindsdien gewijzigd
+{name} was edited since. Look through the list again.
+	{name} is sindsdien bewerkt. Kijk de lijst nog eens na.
+{name}, line {line}
+	{name}, regel {line}
+{name}, not saved
+	{name}, niet opgeslagen
+{name}, now and before
+	{name}, nu en eerder
+{name}, pinned
+	{name}, vastgezet
+{name}, {n} found
+	{name}, {n} gevonden
+{name}.toml, line {line}: {what}
+	{name}.toml, regel {line}: {what}
+{name}: {part} of {all}
+	{name}: {part} van {all}
+{n} word|{n} words
+	{n} woord|{n} woorden
+{part} of {all}
+	{part} van {all}
+{path} can't be made: {e}
+	{path} kan niet worden gemaakt: {e}
+{path} can't be saved: {why}
+	{path} kan niet worden opgeslagen: {why}
+{path} can't be written: {why}
+	{path} kan niet worden geschreven: {why}
+{path} can't go to the trash: {e}
+	{path} kan niet naar de prullenbak: {e}
+{path} is in a folder that isn't there
+	{path} staat in een map die er niet is
+{press} by itself has to type: a key like this goes under [keys.reading]
+	{press} alleen moet typen: zo'n toets hoort onder [keys.reading]
+{press} is no key
+	{press} is geen toets
+{sign}  Front matter
+	{sign}  Metagegevens
+{value} is no color: a color looks like #b4552d
+	{value} is geen kleur: een kleur ziet eruit als #b4552d
+{what} is copied as markdown
+	Gekopieerd als markdown: {what}
+{what} is copied {how}
+	Gekopieerd {how}: {what}
+{when}, {more} more, {less} less
+	{when}, {more} meer, {less} minder
+{whose}: nothing
+	{whose}: niets
+{wide} px
+	{wide} px
+{word} is no color: a color looks like #b4552d, and bold and italic can follow it
+	{word} is geen kleur: een kleur ziet eruit als #b4552d, en bold en italic kunnen erachter
+{{ahead}} is no number of times
+	{{ahead}} is geen aantal keer
+“Curly” quotes, dashes and … as you type.
+	“Gekrulde” aanhalingstekens, streepjes en … terwijl je typt.

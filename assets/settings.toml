@@ -1,6 +1,9 @@
 # annie's settings. They count as soon as this file is saved.
 # Take the # off a line to use it. A mistake is told with its line.
 
+# The language that annie is in: "system", or en, de, es, fr, nl, nb, sv, uk or ru.
+# language = "system"
+
 # A theme by its name, or "system" to go with the system's light or dark.
 # theme = "system"
 # light-theme = "annie-light"

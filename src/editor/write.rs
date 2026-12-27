@@ -13,6 +13,7 @@ use super::{Editor, Event, carried};
 use crate::buffer::Selection;
 use crate::commands::{self, Command};
 use crate::contents;
+use crate::lang::say;
 use crate::md::{self, Kind, Span};
 use crate::page::Mode;
 use crate::settings::Settings;
@@ -179,7 +180,7 @@ impl Editor {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some("Insert".into()),
+            prompt: Some(say!("Insert").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let answer = paths.await;
@@ -188,7 +189,9 @@ impl Editor {
                     let all = paths.into_iter().map(Taken::File).collect();
                     this.take(all, window, cx)
                 }
-                Ok(Err(error)) => cx.emit(Event::Say(format!("Pictures can't be chosen: {error}"))),
+                Ok(Err(error)) => {
+                    cx.emit(Event::Say(say!("Pictures can't be chosen: {error}", error)))
+                }
                 _ => {}
             });
         })
@@ -305,7 +308,7 @@ impl Editor {
         let bar = div()
             .id("tools")
             .role(Role::Toolbar)
-            .aria_label("Format")
+            .aria_label(say!("Format"))
             .occlude()
             .h(ui(36.))
             .px(ui(4.))

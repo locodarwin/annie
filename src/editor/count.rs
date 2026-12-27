@@ -7,6 +7,7 @@ use gpui::{AnyElement, Context, FontWeight, MouseButton, Role, Task, div, prelud
 
 use super::Editor;
 use crate::count::{Count, number, words};
+use crate::lang::say;
 use crate::settings::Settings;
 use crate::theme::{Theme, ui};
 
@@ -71,7 +72,11 @@ impl Editor {
 
     pub fn words(&self) -> String {
         match &self.tally.part {
-            Some(part) => format!("{} of {}", number(part.words), words(self.tally.all.words)),
+            Some(part) => say!(
+                "{part} of {all}",
+                part = number(part.words),
+                all = words(self.tally.all.words)
+            ),
             None => words(self.tally.all.words),
         }
     }
@@ -133,7 +138,12 @@ impl Editor {
         let row = |name: &'static str, each: &dyn Fn(&Count) -> String| {
             let value = |of: &Count| div().w(ui(108.)).text_right().child(each(of));
             let said = match &part {
-                Some(part) => format!("{name}: {} of {}", each(part), each(&all)),
+                Some(part) => say!(
+                    "{name}: {part} of {all}",
+                    name,
+                    part = each(part),
+                    all = each(&all)
+                ),
                 None => format!("{name}: {}", each(&all)),
             };
             div()
@@ -155,13 +165,13 @@ impl Editor {
                 .items_center()
                 .font_weight(FontWeight::MEDIUM)
                 .child(div().w(ui(150.)))
-                .child(name("Selected"))
-                .child(name("All"))
+                .child(name(say!("Selected")))
+                .child(name(say!("All")))
         });
         div()
             .id("statistics")
             .role(Role::List)
-            .aria_label("Statistics")
+            .aria_label(say!("Statistics"))
             .occlude()
             .px(ui(16.))
             .py(ui(10.))
@@ -172,12 +182,12 @@ impl Editor {
             .shadow_lg()
             .text_size(ui(12.5))
             .children(head)
-            .child(row("Words", &|c| number(c.words)))
-            .child(row("Characters", &|c| number(c.letters)))
-            .child(row("Without spaces", &|c| number(c.solid)))
-            .child(row("Lines", &|c| number(c.lines)))
-            .child(row("Paragraphs", &|c| number(c.paragraphs)))
-            .child(row("Reading time", &|c| c.reading_time()))
+            .child(row(say!("Words"), &|c| number(c.words)))
+            .child(row(say!("Characters"), &|c| number(c.letters)))
+            .child(row(say!("Without spaces"), &|c| number(c.solid)))
+            .child(row(say!("Lines"), &|c| number(c.lines)))
+            .child(row(say!("Paragraphs"), &|c| number(c.paragraphs)))
+            .child(row(say!("Reading time"), &|c| c.reading_time()))
             .into_any_element()
     }
 }

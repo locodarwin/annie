@@ -20,6 +20,7 @@ use crate::diff::{diff, lines, plain};
 use crate::document::{self, Document};
 use crate::editor::Editor;
 use crate::file::Stamp;
+use crate::lang::{say, word};
 use crate::notes::{self, Group, Notes, Seen};
 use crate::outline::Outline;
 use crate::settings::Settings;
@@ -61,10 +62,10 @@ impl View {
 
     fn title(self) -> &'static str {
         match self {
-            View::Headings => "Headings",
-            View::Backlinks => "Links here",
-            View::Tags => "Tags",
-            View::Versions => "Versions",
+            View::Headings => say!("Headings"),
+            View::Backlinks => say!("Links here"),
+            View::Tags => say!("Tags"),
+            View::Versions => say!("Versions"),
         }
     }
 }
@@ -116,12 +117,18 @@ fn when(at: u64) -> String {
     let (t, now) = (sys::local(at / 1000), sys::now());
     let time = format!("{:02}:{:02}", t.hour, t.minute);
     let day = |t: &sys::Time| days(t.year.into(), t.month.into(), t.day.into());
-    let month = MONTHS[(t.month as usize - 1) % 12];
+    let month = word(MONTHS[(t.month as usize - 1) % 12]);
     match day(&now) - day(&t) {
-        0 => format!("Today, {time}"),
-        1 => format!("Yesterday, {time}"),
-        _ if t.year == now.year => format!("{} {month}, {time}", t.day),
-        _ => format!("{} {month} {}, {time}", t.day, t.year),
+        0 => say!("Today, {time}", time),
+        1 => say!("Yesterday, {time}", time),
+        _ if t.year == now.year => say!("{day} {month}, {time}", day = t.day, month, time),
+        _ => say!(
+            "{day} {month} {year}, {time}",
+            day = t.day,
+            month,
+            year = t.year,
+            time
+        ),
     }
 }
 
@@ -401,17 +408,22 @@ impl Side {
         if self.view == View::Versions {
             let saved = &self.saved[g];
             return match saved.changed {
-                Some((more, less)) => format!("{}, {more} more, {less} less", saved.when),
+                Some((more, less)) => say!(
+                    "{when}, {more} more, {less} less",
+                    when = saved.when,
+                    more,
+                    less
+                ),
                 None => saved.when.clone(),
             };
         }
         let group = &self.groups()[g];
         match found.map(|f| &group.found[f]) {
-            Some(found) => format!(
-                "{}, line {}: {}",
-                found.file,
-                found.hit.line + 1,
-                found.hit.shown
+            Some(found) => say!(
+                "{file}, line {line}: {text}",
+                file = found.file,
+                line = found.hit.line + 1,
+                text = found.hit.shown
             ),
             None => format!("{}, {}", group.name, group.found.len()),
         }
@@ -511,19 +523,25 @@ impl Side {
         let document = self.document.read(cx);
         let folder = self.folder.as_deref().and_then(Path::file_name);
         let folder = folder.map(|n| n.to_string_lossy().into_owned());
-        let folder = folder.unwrap_or("the folder".into());
+        let folder = folder.unwrap_or(say!("the folder").into());
         match self.view {
             View::Versions if !cx.global::<Settings>().keep_versions => {
-                "They aren't kept: that is turned off in Settings.".into()
+                say!("They aren't kept: that is turned off in Settings.").into()
             }
             _ if self.view != View::Tags && document.path.is_none() => {
-                "This document isn't a file yet.".into()
+                say!("This document isn't a file yet.").into()
             }
             _ if !self.read => String::new(),
-            View::Versions => "There are none yet. annie keeps one each time you save.".into(),
-            View::Backlinks => format!("Nothing in {folder} links to {}.", document.name()),
-            _ if self.folder.is_none() => "Open a folder to see its tags.".into(),
-            _ => format!("Nothing in {folder} has a #tag yet."),
+            View::Versions => {
+                say!("There are none yet. annie keeps one each time you save.").into()
+            }
+            View::Backlinks => say!(
+                "Nothing in {folder} links to {name}.",
+                folder,
+                name = document.name()
+            ),
+            _ if self.folder.is_none() => say!("Open a folder to see its tags.").into(),
+            _ => say!("Nothing in {folder} has a #tag yet.", folder),
         }
     }
 
@@ -536,7 +554,7 @@ impl Side {
             let button = div()
                 .id(icon)
                 .role(Role::Tab)
-                .aria_label(commands::info(command).title)
+                .aria_label(commands::info(command).title())
                 .aria_selected(lit)
                 .size(ui(24.))
                 .flex()

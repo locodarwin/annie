@@ -2,6 +2,7 @@
 //! something, or would fetch it, doesn't.
 
 use super::*;
+use crate::lang::say;
 use crate::markup::{self, Element, Node, Tag};
 
 /// How letters look in an element, if that is all it changes.
@@ -433,7 +434,7 @@ impl Pen<'_, '_> {
                         let mut inner = look.clone();
                         inner.color = theme.muted;
                         inner.back = Some(theme.text.opacity(0.06));
-                        let words = format!("Picture: {words}");
+                        let words = say!("Picture: {words}", words);
                         self.page.instead(words, &src, &inner, &mut self.spans);
                     }
                 }

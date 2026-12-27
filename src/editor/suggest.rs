@@ -14,6 +14,7 @@ use gpui::{
 use super::Editor;
 use crate::buffer::Selection;
 use crate::commands::Command;
+use crate::lang::{say, text, word};
 use crate::md::{self, Kind, Markdown};
 use crate::page::Mode;
 use crate::theme::{Theme, ui};
@@ -52,40 +53,80 @@ enum Put {
 pub type Names = Rc<(PathBuf, Vec<PathBuf>)>;
 
 const BLOCKS: &[(&str, &str, &str, Put)] = &[
-    ("H1", "Heading 1", "", Put::Run(Command::Heading1)),
-    ("H2", "Heading 2", "", Put::Run(Command::Heading2)),
-    ("H3", "Heading 3", "", Put::Run(Command::Heading3)),
-    ("•", "Bullet list", "", Put::Block("- §")),
-    ("1.", "Numbered list", "", Put::Block("1. §")),
-    ("☑", "Checklist", "tasks to do", Put::Block("- [ ] §")),
-    ("❝", "Quote", "", Put::Block("> §")),
-    ("{ }", "Code block", "", Put::Block("```\n§\n```")),
+    ("H1", text!("Heading 1"), "", Put::Run(Command::Heading1)),
+    ("H2", text!("Heading 2"), "", Put::Run(Command::Heading2)),
+    ("H3", text!("Heading 3"), "", Put::Run(Command::Heading3)),
+    ("•", text!("Bullet list"), "", Put::Block("- §")),
+    ("1.", text!("Numbered list"), "", Put::Block("1. §")),
+    (
+        "☑",
+        text!("Checklist"),
+        text!("tasks to do"),
+        Put::Block("- [ ] §"),
+    ),
+    ("❝", text!("Quote"), "", Put::Block("> §")),
+    ("{ }", text!("Code block"), "", Put::Block("```\n§\n```")),
     (
         "▦",
-        "Table",
+        text!("Table"),
         "",
         Put::Block(
             "| §    |     |     |\n| --- | --- | --- |\n|     |     |     |\n|     |     |     |",
         ),
     ),
-    ("—", "Rule", "a line across", Put::Block("---\n\n§")),
-    ("i", "Note", "callout", Put::Block("> [!NOTE]\n> §")),
-    ("i", "Tip", "callout", Put::Block("> [!TIP]\n> §")),
+    (
+        "—",
+        text!("Rule"),
+        text!("a line across"),
+        Put::Block("---\n\n§"),
+    ),
+    (
+        "i",
+        text!("Note"),
+        text!("callout"),
+        Put::Block("> [!NOTE]\n> §"),
+    ),
+    (
+        "i",
+        text!("Tip"),
+        text!("callout"),
+        Put::Block("> [!TIP]\n> §"),
+    ),
     (
         "!",
-        "Important",
-        "callout",
+        text!("Important"),
+        text!("callout"),
         Put::Block("> [!IMPORTANT]\n> §"),
     ),
-    ("!", "Warning", "callout", Put::Block("> [!WARNING]\n> §")),
-    ("!", "Caution", "callout", Put::Block("> [!CAUTION]\n> §")),
-    ("▤", "Table of contents", "", Put::Run(Command::Contents)),
-    ("↗", "Link", "", Put::Run(Command::Link)),
-    ("▣", "Picture", "", Put::Block("![](§)")),
-    ("∑", "Math", "formula", Put::Block("$$\n§\n$$")),
-    ("H4", "Heading 4", "", Put::Run(Command::Heading4)),
-    ("H5", "Heading 5", "", Put::Run(Command::Heading5)),
-    ("H6", "Heading 6", "", Put::Run(Command::Heading6)),
+    (
+        "!",
+        text!("Warning"),
+        text!("callout"),
+        Put::Block("> [!WARNING]\n> §"),
+    ),
+    (
+        "!",
+        text!("Caution"),
+        text!("callout"),
+        Put::Block("> [!CAUTION]\n> §"),
+    ),
+    (
+        "▤",
+        text!("Table of contents"),
+        "",
+        Put::Run(Command::Contents),
+    ),
+    ("↗", text!("Link"), "", Put::Run(Command::Link)),
+    ("▣", text!("Picture"), "", Put::Block("![](§)")),
+    (
+        "∑",
+        text!("Math"),
+        text!("formula"),
+        Put::Block("$$\n§\n$$"),
+    ),
+    ("H4", text!("Heading 4"), "", Put::Run(Command::Heading4)),
+    ("H5", text!("Heading 5"), "", Put::Run(Command::Heading5)),
+    ("H6", text!("Heading 6"), "", Put::Run(Command::Heading6)),
 ];
 
 /// What is being typed before the cursor, and where it starts in the line.
@@ -230,7 +271,7 @@ impl Editor {
         let rows = match typing {
             Typing::Block(typed) => {
                 let blocks = BLOCKS.iter().map(|(sign, title, detail, put)| {
-                    row(sign, (*title).to_owned(), (*detail).to_owned(), put.clone())
+                    row(sign, word(title).into(), word(detail).into(), put.clone())
                 });
                 best(typed, blocks, 30)
             }
@@ -464,7 +505,7 @@ impl Editor {
         let card = div()
             .id("suggest")
             .role(Role::ListBox)
-            .aria_label("Suggestions")
+            .aria_label(say!("Suggestions"))
             .occlude()
             .w(ui(wide))
             .p(ui(5.))

@@ -1,0 +1,1524 @@
+   {part} of {all}
+	   {part} / {all}
+ can't be shown
+	 нельзя показать
++  Add a field
+	+  Добавить поле
+, not saved yet
+	, ещё не сохранено
+. The one that is open isn't saved yet|. The {n} that are open aren't saved yet
+	. {n} открытый ещё не сохранён|. {n} открытых ещё не сохранены|. {n} открытых ещё не сохранены
+. {wrong}, so that was left alone
+	. {wrong}, поэтому это осталось как было
+1 file that isn't open is changed and saved at once.|{n} files that aren't open are changed and saved at once.
+	{n} неоткрытый файл будет изменён и сохранён сразу.|{n} неоткрытых файла будут изменены и сохранены сразу.|{n} неоткрытых файлов будут изменены и сохранены сразу.
+1 minute|{n} minutes
+	{n} минута|{n} минуты|{n} минут
+A ) is missing
+	Не хватает )
+A ] is missing
+	Не хватает ]
+A book for reading devices, with a part for every large heading.
+	Книга для читалок, с отдельной частью на каждый большой заголовок.
+A folder can't be chosen: {error}
+	Не удаётся выбрать папку: {error}
+A folder can't go into itself
+	Папку нельзя положить в неё саму
+A heading in a quote or a list stays where it is
+	Заголовок в цитате или списке остаётся на месте
+A level {level} heading right after one of level {before}
+	Заголовок уровня {level} сразу после заголовка уровня {before}
+A place to save can't be chosen: {error}
+	Не удаётся выбрать, куда сохранить: {error}
+A range goes from a letter to a letter
+	Диапазон идёт от символа до символа
+A theme is a file in {themes}, named after the theme, such as {name}. It counts as soon as it is saved. This is one, and it can leave out any of these lines:
+	Тема — это файл в {themes}, названный как сама тема, например {name}. Она действует, как только файл сохранён. Вот одна из них, и любую из этих строк можно опустить:
+Add a column to the left
+	Добавить столбец слева
+Add a column to the right
+	Добавить столбец справа
+Add a row above
+	Добавить строку выше
+Add a row below
+	Добавить строку ниже
+Added lines
+	Добавленные строки
+Align the column left
+	Выровнять столбец по левому краю
+Align the column right
+	Выровнять столбец по правому краю
+All
+	Всё
+All as it is now
+	Всё как сейчас
+All as it was
+	Всё как было
+All commands…
+	Все команды…
+All of mine
+	Всё моё
+All of theirs
+	Всё их
+All of them…
+	Все…
+An empty line
+	Пустая строка
+And of what is printed.
+	И для того, что печатается.
+And put them around what is selected.
+	И ставить их вокруг выделенного.
+April
+	апреля
+As on the screen
+	Как на экране
+As the system is
+	Как в системе
+As the theme has it
+	Как в теме
+As usual
+	Как обычно
+Attributes
+	Атрибуты
+August
+	августа
+Autosave is off
+	Автосохранение выключено
+Autosave is on
+	Автосохранение включено
+Back
+	Назад
+Backspace
+	Backspace
+Bare HTML
+	Простой HTML
+Before
+	Раньше
+Begin it
+	Создать
+Begin it? It would be {path}.
+	Создать? Это будет {path}.
+Begin with a template
+	Начать с шаблона
+Beside the document
+	Рядом с документом
+Blue
+	Синий
+Bold
+	Жирный
+Bold and the like
+	Жирный и прочее
+Bookmark this line
+	Поставить закладку на эту строку
+Bookmarks
+	Закладки
+Bookmarks…
+	Закладки…
+Both changed this
+	Это изменили оба
+Broken links, missing pictures and footnotes.
+	Битые ссылки, отсутствующие изображения и сноски.
+Brought back what wasn't saved: {names}
+	Возвращено несохранённое: {names}
+Bullet list
+	Маркированный список
+Buttons over what is selected
+	Кнопки над выделенным
+Callout
+	Врезка
+Cancel
+	Отмена
+Caution
+	Осторожно
+Center the column
+	Выровнять столбец по центру
+Changes go into {name}.toml.
+	Изменения идут в {name}.toml.
+Characters
+	Символы
+Checklist
+	Список дел
+Choose a font
+	Выберите шрифт
+Choose a language
+	Выберите язык
+Choose a theme
+	Выберите тему
+Choose a theme…
+	Выбрать тему…
+Choose the theme for a dark system
+	Выберите тему для тёмной системы
+Choose the theme for a light system
+	Выберите тему для светлой системы
+Choose the theme for dark…
+	Выбрать тёмную тему…
+Choose the theme for exports
+	Выберите тему для экспорта
+Choose the theme for light…
+	Выбрать светлую тему…
+Close
+	Закрыть
+Close brackets and quotes
+	Закрывать скобки и кавычки
+Close others
+	Закрыть остальные
+Close window
+	Закрыть окно
+Code
+	Код
+Code block
+	Блок кода
+Colors
+	Цвета
+Colors of the theme
+	Цвета темы
+Column
+	Столбец
+Command
+	Команда
+Comments
+	Комментарии
+Contents
+	Содержание
+Copied {url}
+	Скопировано {url}
+Copy
+	Копировать
+Copy as
+	Копировать как
+Copy as markdown
+	Копировать как markdown
+Copy as plain text
+	Копировать как обычный текст
+Copy its address
+	Копировать адрес
+Copy path
+	Копировать путь
+Copy with formatting
+	Копировать с форматированием
+Ctrl
+	Ctrl
+Cursor
+	Курсор
+Cut
+	Вырезать
+Cyan
+	Голубой
+December
+	декабря
+Del
+	Del
+Delete
+	Удалить
+Delete a word
+	Удалить слово
+Delete a word back
+	Удалить предыдущее слово
+Delete back
+	Удалить символ перед курсором
+Delete line
+	Удалить строку
+Diagram
+	Диаграмма
+Don't save
+	Не сохранять
+Done
+	Готово
+Down
+	Вниз
+EPUB…
+	EPUB…
+Earlier versions of the file
+	Предыдущие версии файла
+Edit
+	Правка
+Edit the colors…
+	Изменить цвета…
+Edit the theme's colors…
+	Изменить цвета темы…
+Editing
+	Правка
+Editing Normal
+	Правка, обычный режим
+End
+	End
+Enter
+	Enter
+Enter follows it    Ctrl+\ opens it in a split    Ctrl+C copies it
+	Enter — перейти    Ctrl+\ — открыть рядом    Ctrl+C — копировать
+Esc
+	Esc
+Every command can be run by its name: {palette} opens a list, and typing a part of the name finds it.
+	Любую команду можно выполнить по названию: {palette} открывает список, и чтобы её найти, достаточно набрать часть названия.
+Every document in {folder}
+	Каждый документ в {folder}
+Export
+	Экспорт
+Export as EPUB…
+	Экспортировать как EPUB…
+Export as HTML without styles…
+	Экспортировать как HTML без стилей…
+Export as HTML…
+	Экспортировать как HTML…
+Export as OpenDocument…
+	Экспортировать как OpenDocument…
+Export as PDF…
+	Экспортировать как PDF…
+Export as Word…
+	Экспортировать для Word…
+Export as a picture…
+	Экспортировать как изображение…
+Export as plain text…
+	Экспортировать как обычный текст…
+Export as rich text…
+	Экспортировать как RTF…
+Export here
+	Экспортировать сюда
+Exported 1 document to {path}|Exported {n} documents to {path}
+	Экспортирован {n} документ в {path}|Экспортировано {n} документа в {path}|Экспортировано {n} документов в {path}
+Exported to {path}
+	Экспортировано в {path}
+Exported {done} of {n} documents. {first}
+	Экспортировано документов: {done} из {n}. {first}
+Exporting…
+	Экспортируется…
+Export…
+	Экспорт…
+February
+	февраля
+File
+	Файл
+Files at the right, and Headings at the left.
+	Файлы справа, Заголовки слева.
+Files can't be chosen: {error}
+	Не удаётся выбрать файлы: {error}
+Files in {name}
+	Файлы в {name}
+Files panel
+	Панель файлов
+Find
+	Найти
+Find a command or a key
+	Найти команду или клавишу
+Find and replace
+	Найти и заменить
+Find the next
+	Найти далее
+Find the one before
+	Найти предыдущее
+Focus on the paragraph
+	Сосредоточиться на абзаце
+Fold or unfold everything
+	Свернуть или развернуть всё
+Fold or unfold what is here
+	Свернуть или развернуть здесь
+Folder
+	Папка
+Folder for pictures
+	Папка для изображений
+Follow a link
+	Перейти по ссылке
+Follow the link
+	Перейти по ссылке
+Follow the system
+	Как в системе
+Font
+	Шрифт
+Font of code
+	Шрифт кода
+Font of headings
+	Шрифт заголовков
+Footnote
+	Сноска
+For LibreOffice and others that open OpenDocument files.
+	Для LibreOffice и других программ, открывающих файлы OpenDocument.
+For Word and Google Docs, with real headings, lists and footnotes.
+	Для Word и Google Docs, с настоящими заголовками, списками и сносками.
+For any word processor, however old.
+	Для любого текстового редактора, даже очень старого.
+For bold, links and the like.
+	Для жирного, ссылок и прочего.
+Forget the session
+	Забыть сеанс
+Format
+	Формат
+Forward
+	Вперёд
+Friday
+	пятница
+Front matter
+	Метаданные (front matter)
+Full screen
+	Во весь экран
+Full screen, with only the page
+	Во весь экран, только страница
+Functions
+	Функции
+Getting annie {version}…
+	Загружается annie {version}…
+Given to the printer
+	Передано на принтер
+Go
+	Переход
+Go between a footnote and its text
+	Перейти между сноской и её текстом
+Go to a bookmark
+	Перейти к закладке
+Go to a heading, or a line by its number
+	Перейти к заголовку или к строке по номеру
+Go to a line or a heading…
+	Перейти к строке или заголовку…
+Go to the end
+	Перейти в конец
+Go to the end of the line
+	Перейти в конец строки
+Go to the start
+	Перейти в начало
+Go to the start of the line
+	Перейти в начало строки
+Green
+	Зелёный
+HTML…
+	HTML…
+Heading 1
+	Заголовок 1
+Heading 2
+	Заголовок 2
+Heading 3
+	Заголовок 3
+Heading 4
+	Заголовок 4
+Heading 5
+	Заголовок 5
+Heading 6
+	Заголовок 6
+Headings
+	Заголовки
+Headings panel
+	Панель заголовков
+Help
+	Справка
+Home
+	Home
+How it is shown: {name}
+	Вид: {name}
+Import
+	Импорт
+Important
+	Важно
+Import…
+	Импорт…
+In PDF files.
+	В файлах PDF.
+In letters.
+	В буквах.
+In percent, with the tabs, the toolbar and this window.
+	В процентах, вместе с вкладками, панелью инструментов и этим окном.
+In source.
+	В исходном тексте.
+In spaces, which the Tab key puts in.
+	В пробелах, которые вставляет клавиша Tab.
+In the corner.
+	В углу.
+Indent
+	Увеличить отступ
+Ins
+	Ins
+Insert
+	Вставка
+Insert a callout
+	Вставить врезку
+Insert a diagram
+	Вставить диаграмму
+Insert a footnote
+	Вставить сноску
+Insert a rule
+	Вставить линию
+Insert a table
+	Вставить таблицу
+It has changes that will be lost otherwise.
+	Иначе изменения в нём будут потеряны.
+It is said twice how many times
+	Количество раз указано дважды
+It is the same now as it was then.
+	Сейчас всё так же, как было тогда.
+It shows itself, so it stops here
+	Он показывает сам себя, поэтому здесь останавливается
+Italic
+	Курсив
+January
+	января
+July
+	июля
+June
+	июня
+Keep earlier versions
+	Хранить предыдущие версии
+Keep mine
+	Оставить моё
+Keep one pane
+	Оставить одну область
+Keep the cursor's line at one height
+	Держать строку курсора на одной высоте
+Keep the line at one height
+	Держать строку на одной высоте
+Keep what is chosen
+	Оставить выбранное
+Keys
+	Клавиши
+Keys and commands
+	Клавиши и команды
+Keys and fields
+	Ключи и поля
+Keywords
+	Ключевые слова
+Kind of text: {kind}
+	Вид текста: {kind}
+Landscape
+	Альбомная
+Language
+	Язык
+Larger
+	Больше
+Larger menus and panels
+	Крупнее меню и панели
+Left
+	Влево
+Legal
+	Legal
+Letter
+	Letter
+Line length
+	Длина строки
+Line numbers
+	Номера строк
+Line numbers in source
+	Номера строк в исходном тексте
+Line spacing
+	Межстрочный интервал
+Line {line}
+	Строка {line}
+Line {line}, column {column}
+	Строка {line}, столбец {column}
+Line {line}: {text}
+	Строка {line}: {text}
+Lines
+	Строки
+Link
+	Ссылка
+Links and accents
+	Ссылки и акценты
+Links follow what is moved
+	Ссылки следуют за перемещённым
+Links here
+	Ссылки сюда
+Links in 1 document follow {name}|Links in {n} documents follow {name}
+	Ссылки в {n} документе ведут на {name}|Ссылки в {n} документах ведут на {name}|Ссылки в {n} документах ведут на {name}
+Links to this file
+	Ссылки на этот файл
+Links…
+	Ссылки…
+Live
+	Вживую
+Live editing
+	Правка вживую
+Live preview
+	Просмотр рядом
+Look
+	Вид
+Look for a new version
+	Проверить новую версию
+Look for new versions
+	Проверять новые версии
+Looking for a new version…
+	Проверка новой версии…
+Looking for problems is off
+	Поиск проблем выключен
+Looking…
+	Поиск…
+Looks through every file in {folder}
+	Ищет в каждом файле в {folder}
+Looks through the files that are open
+	Ищет в открытых файлах
+Magenta
+	Пурпурный
+Make panes even
+	Выровнять области
+Make the theme your own, with the page beside it.
+	Сделайте тему своей, со страницей рядом.
+Map of the document
+	Карта документа
+March
+	марта
+Margins
+	Поля
+Markdown document
+	Документ markdown
+Markdown files
+	Файлы markdown
+Markdown files open with annie now
+	Файлы markdown теперь открываются в annie
+Math
+	Формула
+Maximize
+	Развернуть
+May
+	мая
+Medium
+	Средний
+Menu
+	Меню
+Menus and panels at their usual size
+	Обычный размер меню и панелей
+Menus and panels: {to}%
+	Меню и панели: {to}%
+Mine
+	Моё
+Minimize
+	Свернуть
+Modes, motions, operators, registers and “:” lines.
+	Режимы, движения, операторы, регистры и строки «:».
+Monday
+	понедельник
+More choices…
+	Больше вариантов…
+Move a page down
+	На страницу вниз
+Move a page up
+	На страницу вверх
+Move a word left
+	На слово влево
+Move a word right
+	На слово вправо
+Move down
+	Вниз
+Move half a page down
+	На полстраницы вниз
+Move half a page up
+	На полстраницы вверх
+Move left
+	Влево
+Move right
+	Вправо
+Move tab left
+	Переместить вкладку влево
+Move tab right
+	Переместить вкладку вправо
+Move the column left
+	Переместить столбец влево
+Move the column right
+	Переместить столбец вправо
+Move the row down
+	Переместить строку вниз
+Move the row up
+	Переместить строку вверх
+Move to trash
+	Переместить в корзину
+Move up
+	Вверх
+Name in the settings
+	Имя в настройках
+Narrow
+	Узкие
+New file
+	Новый файл
+New folder
+	Новая папка
+New from a template…
+	Новый из шаблона…
+New line
+	Новая строка
+New line in the same paragraph
+	Новая строка в том же абзаце
+New versions can't be looked up: the answer was {code}
+	Не удаётся проверить новые версии: ответ был {code}
+New versions can't be looked up: {said}
+	Не удаётся проверить новые версии: {said}
+New window
+	Новое окно
+Next heading
+	Следующий заголовок
+Next match
+	Следующее совпадение
+Next pane
+	Следующая область
+Next picture
+	Следующее изображение
+Next problem in the document
+	Следующая проблема в документе
+Next tab
+	Следующая вкладка
+Next theme
+	Следующая тема
+Next way of showing the document
+	Следующий вид документа
+No line is marked. “Bookmark this line” marks one.
+	Ни одна строка не отмечена. «Поставить закладку на эту строку» отмечает её.
+No other file was open lately
+	В последнее время других файлов не открывали
+No problems found
+	Проблем не найдено
+None
+	Ничего
+Normal
+	Обычный
+Not now
+	Не сейчас
+Note
+	Примечание
+Nothing found
+	Ничего не найдено
+Nothing here
+	Здесь пусто
+Nothing in {folder} has a #tag yet.
+	В {folder} пока ни у чего нет #метки.
+Nothing in {folder} links to {name}.
+	Ничто в {folder} не ссылается на {name}.
+Nothing refers to this footnote
+	Ничто не ссылается на эту сноску
+Nothing was changed by both, so what each changed is chosen.
+	Оба не меняли одного и того же, поэтому выбраны изменения каждого.
+Nothing was found
+	Ничего не найдено
+November
+	ноября
+Now
+	Сейчас
+Numbered list
+	Нумерованный список
+Numbers
+	Числа
+October
+	октября
+Of
+	Что
+Of each page of a PDF file.
+	На каждой странице файла PDF.
+Of the groups with a ? only (?: is known
+	Из групп с ? известна только (?:
+On a page before a PDF file's others.
+	На странице перед остальными в файле PDF.
+Once a day, at github.com. annie asks nothing else of the network.
+	Раз в день, на github.com. Больше annie ничего не спрашивает в сети.
+One file for a browser, with its pictures, fonts and colors in it.
+	Один файл для браузера, с изображениями, шрифтами и цветами внутри.
+One for each save, on this computer only.
+	По одной на каждое сохранение, только на этом компьютере.
+One place differs. Choose what comes back.|{n} places differ. Choose what comes back.
+	Отличается {n} место. Выберите, что вернуть.|Отличаются {n} места. Выберите, что вернуть.|Отличаются {n} мест. Выберите, что вернуть.
+One place was changed by both. Choose which stays there.|{n} places were changed by both. Choose which stays there.
+	{n} место изменили оба. Выберите, что там останется.|{n} места изменили оба. Выберите, что там останется.|{n} мест изменили оба. Выберите, что там останется.
+One tall picture of the page, as a PNG, to show anywhere.
+	Одно высокое изображение страницы в PNG, чтобы показать где угодно.
+Only the bare tags, to put in a page of your own.
+	Только теги, чтобы вставить в свою страницу.
+Only the words.
+	Только слова.
+Open
+	Открыть
+Open a file
+	Открыть файл
+Open a folder to see its tags.
+	Откройте папку, чтобы увидеть её метки.
+Open a recent file
+	Открыть недавний файл
+Open beside
+	Открыть рядом
+Open by name…
+	Открыть по имени…
+Open files
+	Открытые файлы
+Open folder…
+	Открыть папку…
+Open it to read on
+	Откройте его, чтобы читать дальше
+Open markdown files with annie
+	Открывать файлы markdown в annie
+Open recent
+	Недавние
+Open recent…
+	Недавние…
+Open the file
+	Открыть файл
+Open the folder
+	Открыть папку
+Open the templates
+	Открыть шаблоны
+Open them with annie, from the desktop and other programs.
+	Открывать их в annie с рабочего стола и из других программ.
+Open what was open
+	Открывать то, что было открыто
+OpenDocument
+	OpenDocument
+OpenDocument…
+	OpenDocument…
+Open…
+	Открыть…
+Orange
+	Оранжевый
+Outdent
+	Уменьшить отступ
+Over the page, with what is done most to text.
+	Над страницей, с тем, что чаще всего делают с текстом.
+PDF…
+	PDF…
+Page
+	Страница
+Page numbers
+	Номера страниц
+Pages
+	Страницы
+Pages that look the same everywhere, to send or to print.
+	Страницы, одинаковые везде, чтобы отправить или напечатать.
+Palette
+	Палитра
+Panels and code
+	Панели и код
+Paper
+	Бумага
+Paragraph
+	Абзац
+Paragraphs
+	Абзацы
+Parts
+	Части
+Paste
+	Вставить
+Paste as plain text
+	Вставить как обычный текст
+PgDn
+	PgDn
+PgUp
+	PgUp
+Picture
+	Изображение
+Picture from a file…
+	Изображение из файла…
+Picture: {name}
+	Изображение: {name}
+Picture: {words}
+	Изображение: {words}
+Pictures can't be chosen: {error}
+	Не удаётся выбрать изображения: {error}
+Picture…
+	Изображение…
+Pin tab
+	Закрепить вкладку
+Plain paragraph
+	Обычный абзац
+Plain text
+	Текст
+Plain text…
+	Обычный текст…
+Present as slides
+	Показать как слайды
+Press the new keys. Esc: leave it, Backspace: none
+	Нажмите новые клавиши. Esc — оставить как есть, Backspace — никаких
+Preview
+	Просмотр
+Previous heading
+	Предыдущий заголовок
+Previous match
+	Предыдущее совпадение
+Previous pane
+	Предыдущая область
+Previous tab
+	Предыдущая вкладка
+Previous theme
+	Предыдущая тема
+Print…
+	Печать…
+Problem before
+	Предыдущая проблема
+Quiet text
+	Приглушённый текст
+Quit
+	Выйти
+Quote
+	Цитата
+Read and write markdown
+	Чтение и написание markdown
+Reading
+	Чтение
+Reading time
+	Время чтения
+Red
+	Красный
+Redo
+	Повторить
+Regular expression
+	Регулярное выражение
+Remove the column
+	Убрать столбец
+Remove the row
+	Убрать строку
+Removed lines
+	Убранные строки
+Rename
+	Переименовать
+Reopen closed file
+	Снова открыть закрытый файл
+Replace
+	Заменить
+Replace all
+	Заменить всё
+Replace here
+	Заменить здесь
+Replace in the open files
+	Заменить в открытых файлах
+Replace too
+	Также заменить
+Replace with
+	Заменить на
+Replaced {count} in 1 file|Replaced {count} in {n} files
+	Заменено {count} в {n} файле|Заменено {count} в {n} файлах|Заменено {count} в {n} файлах
+Reset
+	Сбросить
+Restore
+	Восстановить
+Rich text
+	RTF
+Rich text…
+	RTF…
+Right
+	Вправо
+Row
+	Строка
+Rule
+	Линия
+Run a command
+	Выполнить команду
+Run a command…
+	Выполнить команду…
+Saturday
+	суббота
+Save
+	Сохранить
+Save all
+	Сохранить все
+Save as UTF-8 from now on
+	Отныне сохранять как UTF-8
+Save as a picture…
+	Сохранить как изображение…
+Save as a template
+	Сохранить как шаблон
+Save as…
+	Сохранить как…
+Save by itself
+	Сохранять автоматически
+Save this document first: its pictures are kept beside it
+	Сначала сохраните документ: его изображения лежат рядом с ним
+Save {name}?
+	Сохранить {name}?
+Save {n} file?|Save {n} files?
+	Сохранить {n} файл?|Сохранить {n} файла?|Сохранить {n} файлов?
+Scroll down
+	Прокрутить вниз
+Scroll up
+	Прокрутить вверх
+Search
+	Поиск
+Search every file in the folder
+	Искать во всех файлах папки
+Search in files
+	Искать в файлах
+Search the folder
+	Искать в папке
+Select a page down
+	Выделить на страницу вниз
+Select a page up
+	Выделить на страницу вверх
+Select a word left
+	Выделить слово влево
+Select a word right
+	Выделить слово вправо
+Select all
+	Выделить всё
+Select down
+	Выделить вниз
+Select left
+	Выделить влево
+Select line
+	Выделить строку
+Select right
+	Выделить вправо
+Select to the end
+	Выделить до конца
+Select to the end of the line
+	Выделить до конца строки
+Select to the start
+	Выделить до начала
+Select to the start of the line
+	Выделить до начала строки
+Select up
+	Выделить вверх
+Selected
+	Выделенное
+Selected text
+	Выделенный текст
+Semibold
+	Полужирный
+September
+	сентября
+Set up
+	Настроить
+Settings
+	Настройки
+Settings as a file
+	Настройки как файл
+Shift
+	Shift
+Show what changed
+	Показать, что изменилось
+Size of menus and panels
+	Размер меню и панелей
+Slide {at} of {count}. {said}
+	Слайд {at} / {count}. {said}
+Small, along the scroll bar.
+	Маленькая, вдоль полосы прокрутки.
+Smaller
+	Меньше
+Smaller menus and panels
+	Мельче меню и панели
+Smart punctuation
+	Типографские знаки
+Source
+	Исходный текст
+Space
+	Пробел
+Split down
+	Разделить вниз
+Split right
+	Разделить вправо
+Standard
+	Стандартные
+Statistics
+	Статистика
+Status bar
+	Строка состояния
+Strikethrough
+	Зачёркнутый
+Suggestions
+	Предложения
+Sunday
+	воскресенье
+Super
+	Super
+Swap the sides of the panels
+	Поменять панели местами
+Tab width
+	Ширина табуляции
+Table
+	Таблица
+Table of contents
+	Оглавление
+Tabs
+	Вкладки
+Tags
+	Метки
+Tags in the folder
+	Метки в папке
+Take theirs
+	Взять их
+Template
+	Шаблон
+Templates
+	Шаблоны
+Text
+	Текст
+Text in quotes
+	Текст в кавычках
+Text size
+	Размер текста
+That can't be kept here: {e}
+	Это нельзя сохранить здесь: {e}
+That can't be undone.
+	Это нельзя отменить.
+That version can't be read any more
+	Эту версию больше не прочитать
+The color it had
+	Цвет, который был
+The cursor's place, line ends, encoding and words.
+	Место курсора, концы строк, кодировка и слова.
+The document
+	Документ
+The first change makes a theme of your own, {name}.
+	Первое изменение создаёт собственную тему, {name}.
+The first {count}
+	Первые {count}
+The folder for templates can't be made: {e}
+	Не удаётся создать папку для шаблонов: {e}
+The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
+	Шрифты, размер текста и длина строки могут быть и в настройках, и тогда они важнее тех, что в теме.
+The headings, for the reader of a PDF file.
+	Заголовки, для программы, показывающей файл PDF.
+The keys can be changed, along with everything else, in the settings: {open} opens them. They are in {settings}, and count as soon as the file is saved.
+	Клавиши, как и всё остальное, меняются в настройках: {open} открывает их. Они в {settings} и действуют, как только файл сохранён.
+The new version can't be put in place: {e}
+	Не удаётся установить новую версию: {e}
+The page
+	страница
+The page moves under it as you type.
+	Страница движется под ней, пока вы пишете.
+The pages can't be given to the printer: {e}
+	Не удаётся передать страницы на принтер: {e}
+The print window can't be opened (error {error})
+	Не удаётся открыть окно печати (ошибка {error})
+The print window can't be opened: {e}
+	Не удаётся открыть окно печати: {e}
+The printer doesn't answer
+	Принтер не отвечает
+The printer stopped
+	Принтер остановился
+The release doesn't say what its file has to be like
+	В выпуске не сказано, каким должен быть его файл
+The rest of the page stands back.
+	Остальная страница отступает.
+The selection
+	Выделенное
+The settings can't be saved: {e}
+	Не удаётся сохранить настройки: {e}
+The theme can't be saved: {e}
+	Не удаётся сохранить тему: {e}
+The usual keys for {command}
+	Обычные клавиши для «{command}»
+The words are the same. Only how lines end differs.
+	Слова те же. Отличаются только концы строк.
+Theirs
+	Их
+Theirs, on the disk
+	Их, на диске
+Theme
+	Тема
+Theme of HTML files
+	Тема файлов HTML
+Theme of PDF files
+	Тема файлов PDF
+Theme when the system is dark
+	Тема, когда система тёмная
+Theme when the system is light
+	Тема, когда система светлая
+Theme: {name}
+	Тема: {name}
+Theme…
+	Тема…
+There are no documents in the folder
+	В папке нет документов
+There are no pictures here
+	Здесь нет изображений
+There are no releases of annie to be seen yet
+	Выпусков annie пока нет
+There are no such links here
+	Здесь нет таких ссылок
+There are none yet
+	Пока нет
+There are none yet. annie keeps one each time you save.
+	Пока нет. annie сохраняет одну каждый раз, когда вы сохраняете файл.
+There are too many groups in groups
+	Слишком много групп в группах
+There is a ) too many
+	Лишняя )
+There is a {name} here already
+	Здесь уже есть {name}
+There is no \{c}
+	Нет такого, как \{c}
+There is no file {file} beside this one
+	Рядом с этим файлом нет файла {file}
+There is no file {file} to show here
+	Нет файла {file}, чтобы показать здесь
+There is no file {name}
+	Нет файла {name}
+There is no folder for templates
+	Нет папки для шаблонов
+There is no folder for the settings
+	Нет папки для настроек
+There is no folder for themes
+	Нет папки для тем
+There is no font {font} on this computer
+	На этом компьютере нет шрифта {font}
+There is no heading {heading} here
+	Здесь нет заголовка {heading}
+There is no heading {heading} in it
+	В нём нет заголовка {heading}
+There is no heading {heading} in {name}
+	В {name} нет заголовка {heading}
+There is no home folder to put it in
+	Нет домашней папки, куда это положить
+There is no printer on this computer
+	На этом компьютере нет принтера
+There is no such command
+	Такой команды нет
+There is no such file here
+	Такого файла здесь нет
+There is no such font
+	Такого шрифта нет
+There is no such heading
+	Такого заголовка нет
+There is no such language
+	Такого языка нет
+There is no such template
+	Такого шаблона нет
+There is no such theme
+	Такой темы нет
+There is no {find} here
+	Здесь нет «{find}»
+There is no {name} yet
+	{name} пока не существует
+There is no {what} here
+	Здесь нет: {what}
+There is none like that
+	Такого нет
+There is nothing after the \
+	После \ ничего нет
+There is nothing before the {c}
+	Перед {c} ничего нет
+There is nothing in {name} that annie can import
+	В {name} нет ничего, что annie может импортировать
+There is nothing to show yet
+	Пока нечего показать
+They aren't kept: that is turned off in Settings.
+	Они не хранятся: это выключено в Настройках.
+They changed this
+	Это изменили они
+This annie isn't one that can replace itself
+	Эта annie не может заменить сама себя
+This document isn't a file yet.
+	Этот документ пока не файл.
+This file is UTF-8 already
+	Этот файл уже в UTF-8
+This file was {encoding}. Saving it writes UTF-8
+	Этот файл был в {encoding}. После сохранения он будет в UTF-8
+This is too much to look for at once
+	Это слишком много, чтобы искать за один раз
+This needs curl, which isn't installed
+	Для этого нужен curl, а он не установлен
+Thursday
+	четверг
+Tick a checkbox
+	Поставить отметку
+Tidy the table's source
+	Упорядочить исходный текст таблицы
+Tip
+	Совет
+Title on top
+	Титул вверху
+Today, {time}
+	Сегодня, {time}
+Too many are in each other, so it stops here
+	Слишком много вложено друг в друга, поэтому здесь останавливается
+Toolbar
+	Панель инструментов
+Tuesday
+	вторник
+Types
+	Типы
+Under the pointer
+	Под указателем
+Underline broken links and other problems
+	Подчёркивать битые ссылки и другие проблемы
+Underline problems
+	Подчёркивать проблемы
+Undo
+	Отменить
+Unpin
+	Открепить
+Unpin tab
+	Открепить вкладку
+Untitled
+	Без имени
+Untitled {number}
+	Без имени {number}
+Up
+	Вверх
+Update
+	Обновить
+Usual size
+	Обычный размер
+Versions
+	Версии
+View
+	Вид
+Vim keys
+	Клавиши Vim
+Visual
+	Визуальный
+Visual line
+	Визуальный, строки
+Warning
+	Внимание
+Wednesday
+	среда
+Weight of headings
+	Насыщенность заголовков
+What a new file can begin with.
+	То, с чего может начинаться новый файл.
+What came isn't what the release has. Nothing was changed
+	Пришло не то, что есть в выпуске. Ничего не изменено
+What changed
+	Что изменилось
+What changed in {name}
+	Что изменилось в {name}
+What is new
+	Что нового
+What was in them stays in their Versions.
+	То, что в них было, остаётся в их Версиях.
+When a file gets another name or place in Files.
+	Когда файл получает другое имя или место в Файлах.
+When annie starts without a file.
+	Когда annie запускается без файла.
+When the system is dark
+	Когда система тёмная
+When the system is light
+	Когда система светлая
+When you pause, and when you leave the window.
+	Когда вы делаете паузу и когда покидаете окно.
+Where those go that you paste or drop, such as “pictures”.
+	Куда идут те, что вы вставляете или перетаскиваете, например «pictures».
+Wide
+	Широкие
+Window
+	Окно
+Windows lets only you decide this: choose annie for .md there
+	Windows разрешает решить это только вам: выберите там annie для .md
+Without spaces
+	Без пробелов
+Word
+	Word
+Word count
+	Количество слов
+Words
+	Слова
+Word…
+	Word…
+Wrap long lines
+	Переносить длинные строки
+Yellow
+	Жёлтый
+Yesterday, {time}
+	Вчера, {time}
+You changed this
+	Это изменили вы
+Your own theme
+	Ваша собственная тема
+\b means nothing between [ and ]
+	\b ничего не значит между [ и ]
+\{c}{code} is no letter
+	\{c}{code} — не символ
+a line across
+	линия во всю ширину
+a theme has no {key}
+	у темы нет {key}
+annie can't be registered: {error}
+	Не удаётся зарегистрировать annie: {error}
+annie can't find itself: {e}
+	annie не может найти сама себя: {e}
+annie can't import files like {name}
+	annie не умеет импортировать файлы вроде {name}
+annie doesn't know :{name}
+	annie не знает :{name}
+annie doesn't speak {value}
+	annie не говорит на языке {value}
+annie starts empty the next time
+	В следующий раз annie откроется пустой
+annie {own} is the newest there is
+	annie {own} — самая новая
+annie {version} is out.
+	Вышла annie {version}.
+annie {version} runs from the next start on
+	annie {version} заработает со следующего запуска
+as plain text
+	как обычный текст
+callout
+	врезка
+curl can't be started: {error}
+	Не удаётся запустить curl: {error}
+formula
+	формула
+it has letters that its old encoding doesn't
+	в нём есть символы, которых нет в старой кодировке
+it is a folder
+	это папка
+it is read-only
+	он только для чтения
+it was cancelled
+	это отменено
+line {line}
+	строка {line}
+no keys
+	нет клавиш
+none
+	нет
+press the new keys
+	нажмите новые клавиши
+settings.toml, line {line}: {what}
+	settings.toml, строка {line}: {what}
+tasks to do
+	дела к выполнению
+the ] is missing
+	не хватает ]
+the disk is full
+	диск заполнен
+the folder
+	папка
+the session bus doesn't let annie in
+	шина сеанса не впускает annie
+the session bus says something odd
+	шина сеанса говорит что-то странное
+the value of {key} has no closing quote
+	у значения {key} не хватает последней кавычки
+there is no [{name}]: only [keys], [keys.reading] and [keys.editing]
+	[{name}] не существует: есть только [keys], [keys.reading] и [keys.editing]
+there is no command {name}
+	нет команды {name}
+there is no session bus
+	нет шины сеанса
+there is no setting {key}
+	нет настройки {key}
+there is no such file or folder
+	такого файла или папки нет
+there is no theme {value}
+	нет темы {value}
+there is no theme {value} to be based on
+	нет темы {value}, на которой основываться
+this desktop has none. Export a PDF and print that
+	у этого рабочего стола его нет. Экспортируйте PDF и напечатайте его
+this isn't a name, = and a value
+	это не имя, = и значение
+under a minute
+	меньше минуты
+with its formatting
+	с форматированием
+you aren't allowed to
+	вам это не разрешено
+{at} of {count_said}
+	{at} / {count_said}
+{count_said} found
+	Найдено: {count_said}
+{count} in 1 file|{count} in {n} files
+	{count} в {n} файле|{count} в {n} файлах|{count} в {n} файлах
+{count} replaced
+	Заменено: {count}
+{day} {month} {year}
+	{day} {month} {year}
+{day} {month} {year}, {time}
+	{day} {month} {year}, {time}
+{day} {month}, {time}
+	{day} {month}, {time}
+{file}, line {line}: {text}
+	{file}, строка {line}: {text}
+{first} (and {n} more)
+	{first} (и ещё {n})
+{from} is now {to} beside it
+	{from} теперь {to}, рядом
+{from}-{to} goes backwards
+	{from}-{to} идёт наоборот
+{hours} h {minutes} min
+	{hours} ч {minutes} мин
+{key} brings the rest of annie back
+	{key} возвращает остальную annie
+{key} in Vim's normal mode
+	{key} в обычном режиме Vim
+{key} is a number from {from} to {to}
+	{key} — число от {from} до {to}
+{key} is a number from {least} to {most}
+	{key} — число от {least} до {most}
+{key} is normal, medium, semibold or bold
+	{key} — это normal, medium, semibold или bold
+{key} is one of {names}
+	{key} — одно из {names}
+{key} is true or false
+	{key} — true или false
+{key} was for “{other}” until now
+	{key} до сих пор было для «{other}»
+{key} while editing
+	{key} при правке
+{key} while reading
+	{key} при чтении
+{label}: {said}, now {shown}
+	{label}: {said}, сейчас {shown}
+{names} have changes that will be lost otherwise.
+	Иначе будут потеряны изменения в: {names}.
+{name} can't be made: {error}
+	Не удаётся создать {name}: {error}
+{name} can't be read: {e}
+	Не удаётся прочитать {name}: {e}
+{name} can't be read: {why}
+	Не удаётся прочитать {name}: {why}
+{name} can't be the name of a file
+	{name} не может быть именем файла
+{name} is a template now
+	{name} теперь шаблон
+{name} is damaged, or not what its ending says
+	{name} повреждён, или это не то, что говорит расширение
+{name} is gone from its folder. Saving puts it back
+	{name} пропал из своей папки. Сохранение вернёт его
+{name} is in the trash
+	{name} в корзине
+{name} is open already. Close it to write over it
+	{name} уже открыт. Закройте его, чтобы записать поверх
+{name} is saved as UTF-8 now: {why}
+	{name} теперь сохранён как UTF-8: {why}
+{name} isn't text, so annie would damage it
+	{name} — не текст, annie повредила бы его
+{name} was changed by another program
+	{name} изменила другая программа
+{name} was changed by another program too: choose which to keep first
+	{name} изменила и другая программа: сначала выберите, что оставить
+{name} was changed by another program, and here too.
+	{name} изменила другая программа, и здесь тоже есть изменения.
+{name} was changed since
+	{name} с тех пор изменился
+{name} was edited since. Look through the list again.
+	{name} с тех пор правили. Просмотрите список ещё раз.
+{name}, line {line}
+	{name}, строка {line}
+{name}, not saved
+	{name}, не сохранено
+{name}, now and before
+	{name}, сейчас и раньше
+{name}, pinned
+	{name}, закреплено
+{name}, {n} found
+	{name}, найдено {n}
+{name}.toml, line {line}: {what}
+	{name}.toml, строка {line}: {what}
+{name}: {part} of {all}
+	{name}: {part} / {all}
+{n} word|{n} words
+	{n} слово|{n} слова|{n} слов
+{part} of {all}
+	{part} / {all}
+{path} can't be made: {e}
+	Не удаётся создать {path}: {e}
+{path} can't be saved: {why}
+	Не удаётся сохранить {path}: {why}
+{path} can't be written: {why}
+	Не удаётся записать {path}: {why}
+{path} can't go to the trash: {e}
+	Не удаётся переместить {path} в корзину: {e}
+{path} is in a folder that isn't there
+	{path} в папке, которой нет
+{press} by itself has to type: a key like this goes under [keys.reading]
+	{press} без других клавиш должна печатать: такой клавише место в [keys.reading]
+{press} is no key
+	{press} — не клавиша
+{sign}  Front matter
+	{sign}  Метаданные
+{value} is no color: a color looks like #b4552d
+	{value} — не цвет: цвет выглядит как #b4552d
+{what} is copied as markdown
+	Скопировано как markdown: {what}
+{what} is copied {how}
+	Скопировано {how}: {what}
+{when}, {more} more, {less} less
+	{when}, на {more} больше, на {less} меньше
+{whose}: nothing
+	{whose}: ничего
+{wide} px
+	{wide} px
+{word} is no color: a color looks like #b4552d, and bold and italic can follow it
+	{word} — не цвет: цвет выглядит как #b4552d, а за ним могут идти bold и italic
+{{ahead}} is no number of times
+	{{ahead}} — не количество раз
+“Curly” quotes, dashes and … as you type.
+	«Типографские» кавычки, тире и … при наборе.

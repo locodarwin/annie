@@ -148,7 +148,7 @@ pub(super) fn callout(name: &str) -> Option<Callout> {
 
 pub(super) fn called(callout: Callout, title: Option<Vec<Run>>, inside: Vec<Block>) -> Block {
     let title = title.filter(|t| !t.is_empty());
-    let title = title.unwrap_or_else(|| vec![Run::text(callout.name())]);
+    let title = title.unwrap_or_else(|| vec![Run::text(crate::page::named(callout.name()))]);
     Block::Callout(callout, title, inside)
 }
 

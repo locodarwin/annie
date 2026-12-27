@@ -1,5 +1,7 @@
 //! Counting words and the like.
 
+use crate::lang::say;
+
 /// What there is of a text.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Count {
@@ -45,22 +47,26 @@ impl Count {
     /// At 230 words a minute.
     pub fn reading_time(&self) -> String {
         match (self.words as f32 / 230.).round() as usize {
-            0 if self.words == 0 => "none".into(),
-            0 => "under a minute".into(),
-            1 => "1 minute".into(),
-            n if n < 90 => format!("{n} minutes"),
-            n => format!("{} h {} min", n / 60, n % 60),
+            0 if self.words == 0 => say!("none").into(),
+            0 => say!("under a minute").into(),
+            n if n < 90 => say!("1 minute|{n} minutes", n),
+            n => say!("{hours} h {minutes} min", hours = n / 60, minutes = n % 60),
         }
     }
 }
 
-/// `1,234`, and `1,234 words` with what they are.
+/// `1,234`, with the sign that the language has for it.
 pub fn number(n: usize) -> String {
+    let sign = match crate::lang::now().code {
+        "en" => ',',
+        "de" | "es" | "nl" => '.',
+        _ => '\u{A0}',
+    };
     let digits = n.to_string();
     let mut out = String::new();
     for (i, digit) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
+            out.push(sign);
         }
         out.push(digit);
     }
@@ -68,7 +74,7 @@ pub fn number(n: usize) -> String {
 }
 
 pub fn words(n: usize) -> String {
-    format!("{} {}", number(n), if n == 1 { "word" } else { "words" })
+    say!("{n} word|{n} words", n = number(n))
 }
 
 #[cfg(test)]

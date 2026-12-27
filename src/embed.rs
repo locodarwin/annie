@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use crate::file::{self, Stamp};
 use crate::files;
+use crate::lang::say;
 use crate::md::{Kind, Markdown, Notes};
 
 /// How many can be in each other.
@@ -51,7 +52,7 @@ impl Found {
         };
         let Some(path) = path else {
             found.name = target.to_owned();
-            found.note = Err(format!("There is no file {file} to show here"));
+            found.note = Err(say!("There is no file {file} to show here", file));
             return found;
         };
         found.name = path
@@ -68,11 +69,11 @@ impl Found {
         }
         let here = (path.clone(), crate::md::anchor(&file::from_link(heading)));
         if above.contains(&here) {
-            found.note = Err("It shows itself, so it stops here".into());
+            found.note = Err(say!("It shows itself, so it stops here").into());
             return found;
         }
         if above.len() > DEEP {
-            found.note = Err("Too many are in each other, so it stops here".into());
+            found.note = Err(say!("Too many are in each other, so it stops here").into());
             return found;
         }
         let text = match file::read(&path) {
@@ -93,7 +94,7 @@ impl Found {
         let inside = match section(&text, &markdown, heading) {
             Some(region) => region,
             None => {
-                found.note = Err(format!("There is no heading {heading} in it"));
+                found.note = Err(say!("There is no heading {heading} in it", heading));
                 return found;
             }
         };

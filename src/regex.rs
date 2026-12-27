@@ -2,6 +2,7 @@
 //! by side, one letter at a time, so that no pattern takes longer than its length times
 //! that of the text.
 
+use crate::lang::say;
 use std::ops::Range;
 
 /// What a pattern becomes: steps, run by many threads at once.
@@ -114,7 +115,7 @@ impl Reader<'_> {
     fn either(&mut self) -> Result<Part, String> {
         self.depth += 1;
         if self.depth > 100 {
-            return Err("There are too many groups in groups".into());
+            return Err(say!("There are too many groups in groups").into());
         }
         let mut ways = vec![self.row()?];
         while self.rest.next_if_eq(&'|').is_some() {
@@ -136,7 +137,7 @@ impl Reader<'_> {
                 '.' => Part::One(Step::Any),
                 '^' => Part::One(Step::At(Place::LineStart)),
                 '$' => Part::One(Step::At(Place::LineEnd)),
-                '*' | '+' | '?' => return Err(format!("There is nothing before the {c}")),
+                '*' | '+' | '?' => return Err(say!("There is nothing before the {c}", c)),
                 // However the file ends its lines.
                 '\\' if self.rest.next_if_eq(&'n').is_some() => Part::Row(vec![
                     Part::Times {
@@ -164,7 +165,7 @@ impl Reader<'_> {
         if self.rest.next_if_eq(&'?').is_some() {
             match self.rest.next() {
                 Some(':') => {}
-                _ => return Err("Of the groups with a ? only (?: is known".into()),
+                _ => return Err(say!("Of the groups with a ? only (?: is known").into()),
             }
         } else {
             self.groups += 1;
@@ -172,7 +173,7 @@ impl Reader<'_> {
         }
         let inner = self.either()?;
         if self.rest.next().is_none() {
-            return Err("A ) is missing".into());
+            return Err(say!("A ) is missing").into());
         }
         Ok(match number {
             Some(number) => Part::Group(number, Box::new(inner)),
@@ -205,7 +206,7 @@ impl Reader<'_> {
                 };
                 let Some(least) = least else { return Ok(part) };
                 if most.is_some_and(|most| most < least) || least.max(most.unwrap_or(0)) > 1000 {
-                    return Err(format!("{{{ahead}}} is no number of times"));
+                    return Err(say!("{{ahead}} is no number of times", ahead));
                 }
                 self.rest.nth(ahead.chars().count());
                 (least, most)
@@ -215,7 +216,7 @@ impl Reader<'_> {
         self.rest.next();
         let lazy = self.rest.next_if_eq(&'?').is_some();
         if matches!(self.rest.peek(), Some('*' | '+' | '?')) {
-            return Err("It is said twice how many times".into());
+            return Err(say!("It is said twice how many times").into());
         }
         Ok(Part::Times {
             part: Box::new(part),
@@ -233,7 +234,10 @@ impl Reader<'_> {
                 kinds: vec![(kind, is)],
             })
         };
-        let c = self.rest.next().ok_or("There is nothing after the \\")?;
+        let c = self
+            .rest
+            .next()
+            .ok_or(say!("There is nothing after the \\"))?;
         Ok(match c {
             'd' => kind(Kind::Digit, true),
             'D' => kind(Kind::Digit, false),
@@ -250,9 +254,9 @@ impl Reader<'_> {
                 let digits = if c == 'u' { 4 } else { 2 };
                 let code: String = self.rest.by_ref().take(digits).collect();
                 let letter = u32::from_str_radix(&code, 16).ok().and_then(char::from_u32);
-                Step::Letter(letter.ok_or(format!("\\{c}{code} is no letter"))?)
+                Step::Letter(letter.ok_or(say!("\\{c}{code} is no letter", c, code))?)
             }
-            c if c.is_ascii_alphanumeric() => return Err(format!("There is no \\{c}")),
+            c if c.is_ascii_alphanumeric() => return Err(say!("There is no \\{c}", c)),
             c => Step::Letter(c),
         })
     }
@@ -264,7 +268,7 @@ impl Reader<'_> {
         };
         let mut first = true;
         loop {
-            let missing = "A ] is missing";
+            let missing = say!("A ] is missing");
             let from = match self.rest.next().ok_or(missing)? {
                 ']' if !first => return Ok(set),
                 '\\' => match self.escape()? {
@@ -274,7 +278,7 @@ impl Reader<'_> {
                         first = false;
                         continue;
                     }
-                    _ => return Err("\\b means nothing between [ and ]".into()),
+                    _ => return Err(say!("\\b means nothing between [ and ]").into()),
                 },
                 c => c,
             };
@@ -286,13 +290,13 @@ impl Reader<'_> {
                 to = match self.rest.next().ok_or(missing)? {
                     '\\' => match self.escape()? {
                         Step::Letter(c) => c,
-                        _ => return Err("A range goes from a letter to a letter".into()),
+                        _ => return Err(say!("A range goes from a letter to a letter").into()),
                     },
                     c => c,
                 };
             }
             if to < from {
-                return Err(format!("{from}-{to} goes backwards"));
+                return Err(say!("{from}-{to} goes backwards", from, to));
             }
             set.ranges.push((from, to));
         }
@@ -329,7 +333,7 @@ impl Regex {
         };
         let part = reader.either()?;
         if reader.rest.next().is_some() {
-            return Err("There is a ) too many".into());
+            return Err(say!("There is a ) too many").into());
         }
         Regex::made(&part, reader.groups, fold)
     }
@@ -362,7 +366,7 @@ impl Regex {
 
     fn add(&mut self, part: &Part, most_steps: usize) -> Result<(), String> {
         if self.steps.len() > most_steps {
-            return Err("This is too much to look for at once".into());
+            return Err(say!("This is too much to look for at once").into());
         }
         match part {
             Part::Nothing => {}

@@ -13,6 +13,7 @@ use super::{TINTS, Theme, ui};
 use crate::commands::Run;
 use crate::controls::{button, pad, pressable, tabbed};
 use crate::field::{Changed, Field};
+use crate::lang::{say, text, word};
 use crate::settings;
 
 pub enum Event {
@@ -27,43 +28,43 @@ pub enum Event {
 /// The colors by their names in the file, and what they are here.
 const PARTS: &[(&str, &[(&str, &str)])] = &[
     (
-        "Page",
+        text!("Page"),
         &[
-            ("background", "Page"),
-            ("foreground", "Text"),
-            ("quiet-text", "Quiet text"),
-            ("accent", "Links and accents"),
-            ("selection", "Selected text"),
-            ("panel", "Panels and code"),
-            ("line", "Lines"),
-            ("hover", "Under the pointer"),
+            ("background", text!("Page")),
+            ("foreground", text!("Text")),
+            ("quiet-text", text!("Quiet text")),
+            ("accent", text!("Links and accents")),
+            ("selection", text!("Selected text")),
+            ("panel", text!("Panels and code")),
+            ("line", text!("Lines")),
+            ("hover", text!("Under the pointer")),
         ],
     ),
     (
-        "Palette",
+        text!("Palette"),
         &[
-            ("red", "Red"),
-            ("orange", "Orange"),
-            ("yellow", "Yellow"),
-            ("green", "Green"),
-            ("cyan", "Cyan"),
-            ("blue", "Blue"),
-            ("magenta", "Magenta"),
+            ("red", text!("Red")),
+            ("orange", text!("Orange")),
+            ("yellow", text!("Yellow")),
+            ("green", text!("Green")),
+            ("cyan", text!("Cyan")),
+            ("blue", text!("Blue")),
+            ("magenta", text!("Magenta")),
         ],
     ),
     (
-        "Code",
+        text!("Code"),
         &[
-            ("code-comment", "Comments"),
-            ("code-string", "Text in quotes"),
-            ("code-number", "Numbers"),
-            ("code-keyword", "Keywords"),
-            ("code-type", "Types"),
-            ("code-function", "Functions"),
-            ("code-key", "Keys and fields"),
-            ("code-meta", "Attributes"),
-            ("code-added", "Added lines"),
-            ("code-removed", "Removed lines"),
+            ("code-comment", text!("Comments")),
+            ("code-string", text!("Text in quotes")),
+            ("code-number", text!("Numbers")),
+            ("code-keyword", text!("Keywords")),
+            ("code-type", text!("Types")),
+            ("code-function", text!("Functions")),
+            ("code-key", text!("Keys and fields")),
+            ("code-meta", text!("Attributes")),
+            ("code-added", text!("Added lines")),
+            ("code-removed", text!("Removed lines")),
         ],
     ),
 ];
@@ -209,10 +210,10 @@ impl Colors {
 
     fn save(&mut self, cx: &mut Context<Self>) {
         self.saving = None;
-        let made = path(&self.name).ok_or("There is no folder for themes".to_owned());
+        let made = path(&self.name).ok_or(say!("There is no folder for themes").to_owned());
         let made = made.and_then(|path| {
             let folder = path.parent().map_or(Ok(()), std::fs::create_dir_all);
-            folder.map_err(|e| format!("The theme can't be saved: {e}"))?;
+            folder.map_err(|e| say!("The theme can't be saved: {e}", e))?;
             crate::file::write(&path, self.text.as_bytes())
         });
         let made = made.map(|()| {
@@ -324,9 +325,10 @@ impl Colors {
             div()
                 .flex()
                 .child(
-                    styled("Bold", "B", bold, (!bold, italic)).font_weight(gpui::FontWeight::BOLD),
+                    styled(say!("Bold"), "B", bold, (!bold, italic))
+                        .font_weight(gpui::FontWeight::BOLD),
                 )
-                .child(styled("Italic", "I", italic, (bold, !italic)).italic())
+                .child(styled(say!("Italic"), "I", italic, (bold, !italic)).italic())
         });
         let back = self.given(key).then(|| {
             let this = cx.entity();
@@ -337,10 +339,14 @@ impl Colors {
                 .rounded(ui(6.))
                 .text_color(muted)
                 .hover(move |d| d.bg(hover))
-                .child("Reset");
-            pressable(it, Role::Button, "The color it had", cx, move |_, cx| {
-                this.update(cx, |this, cx| this.forget(key, cx))
-            })
+                .child(say!("Reset"));
+            pressable(
+                it,
+                Role::Button,
+                say!("The color it had"),
+                cx,
+                move |_, cx| this.update(cx, |this, cx| this.forget(key, cx)),
+            )
         });
         div()
             .flex()
@@ -488,7 +494,7 @@ impl Render for Colors {
         let part = |(title, colors): &(&'static str, &'static [(&'static str, &'static str)])| {
             let rows: Vec<_> = colors
                 .iter()
-                .map(|(key, name)| self.row(key, name, cx))
+                .map(|(key, name)| self.row(key, word(name), cx))
                 .collect();
             div()
                 .pt(ui(14.))
@@ -498,20 +504,24 @@ impl Render for Colors {
                         .pb(ui(4.))
                         .text_size(ui(11.5))
                         .text_color(muted)
-                        .child(*title),
+                        .child(word(title)),
                 )
                 .children(rows)
         };
         let parts: Vec<_> = PARTS.iter().map(part).collect();
         let (close, open) = (cx.entity(), cx.entity());
         let said: SharedString = match self.new {
-            true => format!("The first change makes a theme of your own, {}.", self.name).into(),
-            false => format!("Changes go into {}.toml.", self.name).into(),
+            true => say!(
+                "The first change makes a theme of your own, {name}.",
+                name = self.name
+            )
+            .into(),
+            false => say!("Changes go into {name}.toml.", name = self.name).into(),
         };
         div()
             .id("colors")
             .role(Role::Group)
-            .aria_label("Colors of the theme")
+            .aria_label(say!("Colors of the theme"))
             .size_full()
             .flex()
             .flex_col()
@@ -536,7 +546,7 @@ impl Render for Colors {
                         div()
                             .text_size(ui(14.))
                             .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .child("Colors"),
+                            .child(say!("Colors")),
                     )
                     .child(
                         div()
@@ -565,13 +575,13 @@ impl Render for Colors {
                     .border_t_1()
                     .border_color(line)
                     .when(!self.new, |d| {
-                        d.child(button("Open the file", false, cx, move |_, cx| {
+                        d.child(button(say!("Open the file"), false, cx, move |_, cx| {
                             open.update(cx, |this, cx| {
                                 cx.emit(Event::Open(path(&this.name).unwrap_or_default()))
                             })
                         }))
                     })
-                    .child(button("Done", true, cx, move |_, cx| {
+                    .child(button(say!("Done"), true, cx, move |_, cx| {
                         close.update(cx, |this, cx| this.close(cx))
                     })),
             )

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::embed::Embed;
+use crate::lang::say;
 
 /// More than this isn't drawn in place.
 const MOST: usize = 600;
@@ -100,7 +101,7 @@ impl Layout<'_> {
                 .set
                 .look(theme::prose(), px(12.5), self.set.theme.accent);
             y += px(8.);
-            self.label("Open it to read on", &look, px(20.), at.x, false, y);
+            self.label(say!("Open it to read on"), &look, px(20.), at.x, false, y);
             let area = Bounds::new(point(at.x, y), size(px(120.), px(20.)));
             self.laid.hot.push((area, Hot::Link(embed.link.clone())));
             y += px(20.);

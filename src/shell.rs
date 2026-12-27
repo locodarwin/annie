@@ -9,6 +9,7 @@ use gpui::{
 };
 
 use crate::commands::{Command, Run};
+use crate::lang::say;
 use crate::theme::{Theme, ui};
 
 /// How high the bar is at the top, over the page and over the panel at the left.
@@ -117,8 +118,8 @@ pub fn buttons(window: &Window, cx: &App) -> Option<impl IntoElement> {
     let theme = cx.global::<Theme>();
     let controls = window.window_controls();
     let (grow, grow_icon) = match window.is_maximized() {
-        true => ("Restore", "restore"),
-        false => ("Maximize", "maximize"),
+        true => (say!("Restore"), "restore"),
+        false => (say!("Maximize"), "maximize"),
     };
     let (min, max, close) = (
         WindowControlArea::Min,
@@ -132,14 +133,14 @@ pub fn buttons(window: &Window, cx: &App) -> Option<impl IntoElement> {
         .pl(ui(10.))
         .pr(ui(6.))
         .when(controls.minimize, |d| {
-            d.child(button("Minimize", "minimize", min, theme, |w, _| {
+            d.child(button(say!("Minimize"), "minimize", min, theme, |w, _| {
                 w.minimize_window()
             }))
         })
         .when(controls.maximize, |d| {
             d.child(button(grow, grow_icon, max, theme, |w, _| w.zoom_window()))
         })
-        .child(button("Close", "close", close, theme, |w, cx| {
+        .child(button(say!("Close"), "close", close, theme, |w, cx| {
             w.dispatch_action(Box::new(Run(Command::CloseWindow)), cx)
         }));
     ours(window).then_some(buttons)

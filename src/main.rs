@@ -29,6 +29,7 @@ mod help;
 #[allow(dead_code)] // the export will use all of it
 mod html;
 mod import;
+mod lang;
 mod markup;
 mod md;
 mod menu;

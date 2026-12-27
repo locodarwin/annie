@@ -2,6 +2,8 @@
 
 use gpui::Action;
 
+use crate::lang::word;
+
 /// Runs a command. The only action there is, so that keys, menus and the palette all say
 /// the same thing.
 #[derive(Clone, PartialEq, Debug, Action)]
@@ -16,6 +18,12 @@ pub struct Info {
     pub name: &'static str,
     pub title: &'static str,
     pub keys: &'static [&'static str],
+}
+
+impl Info {
+    pub fn title(&self) -> &'static str {
+        word(self.title)
+    }
 }
 
 macro_rules! commands {

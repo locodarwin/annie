@@ -10,6 +10,7 @@ use gpui::{
 use super::{Editor, Event};
 use crate::buffer::Selection;
 use crate::commands::{Command, Run};
+use crate::lang::say;
 use crate::page::Mode;
 use crate::regex::{self, Regex};
 use crate::settings::Settings;
@@ -428,7 +429,7 @@ impl Editor {
         self.hits = found;
         if to.is_none() {
             let what = what.replace("\\b", "");
-            cx.emit(Event::Say(format!("There is no {what} here")));
+            cx.emit(Event::Say(say!("There is no {what} here", what)));
         }
         to
     }
@@ -1178,7 +1179,7 @@ impl Editor {
             // Any of annie's own commands, by its name.
             name => match crate::commands::named(name) {
                 Some(command) => command,
-                None => return cx.emit(Event::Say(format!("annie doesn't know :{name}"))),
+                None => return cx.emit(Event::Say(say!("annie doesn't know :{name}", name))),
             },
         };
         window.dispatch_action(Box::new(Run(command)), cx);
@@ -1217,7 +1218,7 @@ impl Editor {
             changes.push((at, regex::filled(&put, text, &found, buffer.eol)));
         }
         let Some((last, _)) = changes.last() else {
-            return cx.emit(Event::Say(format!("There is no {find} here")));
+            return cx.emit(Event::Say(say!("There is no {find} here", find)));
         };
         let grown: isize = changes[..changes.len() - 1]
             .iter()
@@ -1229,7 +1230,7 @@ impl Editor {
         self.edit(changes, Selection::at(to), false, window, cx);
         self.vim_rest(to, window, cx);
         if count > 1 {
-            cx.emit(Event::Say(format!("{count} replaced")));
+            cx.emit(Event::Say(say!("{count} replaced", count)));
         }
     }
 
@@ -1242,10 +1243,10 @@ impl Editor {
         let pressed = &self.vim.pressed;
         let line = pressed.contains([':', '/', '?']);
         let (name, color) = match self.vim.state {
-            State::Normal => ("Normal", theme.muted),
-            State::Insert => ("Insert", theme.accent),
-            State::Letters(..) => ("Visual", theme.accent),
-            State::Lines(..) => ("Visual line", theme.accent),
+            State::Normal => (say!("Normal"), theme.muted),
+            State::Insert => (say!("Insert"), theme.accent),
+            State::Letters(..) => (say!("Visual"), theme.accent),
+            State::Lines(..) => (say!("Visual line"), theme.accent),
         };
         let bar = div()
             .absolute()

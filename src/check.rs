@@ -7,6 +7,7 @@ use std::path::Path;
 
 use crate::file;
 use crate::files;
+use crate::lang::say;
 use crate::md::{Block, Kind, Markdown, fold, notes};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -33,7 +34,11 @@ pub fn look(text: &str, path: Option<&Path>, home: &Path) -> Vec<Problem> {
             let level = heading.level;
             put(
                 src,
-                format!("A level {level} heading right after one of level {before}"),
+                say!(
+                    "A level {level} heading right after one of level {before}",
+                    level,
+                    before
+                ),
             );
         }
         before = heading.level;
@@ -56,7 +61,7 @@ pub fn look(text: &str, path: Option<&Path>, home: &Path) -> Vec<Problem> {
                 .find('\n')
                 .unwrap_or(text.len() - src.start);
             let whole = src.start..src.start + text[src.start..src.start + end].trim_end().len();
-            put(whole, "Nothing refers to this footnote".into());
+            put(whole, say!("Nothing refers to this footnote").into());
         }
     }
 
@@ -73,7 +78,10 @@ pub fn look(text: &str, path: Option<&Path>, home: &Path) -> Vec<Problem> {
         if name.is_empty() {
             let top = heading.is_empty() || heading == "top";
             if !top && markdown.heading(text, heading).is_none() {
-                put(link.src, format!("There is no heading {heading} here"));
+                put(
+                    link.src,
+                    say!("There is no heading {heading} here", heading),
+                );
             }
             continue;
         }
@@ -85,7 +93,10 @@ pub fn look(text: &str, path: Option<&Path>, home: &Path) -> Vec<Problem> {
                 there.or_else(|| files::lead(name, folder, home))
             });
             let Some(found) = found else {
-                return Some(format!("There is no file {}", file::from_link(name)));
+                return Some(say!(
+                    "There is no file {name}",
+                    name = file::from_link(name)
+                ));
             };
             let ending = found.extension().and_then(|e| e.to_str()).unwrap_or("");
             if heading.is_empty() || !crate::document::is_markdown(ending) {
@@ -93,7 +104,7 @@ pub fn look(text: &str, path: Option<&Path>, home: &Path) -> Vec<Problem> {
             }
             let (text, _) = file::read(found).ok()?;
             let missing = Markdown::new(&text).heading(&text, heading).is_none();
-            missing.then(|| format!("There is no heading {heading} in {name}"))
+            missing.then(|| say!("There is no heading {heading} in {name}", heading, name))
         });
         if let Some(said) = wrong {
             put(link.src, said.clone());

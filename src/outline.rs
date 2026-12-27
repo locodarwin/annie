@@ -12,6 +12,7 @@ use gpui::{
 use crate::commands::{Command, Run};
 use crate::editor::Editor;
 use crate::files::Ghost;
+use crate::lang::say;
 use crate::md::Heading;
 use crate::theme::{Theme, ui};
 
@@ -230,7 +231,7 @@ impl Render for Outline {
         div()
             .id("headings-panel")
             .role(Role::Tree)
-            .aria_label("Headings")
+            .aria_label(say!("Headings"))
             .size_full()
             .track_focus(&self.focus)
             .flex()
@@ -249,7 +250,7 @@ impl Render for Outline {
                         .py(ui(4.))
                         .text_size(ui(12.5))
                         .text_color(muted)
-                        .child("There are none yet"),
+                        .child(say!("There are none yet")),
                 ),
                 false => d.child(
                     uniform_list("headings", self.headings.len() + 1, rows)

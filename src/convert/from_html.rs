@@ -701,7 +701,7 @@ impl Reader<'_> {
                 Block::Paragraph(runs) => runs,
                 _ => Vec::new(),
             },
-            _ => vec![Run::text(callout.name())],
+            _ => vec![Run::text(crate::page::named(callout.name()))],
         };
         self.out.push(Block::Callout(callout, title, blocks));
         true

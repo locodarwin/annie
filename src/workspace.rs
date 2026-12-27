@@ -23,6 +23,7 @@ use crate::editor::{Editor, Event};
 use crate::export::{self, Exporter, Format, Job, Which};
 use crate::files::{self, Files, Ghost};
 use crate::find;
+use crate::lang::{self, say, word};
 use crate::menu::{self, Items, Menu};
 use crate::outline;
 use crate::page::Mode;
@@ -442,8 +443,8 @@ impl Workspace {
             ..Choice::default()
         };
         let choices = all.iter().map(choice).collect();
-        let none = "There is no such template";
-        let picker = cx.new(|cx| Picker::new("Begin with a template", none, choices, 0, cx));
+        let none = say!("There is no such template");
+        let picker = cx.new(|cx| Picker::new(say!("Begin with a template"), none, choices, 0, cx));
         self.pick(picker, Pick::Template(all), window, cx);
     }
 
@@ -473,14 +474,14 @@ impl Workspace {
             (None, heading) => heading.map_or(String::new(), |h| h.text),
         };
         let told = match templates::add(&name, text) {
-            Ok(path) => format!("{} is a template now", templates::name(&path)),
+            Ok(path) => say!("{name} is a template now", name = templates::name(&path)),
             Err(error) => error,
         };
         self.tell(told, cx);
     }
 
     fn look_for_updates(&mut self, cx: &mut Context<Self>) {
-        self.tell("Looking for a new version…", cx);
+        self.tell(say!("Looking for a new version…"), cx);
         let look = cx.background_executor().spawn(async { update::look() });
         cx.spawn(async move |this, cx| {
             let found = look.await;
@@ -491,7 +492,7 @@ impl Workspace {
                 }
                 Ok(None) => {
                     let own = env!("CARGO_PKG_VERSION");
-                    this.tell(format!("annie {own} is the newest there is"), cx);
+                    this.tell(say!("annie {own} is the newest there is", own), cx);
                 }
                 Err(error) => this.tell(error, cx),
             });
@@ -510,7 +511,10 @@ impl Workspace {
             let _ = this.update(cx, |this, cx| match done {
                 Ok(()) => {
                     update::tell(News::None, cx);
-                    this.tell(format!("annie {version} runs from the next start on"), cx);
+                    this.tell(
+                        say!("annie {version} runs from the next start on", version),
+                        cx,
+                    );
                 }
                 Err(error) => {
                     update::tell(News::Found(version), cx);
@@ -533,8 +537,8 @@ impl Workspace {
         };
         use crate::controls::button;
         let said = match getting {
-            true => format!("Getting annie {version}…"),
-            false => format!("annie {version} is out."),
+            true => say!("Getting annie {version}…", version),
+            false => say!("annie {version} is out.", version),
         };
         let bar = aloud(div().id("news"), said.clone())
             .flex_none()
@@ -554,14 +558,14 @@ impl Workspace {
         let bar = bar
             .child(div().flex_1().min_w_0().child(said))
             .when(update::is_able(), |d| {
-                d.child(button("Update", true, cx, move |_, cx| {
+                d.child(button(say!("Update"), true, cx, move |_, cx| {
                     this.update(cx, |this, cx| this.update(new.clone(), cx))
                 }))
             })
-            .child(button("What is new", false, cx, move |_, cx| {
+            .child(button(say!("What is new"), false, cx, move |_, cx| {
                 cx.open_url(&page)
             }))
-            .child(button("Not now", false, cx, |_, cx| {
+            .child(button(say!("Not now"), false, cx, |_, cx| {
                 update::tell(News::None, cx)
             }));
         Some(bar.into_any_element())
@@ -634,13 +638,13 @@ impl Workspace {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some("Import".into()),
+            prompt: Some(say!("Import").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let answer = paths.await;
             let _ = this.update_in(cx, |this, window, cx| match answer {
                 Ok(Ok(Some(paths))) => this.import(paths, window, cx),
-                Ok(Err(error)) => this.tell(format!("Files can't be chosen: {error}"), cx),
+                Ok(Err(error)) => this.tell(say!("Files can't be chosen: {error}", error), cx),
                 _ => {}
             });
         })
@@ -671,7 +675,11 @@ impl Workspace {
                                     .into_owned()
                             };
                             if said.is_empty() {
-                                said = format!("{} is now {} beside it", name(&from), name(&path));
+                                said = say!(
+                                    "{from} is now {to} beside it",
+                                    from = name(&from),
+                                    to = name(&path)
+                                );
                             }
                             this.open(path, window, cx);
                         }
@@ -696,8 +704,11 @@ impl Workspace {
             was
         });
         let said = match was {
-            crate::file::Encoding::Utf8 => "This file is UTF-8 already".to_owned(),
-            was => format!("This file was {}. Saving it writes UTF-8", was.name()),
+            crate::file::Encoding::Utf8 => say!("This file is UTF-8 already").to_owned(),
+            was => say!(
+                "This file was {encoding}. Saving it writes UTF-8",
+                encoding = was.name()
+            ),
         };
         self.tell(said, cx);
     }
@@ -718,8 +729,8 @@ impl Workspace {
                 };
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
                 self.dialog = Some(Dialog {
-                    title: format!("There is no {name} yet").into(),
-                    detail: format!("Begin it? It would be {}.", short_path(&path)).into(),
+                    title: say!("There is no {name} yet", name).into(),
+                    detail: say!("Begin it? It would be {path}.", path = short_path(&path)).into(),
                     leave: Leave::Begin(path),
                 });
                 window.focus(&self.focus, cx);
@@ -746,7 +757,7 @@ impl Workspace {
         let folder = folder.unwrap_or(Path::new(""));
         match files::lead(file, folder, &self.folder(cx)) {
             Some(path) => Ok((path, heading.to_owned())),
-            None => Err(format!("There is no file {file} beside this one")),
+            None => Err(say!("There is no file {file} beside this one", file)),
         }
     }
 
@@ -807,7 +818,7 @@ impl Workspace {
     fn present(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let editor = self.editor().clone();
         if editor.read(cx).slides(cx).is_empty() {
-            return self.tell("There is nothing to show yet", cx);
+            return self.tell(say!("There is nothing to show yet"), cx);
         }
         let from = editor.read(cx).selection.head;
         let slides = cx.new(|cx| Slides::new(editor.clone(), from, cx));
@@ -861,7 +872,7 @@ impl Workspace {
             let text = document_now.buffer.text();
             match document_now.markdown.heading(text, heading) {
                 Some(at) => Target::Here(document, at),
-                None => Target::Missing(format!("There is no heading {heading} here")),
+                None => Target::Missing(say!("There is no heading {heading} here", heading)),
             }
         } else if let Some(label) = url.strip_prefix("[^") {
             match peek::note(&document, label.trim_end_matches(']'), cx) {
@@ -1212,7 +1223,7 @@ impl Workspace {
         }
         if !names.is_empty() {
             let names = names.join(", ");
-            self.tell(format!("Brought back what wasn't saved: {names}"), cx);
+            self.tell(say!("Brought back what wasn't saved: {names}", names), cx);
         }
     }
 
@@ -1337,7 +1348,7 @@ impl Workspace {
                 let document = this.document(cx);
                 match versions::read(version) {
                     Some(text) => this.compare(&document, Some((when.clone(), text)), window, cx),
-                    None => this.tell("That version can't be read any more", cx),
+                    None => this.tell(say!("That version can't be read any more"), cx),
                 }
             }
             side::Event::Leave => this.show_again(window, cx),
@@ -1488,7 +1499,7 @@ impl Workspace {
         let buffer = &document.buffer;
         let choices = headings.iter().map(|h| Choice {
             title: format!("{}{}", "    ".repeat((h.level - least) as usize), h.text),
-            detail: format!("line {}", buffer.line_of(h.at) + 1),
+            detail: say!("line {line}", line = buffer.line_of(h.at) + 1),
             keys: String::new(),
         });
         let choices = choices.collect();
@@ -1496,8 +1507,8 @@ impl Workspace {
         let at = headings.partition_point(|h| h.at <= here).saturating_sub(1);
         let lines = buffer.line_count();
         let picker = cx.new(|cx| {
-            let hint = "Go to a heading, or a line by its number";
-            Picker::new(hint, "There is no such heading", choices, at, cx).with_lines(lines)
+            let hint = say!("Go to a heading, or a line by its number");
+            Picker::new(hint, say!("There is no such heading"), choices, at, cx).with_lines(lines)
         });
         let places = headings.iter().map(|h| h.at).collect();
         self.pick(picker, Pick::Place(places), window, cx);
@@ -1520,10 +1531,10 @@ impl Workspace {
         });
         let choices = choices.collect();
         let picker = cx.new(|cx| {
-            let foot = "Enter follows it    Ctrl+\\ opens it in a split    Ctrl+C copies it";
+            let foot = say!("Enter follows it    Ctrl+\\ opens it in a split    Ctrl+C copies it");
             Picker::new(
-                "Follow a link",
-                "There are no such links here",
+                say!("Follow a link"),
+                say!("There are no such links here"),
                 choices,
                 0,
                 cx,
@@ -1565,10 +1576,10 @@ impl Workspace {
                     let title = text.get(line).map_or("", |l| l.trim());
                     choices.push(Choice {
                         title: match title {
-                            "" => "An empty line".into(),
+                            "" => say!("An empty line").into(),
                             title => title.chars().take(70).collect(),
                         },
-                        detail: format!("{name}, line {}", line + 1),
+                        detail: say!("{name}, line {line}", name, line = line + 1),
                         keys: String::new(),
                     });
                     places.push((path.clone(), line));
@@ -1580,8 +1591,8 @@ impl Workspace {
             let (choices, places) = read.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 let picker = cx.new(|cx| {
-                    let none = "No line is marked. Bookmark this line, in the Go menu, marks one.";
-                    Picker::new("Go to a bookmark", none, choices, 0, cx)
+                    let none = say!("No line is marked. “Bookmark this line” marks one.");
+                    Picker::new(say!("Go to a bookmark"), none, choices, 0, cx)
                 });
                 this.pick(picker, Pick::Bookmark(places), window, cx);
             });
@@ -1644,8 +1655,14 @@ impl Workspace {
             let _ = this.update(cx, |this, cx| match (count + closed, wrong) {
                 (_, Some(wrong)) => this.tell(wrong, cx),
                 (0, _) => {}
-                (1, _) => this.tell(format!("Links in 1 document follow {name}"), cx),
-                (n, _) => this.tell(format!("Links in {n} documents follow {name}"), cx),
+                (n, _) => this.tell(
+                    say!(
+                        "Links in 1 document follow {name}|Links in {n} documents follow {name}",
+                        n,
+                        name
+                    ),
+                    cx,
+                ),
             });
         })
         .detach();
@@ -1676,7 +1693,13 @@ impl Workspace {
             let (choices, paths) = look.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 let picker = cx.new(|cx| {
-                    Picker::new("Open a file", "There is no such file here", choices, 0, cx)
+                    Picker::new(
+                        say!("Open a file"),
+                        say!("There is no such file here"),
+                        choices,
+                        0,
+                        cx,
+                    )
                 });
                 this.pick(picker, Pick::Recent(paths), window, cx);
             });
@@ -1713,7 +1736,7 @@ impl Workspace {
                 let url = urls[*at].clone();
                 this.show_again(window, cx);
                 if *command == Command::Copy {
-                    this.tell(format!("Copied {url}"), cx);
+                    this.tell(say!("Copied {url}", url), cx);
                     return cx.write_to_clipboard(ClipboardItem::new_string(url));
                 }
                 this.split(true, window, cx);
@@ -1793,8 +1816,8 @@ impl Workspace {
         });
         let choices = choices.collect();
         let picker = cx.new(|cx| {
-            let none = "No other file was open lately";
-            Picker::new("Open a recent file", none, choices, 0, cx)
+            let none = say!("No other file was open lately");
+            Picker::new(say!("Open a recent file"), none, choices, 0, cx)
         });
         self.pick(picker, Pick::Recent(paths), window, cx);
     }
@@ -1843,7 +1866,7 @@ impl Workspace {
         if self.panes[&pane].tabs[tab].pinned
             && let Some(pin) = &mut pin
         {
-            pin.label = "Unpin tab".into();
+            pin.label = say!("Unpin tab").into();
         }
         let mut items = vec![
             command(Command::Close),
@@ -1858,7 +1881,7 @@ impl Workspace {
         if let Some(path) = path {
             let path = path.to_string_lossy().into_owned();
             items.push(None);
-            items.push(menu::item("Copy path", move |_, cx| {
+            items.push(menu::item(say!("Copy path"), move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(path.clone()))
             }));
         }
@@ -1885,10 +1908,10 @@ impl Workspace {
         let mut items = Vec::new();
         if let Some(link) = link {
             let (to, url) = (editor.clone(), link.clone());
-            items.push(menu::item("Follow the link", move |window, cx| {
+            items.push(menu::item(say!("Follow the link"), move |window, cx| {
                 to.update(cx, |editor, cx| editor.follow(&url, window, cx))
             }));
-            items.push(menu::item("Copy its address", move |_, cx| {
+            items.push(menu::item(say!("Copy its address"), move |_, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(link.clone()))
             }));
             items.push(None);
@@ -1896,17 +1919,17 @@ impl Workspace {
         let mut copies = all(&[CopyFormatted, CopyText, CopyMarkdown]);
         copies.extend([
             None,
-            menu::item("Save as a picture…", |window, cx| {
+            menu::item(say!("Save as a picture…"), |window, cx| {
                 window.dispatch_action(Box::new(Run(ExportPng)), cx)
             }),
         ]);
         if reading {
             items.extend(all(&[Copy]));
-            items.push(menu::sub("Copy as", copies));
+            items.push(menu::sub(say!("Copy as"), copies));
             items.extend(all(&[SelectAll]));
         } else {
             items.extend(all(&[Cut, Copy]));
-            items.push(menu::sub("Copy as", copies));
+            items.push(menu::sub(say!("Copy as"), copies));
             items.extend(all(&[Paste, PastePlain, SelectAll]));
             if page.in_table(cx) {
                 let mut row = all(&[RowAbove, RowBelow, MoveRowUp, MoveRowDown, RemoveRow]);
@@ -1915,7 +1938,11 @@ impl Workspace {
                 for (items, lines) in [(&mut row, &[4, 2][..]), (&mut column, &[7, 4, 2])] {
                     lines.iter().for_each(|at| items.insert(*at, None));
                 }
-                items.extend([None, menu::sub("Row", row), menu::sub("Column", column)]);
+                items.extend([
+                    None,
+                    menu::sub(say!("Row"), row),
+                    menu::sub(say!("Column"), column),
+                ]);
                 items.extend(all(&[TidyTable]));
             }
         }
@@ -1939,7 +1966,7 @@ impl Workspace {
                     window.toggle_fullscreen();
                 }
                 let key = settings::key(Command::FullScreen, cx);
-                self.tell(format!("{key} brings the rest of annie back"), cx);
+                self.tell(say!("{key} brings the rest of annie back", key), cx);
                 self.show_again(window, cx);
             }
         }
@@ -1957,9 +1984,13 @@ impl Workspace {
         let column = buffer.text()[buffer.line(line).start..head].chars().count();
         let shown = match document.language() {
             Some(language) => language.to_owned(),
-            None => commands::info(editor.place().0).title.to_owned(),
+            None => commands::info(editor.place().0).title().to_owned(),
         };
-        let place = format!("Line {}, column {}", line + 1, column + 1);
+        let place = say!(
+            "Line {line}, column {column}",
+            line = line + 1,
+            column = column + 1
+        );
         let ends = if buffer.eol == "\r\n" { "CRLF" } else { "LF" };
         let part = |words: String, command: Option<Command>| {
             div()
@@ -1980,7 +2011,7 @@ impl Workspace {
                     ))
                 })
         };
-        called(div().id("status-bar"), Role::Group, "Status bar")
+        called(div().id("status-bar"), Role::Group, say!("Status bar"))
             .flex_none()
             .h(ui(26.))
             .px(ui(14.))
@@ -2032,7 +2063,7 @@ impl Workspace {
                         this.open(path, window, cx);
                     }
                 }
-                Ok(Err(error)) => this.tell(format!("Files can't be chosen: {error}"), cx),
+                Ok(Err(error)) => this.tell(say!("Files can't be chosen: {error}", error), cx),
                 _ => {}
             });
         })
@@ -2067,7 +2098,7 @@ impl Workspace {
                 Some(ask) => match ask.await {
                     Ok(Ok(path)) => path,
                     Ok(Err(error)) => {
-                        let message = format!("A place to save can't be chosen: {error}");
+                        let message = say!("A place to save can't be chosen: {error}", error);
                         let _ = this.update(cx, |this, cx| this.tell(message, cx));
                         None
                     }
@@ -2081,8 +2112,8 @@ impl Workspace {
                 match other {
                     Some(other) => {
                         let name = other.read(cx).name();
-                        let why = "is open already. Close it to write over it";
-                        Task::ready(Err(format!("{name} {why}")))
+                        let why = say!("{name} is open already. Close it to write over it", name);
+                        Task::ready(Err(why))
                     }
                     None => document.update(cx, |document, cx| document.save(path, cx)),
                 }
@@ -2145,9 +2176,9 @@ impl Workspace {
         let document = editor.document.read(cx);
         let (path, text) = (document.path.clone(), document.buffer.text());
         let what = if range.is_empty() {
-            "The page"
+            say!("The page")
         } else {
-            "The selection"
+            say!("The selection")
         };
         let text = match range.is_empty() {
             true => text.to_owned(),
@@ -2155,7 +2186,7 @@ impl Workspace {
         };
         if command == Command::CopyMarkdown {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
-            return self.tell(format!("{what} is copied as markdown"), cx);
+            return self.tell(say!("{what} is copied as markdown", what), cx);
         }
         let owner = crate::print::front();
         let made = crate::sys::aside(move || {
@@ -2178,17 +2209,17 @@ impl Workspace {
                 let how = match command {
                     Command::CopyText => {
                         cx.write_to_clipboard(ClipboardItem::new_string(plain));
-                        "as plain text"
+                        say!("as plain text")
                     }
                     _ => {
                         if cfg!(windows) {
                             done = crate::clip::formatted(&html, &plain, owner);
                         }
-                        "with its formatting"
+                        say!("with its formatting")
                     }
                 };
                 match done {
-                    Ok(()) => this.tell(format!("{what} is copied {how}"), cx),
+                    Ok(()) => this.tell(say!("{what} is copied {how}", what, how), cx),
                     Err(error) => this.tell(error, cx),
                 }
             });
@@ -2208,7 +2239,7 @@ impl Workspace {
         });
         cx.spawn(async move |this, cx| {
             let said = match answer.await {
-                Ok(true) => "Given to the printer".to_owned(),
+                Ok(true) => say!("Given to the printer").to_owned(),
                 Ok(false) => return,
                 Err(error) => error,
             };
@@ -2246,7 +2277,7 @@ impl Workspace {
             let to = match ask.await {
                 Ok(Ok(Some(to))) => to,
                 Ok(Err(error)) => {
-                    let message = format!("A place to save can't be chosen: {error}");
+                    let message = say!("A place to save can't be chosen: {error}", error);
                     let _ = this.update(cx, |this, cx| this.tell(message, cx));
                     return;
                 }
@@ -2256,13 +2287,16 @@ impl Workspace {
                 Some(_) => to,
                 None => to.with_extension(format.ending()),
             };
-            let _ = this.update(cx, |this, cx| this.tell("Exporting…", cx));
+            let _ = this.update(cx, |this, cx| this.tell(say!("Exporting…"), cx));
             let place = to.clone();
             let making = cx.background_spawn(async move {
                 crate::file::write(&place, &job.make(&text, path.as_deref(), &[])?)
             });
             let done = making.await;
-            let said = done.map_or_else(|e| e, |()| format!("Exported to {}", short_path(&to)));
+            let said = done.map_or_else(
+                |e| e,
+                |()| say!("Exported to {path}", path = short_path(&to)),
+            );
             let _ = this.update(cx, |this, cx| this.tell(said, cx));
         })
         .detach();
@@ -2273,20 +2307,20 @@ impl Workspace {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Export here".into()),
+            prompt: Some(say!("Export here").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let to = match ask.await {
                 Ok(Ok(Some(paths))) => paths.into_iter().next(),
                 Ok(Err(error)) => {
-                    let message = format!("A folder can't be chosen: {error}");
+                    let message = say!("A folder can't be chosen: {error}", error);
                     let _ = this.update(cx, |this, cx| this.tell(message, cx));
                     None
                 }
                 _ => None,
             };
             let Some(to) = to else { return };
-            let _ = this.update(cx, |this, cx| this.tell("Exporting…", cx));
+            let _ = this.update(cx, |this, cx| this.tell(say!("Exporting…"), cx));
             let place = to.clone();
             let making = cx.background_spawn(async move {
                 let from = job.home.clone();
@@ -2294,11 +2328,17 @@ impl Workspace {
             });
             let (count, wrong) = making.await;
             let said = match &wrong[..] {
-                [] if count == 0 => "There are no documents in the folder".into(),
-                [] => format!("Exported {count} documents to {}", short_path(&to)),
-                [first, ..] => format!(
-                    "Exported {} of {count} documents. {first}",
-                    count - wrong.len()
+                [] if count == 0 => say!("There are no documents in the folder").into(),
+                [] => say!(
+                    "Exported 1 document to {path}|Exported {n} documents to {path}",
+                    n = count,
+                    path = short_path(&to)
+                ),
+                [first, ..] => say!(
+                    "Exported {done} of {n} documents. {first}",
+                    done = count - wrong.len(),
+                    n = count,
+                    first
                 ),
             };
             let _ = this.update(cx, |this, cx| this.tell(said, cx));
@@ -2339,14 +2379,14 @@ impl Workspace {
         }
         let names: Vec<String> = unsaved.iter().map(|d| d.read(cx).name()).collect();
         let title = match &names[..] {
-            [name] => format!("Save {name}?"),
-            _ => format!("Save {} files?", names.len()),
+            [name] => say!("Save {name}?", name),
+            _ => say!("Save {n} file?|Save {n} files?", n = names.len()),
         };
         let detail = match &names[..] {
-            [_] => "It has changes that will be lost otherwise.".into(),
-            _ => format!(
-                "{} have changes that will be lost otherwise.",
-                names.join(", ")
+            [_] => say!("It has changes that will be lost otherwise.").into(),
+            _ => say!(
+                "{names} have changes that will be lost otherwise.",
+                names = names.join(", ")
             ),
         };
         self.dialog = Some(Dialog {
@@ -2454,7 +2494,7 @@ impl Workspace {
             None => 0,
         };
         settings::free_theme(cx);
-        self.tell(format!("Theme: {}", names[next]), cx);
+        self.tell(say!("Theme: {name}", name = names[next]), cx);
         self.set("theme", &names[next], cx);
     }
 
@@ -2478,7 +2518,7 @@ impl Workspace {
             [] => {}
             [one] => self.tell(one.clone(), cx),
             [first, rest @ ..] => {
-                self.tell(format!("{first} (and {} more)", rest.len()), cx);
+                self.tell(say!("{first} (and {n} more)", first, n = rest.len()), cx);
             }
         }
         self.complaining = !wrong.is_empty();
@@ -2512,8 +2552,8 @@ impl Workspace {
                             info.command != *command && keys.iter().any(|(_, k)| k == key)
                         };
                         let other = commands::ALL.iter().find(has)?;
-                        let (key, other) = (settings::spelled(key), other.title);
-                        Some(format!("{key} was for “{other}” until now"))
+                        let (key, other) = (settings::spelled(key), other.title());
+                        Some(say!("{key} was for “{other}” until now", key, other))
                     });
                     match settings::write_keys(*command, keys.as_deref(), cx) {
                         Ok(wrong) => this.complain(wrong, cx),
@@ -2524,7 +2564,9 @@ impl Workspace {
                     }
                     cx.notify();
                 }
-                Event::Pick(key) if key.ends_with("theme") => this.pick_theme(key, window, cx),
+                Event::Pick(key) if *key == "language" || key.ends_with("theme") => {
+                    this.pick_theme(key, window, cx)
+                }
                 Event::Pick(key) => this.pick_font(key, window, cx),
                 Event::Run(Command::Register) => this.register(cx),
                 Event::Run(command) => {
@@ -2559,7 +2601,7 @@ impl Workspace {
         let at = now.and_then(|now| names.iter().position(|n| *n == *now));
         let choices = names.iter().map(|name| Choice {
             title: match name.as_str() {
-                "" => "As the theme has it".into(),
+                "" => say!("As the theme has it").into(),
                 name => name.into(),
             },
             ..Choice::default()
@@ -2567,8 +2609,8 @@ impl Workspace {
         let choices = choices.collect();
         let picker = cx.new(|cx| {
             Picker::new(
-                "Choose a font",
-                "There is no such font",
+                say!("Choose a font"),
+                say!("There is no such font"),
                 choices,
                 at.unwrap_or(0),
                 cx,
@@ -2612,7 +2654,7 @@ impl Workspace {
 
     fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = settings::path() else {
-            return self.tell("There is no folder for the settings", cx);
+            return self.tell(say!("There is no folder for the settings"), cx);
         };
         if !path.exists() {
             let folder = path.parent().unwrap_or(&path);
@@ -2627,7 +2669,7 @@ impl Workspace {
 
     fn help(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = crate::help::text(cx);
-        let document = cx.new(|cx| Document::told("Help", text, cx));
+        let document = cx.new(|cx| Document::told(say!("Help"), text, cx));
         let editor = self.add(self.focused, document, window, cx);
         editor.update(cx, |editor, cx| {
             editor.run(Command::Reading, window, cx);
@@ -2644,30 +2686,41 @@ impl Workspace {
         let (commands, choices) = all
             .map(|info| {
                 let choice = Choice {
-                    title: info.title.into(),
-                    detail: info.group.into(),
+                    title: info.title().into(),
+                    detail: word(info.group).into(),
                     keys: settings::key(info.command, cx),
                 };
                 (info.command, choice)
             })
             .unzip();
-        let picker =
-            cx.new(|cx| Picker::new("Run a command", "There is no such command", choices, 0, cx));
+        let picker = cx.new(|cx| {
+            Picker::new(
+                say!("Run a command"),
+                say!("There is no such command"),
+                choices,
+                0,
+                cx,
+            )
+        });
         self.pick(picker, Pick::Command(commands), window, cx);
     }
 
     fn pick_theme(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        let mut names = theme::names();
+        let mut names = match key {
+            "language" => lang::ALL.iter().map(|l| l.code.to_owned()).collect(),
+            _ => theme::names(),
+        };
         let settings = cx.global::<settings::Settings>().clone();
         let now = match key {
             "theme" => cx.global::<Theme>().name.to_string(),
             "light-theme" => settings.light_theme.clone(),
             "dark-theme" => settings.dark_theme.clone(),
             "pdf-theme" => settings.sheet.pdf_theme.clone(),
+            "language" => settings.language.clone().unwrap_or("system".into()),
             _ => settings.sheet.html_theme.clone(),
         };
         match key {
-            "theme" => names.insert(0, "system".into()),
+            "theme" | "language" => names.insert(0, "system".into()),
             "pdf-theme" | "html-theme" => names.insert(0, "current".into()),
             _ => {}
         }
@@ -2677,22 +2730,33 @@ impl Workspace {
         };
         let choices = names.iter().map(|name| Choice {
             title: match name.as_str() {
-                "system" => "Follow the system".into(),
-                "current" => "As on the screen".into(),
+                "system" => say!("Follow the system").into(),
+                "current" => say!("As on the screen").into(),
+                name if key == "language" => {
+                    lang::find(name).map_or("", |at| lang::ALL[at].name).into()
+                }
                 name => name.into(),
             },
             ..Choice::default()
         });
         let choices = choices.collect();
         let hint = match key {
-            "theme" => "Choose a theme",
-            "light-theme" => "Choose the theme for a light system",
-            "dark-theme" => "Choose the theme for a dark system",
-            _ => "Choose the theme for exports",
+            "theme" => say!("Choose a theme"),
+            "language" => say!("Choose a language"),
+            "light-theme" => say!("Choose the theme for a light system"),
+            "dark-theme" => say!("Choose the theme for a dark system"),
+            _ => say!("Choose the theme for exports"),
         };
-        let picker =
-            cx.new(|cx| Picker::new(hint, "There is no such theme", choices, at, cx).narrow());
-        self.pick(picker, Pick::Theme(key, names), window, cx);
+        let none = match key {
+            "language" => say!("There is no such language"),
+            _ => say!("There is no such theme"),
+        };
+        let picker = cx.new(|cx| Picker::new(hint, none, choices, at, cx).narrow());
+        let what = match key {
+            "language" => Pick::Font(key, names),
+            _ => Pick::Theme(key, names),
+        };
+        self.pick(picker, what, window, cx);
     }
 
     /// What is picked with a mouse. All else has a key, a button or a place in the settings,
@@ -2725,18 +2789,18 @@ impl Workspace {
         if !recent.is_empty() {
             recent.push(None);
         }
-        recent.push(short(Recent, "All of them…"));
+        recent.push(short(Recent, say!("All of them…")));
         let export = vec![
-            short(ExportPdf, "PDF…"),
-            short(ExportDocx, "Word…"),
-            short(ExportOdt, "OpenDocument…"),
-            short(ExportRtf, "Rich text…"),
-            short(ExportEpub, "EPUB…"),
-            short(ExportHtml, "HTML…"),
-            short(ExportPng, "Picture…"),
-            short(ExportText, "Plain text…"),
+            short(ExportPdf, say!("PDF…")),
+            short(ExportDocx, say!("Word…")),
+            short(ExportOdt, say!("OpenDocument…")),
+            short(ExportRtf, say!("Rich text…")),
+            short(ExportEpub, say!("EPUB…")),
+            short(ExportHtml, say!("HTML…")),
+            short(ExportPng, say!("Picture…")),
+            short(ExportText, say!("Plain text…")),
             None,
-            short(Export, "More choices…"),
+            short(Export, say!("More choices…")),
         ];
         let zoom = |by: Option<f32>| {
             let this = cx.weak_entity();
@@ -2754,24 +2818,24 @@ impl Workspace {
             is(New),
             is(Open),
             is(OpenFolder),
-            menu::sub("Open recent", recent),
+            menu::sub(say!("Open recent"), recent),
             None,
             is(Save),
             is(SaveAs),
-            menu::sub("Export", export),
+            menu::sub(say!("Export"), export),
             is(Print),
             None,
             is(Replace),
-            short(SearchFolder, "Search the folder"),
+            short(SearchFolder, say!("Search the folder")),
             None,
-            menu::sized("Text size", zoom(None), size),
-            short(Themes, "Theme…"),
-            short(FullScreen, "Full screen"),
+            menu::sized(say!("Text size"), zoom(None), size),
+            short(Themes, say!("Theme…")),
+            short(FullScreen, say!("Full screen")),
             is(Present),
             None,
-            short(Palette, "All commands…"),
+            short(Palette, say!("All commands…")),
             is(Settings),
-            short(Help, "Help"),
+            short(Help, say!("Help")),
             is(Quit),
         ];
         self.show_menu(gpui::point(ui(20.), ui(40.)), &items, window, cx);
@@ -2781,7 +2845,7 @@ impl Workspace {
         let act = move |w: &mut Window, cx: &mut App| {
             w.dispatch_action(Box::new(Run(command)), cx);
         };
-        let mut item = menu::item(commands::info(command).title, act)?;
+        let mut item = menu::item(commands::info(command).title(), act)?;
         item.keys = settings::key(command, cx).into();
         Some(item)
     }
@@ -2940,9 +3004,9 @@ impl Workspace {
                 let on = !cx.global::<settings::Settings>().autosave;
                 self.tell(
                     if on {
-                        "Autosave is on"
+                        say!("Autosave is on")
                     } else {
-                        "Autosave is off"
+                        say!("Autosave is off")
                     },
                     cx,
                 );
@@ -2950,7 +3014,7 @@ impl Workspace {
             }
             ForgetSession => {
                 windows::forget_session(cx);
-                self.tell("annie starts empty the next time", cx);
+                self.tell(say!("annie starts empty the next time"), cx);
             }
             Palette => self.palette(window, cx),
             Menu => self.main_menu(window, cx),
@@ -2974,7 +3038,7 @@ impl Workspace {
                 let (least, most) = settings::INTERFACE;
                 let to = to.clamp(least, most).round();
                 self.set("interface-size", &to.to_string(), cx);
-                self.tell(format!("Menus and panels: {to}%"), cx);
+                self.tell(say!("Menus and panels: {to}%", to), cx);
             }
             NextTheme => self.change_theme(1, cx),
             PreviousTheme => self.change_theme(-1, cx),
@@ -3011,8 +3075,8 @@ impl Workspace {
             .id(("tab", editor))
             .role(Role::Tab)
             .aria_label(match (dirty, pinned) {
-                (true, _) => format!("{name}, not saved"),
-                (_, true) => format!("{name}, pinned"),
+                (true, _) => say!("{name}, not saved", name),
+                (_, true) => say!("{name}, pinned", name),
                 _ => name.clone(),
             })
             .aria_selected(active)
@@ -3038,7 +3102,7 @@ impl Workspace {
                 div()
                     .id(("close", editor))
                     .role(Role::Button)
-                    .aria_label(if pinned { "Unpin" } else { "Close" })
+                    .aria_label(if pinned { say!("Unpin") } else { say!("Close") })
                     .flex_none()
                     .size(ui(18.))
                     .rounded(ui(5.))
@@ -3103,7 +3167,7 @@ impl Workspace {
 
     fn tabs(&self, id: usize, cx: &mut Context<Self>) -> Stateful<Div> {
         let count = self.panes[&id].tabs.len();
-        called(div().id(("tabs", id)), Role::TabList, "Tabs")
+        called(div().id(("tabs", id)), Role::TabList, say!("Tabs"))
             .flex()
             .min_w(ui(0.))
             .gap(ui(2.))
@@ -3184,11 +3248,12 @@ impl Workspace {
                 }))
         };
         let name = document.read(cx).name();
-        let said = format!("{name} was changed by another program, and here too.");
+        let said = say!("{name} was changed by another program, and here too.", name);
         let (this, both) = (cx.entity(), document.clone());
-        let show = crate::controls::button("Show what changed", true, cx, move |window, cx| {
-            this.update(cx, |this, cx| this.compare(&both, None, window, cx))
-        });
+        let show =
+            crate::controls::button(say!("Show what changed"), true, cx, move |window, cx| {
+                this.update(cx, |this, cx| this.compare(&both, None, window, cx))
+            });
         aloud(div().id("conflict"), said.clone())
             .flex_none()
             .px(ui(16.))
@@ -3202,8 +3267,8 @@ impl Workspace {
             .text_size(ui(12.5))
             .child(div().flex_1().min_w_0().child(said))
             .child(show)
-            .child(button("Keep mine", false, cx))
-            .child(button("Take theirs", true, cx))
+            .child(button(say!("Keep mine"), false, cx))
+            .child(button(say!("Take theirs"), true, cx))
             .into_any_element()
     }
 
@@ -3423,7 +3488,7 @@ impl Workspace {
         let button = div()
             .id(name)
             .role(Role::Button)
-            .aria_label(commands::info(command).title)
+            .aria_label(commands::info(command).title())
             .aria_expanded(lit)
             .group(name)
             .occlude()
@@ -3529,14 +3594,14 @@ impl Workspace {
                             .gap(ui(6.))
                             .mt(ui(12.))
                             .text_size(ui(12.5))
-                            .child(button("Cancel", false, None, cx))
+                            .child(button(say!("Cancel"), false, None, cx))
                             .map(|d| match dialog.leave {
                                 Leave::Begin(_) => {
-                                    d.child(button("Begin it", true, Some(false), cx))
+                                    d.child(button(say!("Begin it"), true, Some(false), cx))
                                 }
                                 _ => d
-                                    .child(button("Don't save", false, Some(false), cx))
-                                    .child(button("Save", true, Some(true), cx)),
+                                    .child(button(say!("Don't save"), false, Some(false), cx))
+                                    .child(button(say!("Save"), true, Some(true), cx)),
                             }),
                     ),
             )

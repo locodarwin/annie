@@ -11,6 +11,7 @@ use super::{Editor, Event};
 use crate::buffer::Selection;
 use crate::file::to_link;
 use crate::files;
+use crate::lang::say;
 use crate::md::Kind;
 use crate::settings::Settings;
 
@@ -114,7 +115,7 @@ impl Editor {
             return;
         }
         let Some(path) = document.path.clone() else {
-            let why = "Save this document first: its pictures are kept beside it";
+            let why = say!("Save this document first: its pictures are kept beside it");
             return cx.emit(Event::Say(why.into()));
         };
         let folder = cx.global::<Settings>().pictures.clone();
@@ -135,7 +136,7 @@ impl Editor {
                     let new = links.join(eol);
                     this.replace(this.selection.range(), &new, false, window, cx);
                 }
-                Err(e) => cx.emit(Event::Say(format!("That can't be kept here: {e}"))),
+                Err(e) => cx.emit(Event::Say(say!("That can't be kept here: {e}", e))),
             });
         })
         .detach();
@@ -168,7 +169,7 @@ impl Editor {
             None => Some(text.len()),
         };
         let (Some((start, level)), Some(to)) = (own(heading), to) else {
-            let why = "A heading in a quote or a list stays where it is";
+            let why = say!("A heading in a quote or a list stays where it is");
             return cx.emit(Event::Say(why.into()));
         };
         let after = markdown.headings(text).into_iter();

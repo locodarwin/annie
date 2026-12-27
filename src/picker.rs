@@ -10,6 +10,7 @@ use gpui::{
 
 use crate::commands::{Command, Run};
 use crate::field::{Changed, Field};
+use crate::lang::say;
 use crate::spoken::{Offer, aloud};
 use crate::theme::{Theme, ui};
 
@@ -369,7 +370,7 @@ impl Render for Picker {
                     div()
                         .p(ui(16.))
                         .text_size(ui(14.))
-                        .child(format!("Line {}", self.number.unwrap_or(1))),
+                        .child(say!("Line {line}", line = self.number.unwrap_or(1))),
                 ),
                 0 => d.child(
                     aloud(div().id("none"), self.none.clone())

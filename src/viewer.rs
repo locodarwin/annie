@@ -11,6 +11,7 @@ use gpui::{
 };
 
 use crate::diagram::Drawing;
+use crate::lang::say;
 use crate::page::diagram;
 use crate::spoken::aloud;
 use crate::theme::{Theme, ui};
@@ -124,11 +125,15 @@ impl Render for Viewer {
                 let own = picture.size(0);
                 said += &format!("   {} × {}", i32::from(own.width), i32::from(own.height));
             }
-            Some(Err(_)) => said += " can't be shown",
+            Some(Err(_)) => said += say!(" can't be shown"),
             None => {}
         }
         if self.pictures.len() > 1 {
-            said += &format!("   {} of {}", self.at + 1, self.pictures.len());
+            said += &say!(
+                "   {part} of {all}",
+                part = self.at + 1,
+                all = self.pictures.len()
+            );
         }
         let picture = picture.and_then(Result::ok);
         let (zoom, moved, this) = (self.zoom, self.moved, cx.entity());

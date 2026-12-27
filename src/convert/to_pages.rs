@@ -1375,7 +1375,7 @@ impl Layout<'_> {
             bold: true,
             ..self.body()
         };
-        let title = self.shape(&[Run::text("Contents")], look);
+        let title = self.shape(&[Run::text(crate::lang::say!("Contents"))], look);
         self.lines(vec![title], 34. * self.scale);
         let headings = self.headings.clone();
         let least = headings.iter().map(|h| h.level).min().unwrap_or(1);

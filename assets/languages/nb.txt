@@ -1,0 +1,1524 @@
+   {part} of {all}
+	   {part} av {all}
+ can't be shown
+	 kan ikke vises
++  Add a field
+	+  Legg til et felt
+, not saved yet
+	, ikke lagret ennå
+. The one that is open isn't saved yet|. The {n} that are open aren't saved yet
+	. Den som er åpen, er ikke lagret ennå|. De {n} som er åpne, er ikke lagret ennå
+. {wrong}, so that was left alone
+	. {wrong}, så det ble stående som det var
+1 file that isn't open is changed and saved at once.|{n} files that aren't open are changed and saved at once.
+	1 fil som ikke er åpen, endres og lagres med en gang.|{n} filer som ikke er åpne, endres og lagres med en gang.
+1 minute|{n} minutes
+	1 minutt|{n} minutter
+A ) is missing
+	Det mangler en )
+A ] is missing
+	Det mangler en ]
+A book for reading devices, with a part for every large heading.
+	En bok for lesebrett, med en del for hver store overskrift.
+A folder can't be chosen: {error}
+	Det går ikke an å velge en mappe: {error}
+A folder can't go into itself
+	En mappe kan ikke ligge i seg selv
+A heading in a quote or a list stays where it is
+	En overskrift i et sitat eller en liste blir der den er
+A level {level} heading right after one of level {before}
+	En overskrift på nivå {level} rett etter en på nivå {before}
+A place to save can't be chosen: {error}
+	Det går ikke an å velge hvor den skal lagres: {error}
+A range goes from a letter to a letter
+	Et område går fra tegn til tegn
+A theme is a file in {themes}, named after the theme, such as {name}. It counts as soon as it is saved. This is one, and it can leave out any of these lines:
+	Et tema er en fil i {themes} som heter det samme som temaet, for eksempel {name}. Det gjelder så snart den er lagret. Dette er ett, og hvilken som helst av linjene kan utelates:
+Add a column to the left
+	Legg til en kolonne til venstre
+Add a column to the right
+	Legg til en kolonne til høyre
+Add a row above
+	Legg til en rad over
+Add a row below
+	Legg til en rad under
+Added lines
+	Nye linjer
+Align the column left
+	Venstrejuster kolonnen
+Align the column right
+	Høyrejuster kolonnen
+All
+	Alle
+All as it is now
+	Alt som nå
+All as it was
+	Alt som før
+All commands…
+	Alle kommandoer…
+All of mine
+	Alt mitt
+All of theirs
+	Alt deres
+All of them…
+	Alle…
+An empty line
+	En tom linje
+And of what is printed.
+	Og for det som skrives ut.
+And put them around what is selected.
+	Og sett dem rundt det som er merket.
+April
+	april
+As on the screen
+	Som på skjermen
+As the system is
+	Som systemet
+As the theme has it
+	Som i temaet
+As usual
+	Som vanlig
+Attributes
+	Attributter
+August
+	august
+Autosave is off
+	Automatisk lagring er av
+Autosave is on
+	Automatisk lagring er på
+Back
+	Tilbake
+Backspace
+	Tilbake
+Bare HTML
+	Ren HTML
+Before
+	Før
+Begin it
+	Lag den
+Begin it? It would be {path}.
+	Lage den? Den blir {path}.
+Begin with a template
+	Begynn med en mal
+Beside the document
+	Ved siden av dokumentet
+Blue
+	Blå
+Bold
+	Fet
+Bold and the like
+	Fet og lignende
+Bookmark this line
+	Sett bokmerke på linjen
+Bookmarks
+	Bokmerker
+Bookmarks…
+	Bokmerker…
+Both changed this
+	Begge har endret dette
+Broken links, missing pictures and footnotes.
+	Brutte lenker, bilder og fotnoter som mangler.
+Brought back what wasn't saved: {names}
+	Hentet tilbake det som ikke var lagret: {names}
+Bullet list
+	Punktliste
+Buttons over what is selected
+	Knapper over det som er merket
+Callout
+	Boks
+Cancel
+	Avbryt
+Caution
+	Forsiktig
+Center the column
+	Midtstill kolonnen
+Changes go into {name}.toml.
+	Endringer havner i {name}.toml.
+Characters
+	Tegn
+Checklist
+	Sjekkliste
+Choose a font
+	Velg en skrift
+Choose a language
+	Velg et språk
+Choose a theme
+	Velg et tema
+Choose a theme…
+	Velg et tema…
+Choose the theme for a dark system
+	Velg temaet for et mørkt system
+Choose the theme for a light system
+	Velg temaet for et lyst system
+Choose the theme for dark…
+	Velg temaet for mørkt…
+Choose the theme for exports
+	Velg temaet for eksporter
+Choose the theme for light…
+	Velg temaet for lyst…
+Close
+	Lukk
+Close brackets and quotes
+	Lukk parenteser og anførselstegn
+Close others
+	Lukk de andre
+Close window
+	Lukk vinduet
+Code
+	Kode
+Code block
+	Kodeblokk
+Colors
+	Farger
+Colors of the theme
+	Fargene i temaet
+Column
+	Kolonne
+Command
+	Kommando
+Comments
+	Kommentarer
+Contents
+	Innhold
+Copied {url}
+	Kopierte {url}
+Copy
+	Kopier
+Copy as
+	Kopier som
+Copy as markdown
+	Kopier som markdown
+Copy as plain text
+	Kopier som ren tekst
+Copy its address
+	Kopier adressen
+Copy path
+	Kopier banen
+Copy with formatting
+	Kopier med formatering
+Ctrl
+	Ctrl
+Cursor
+	Markør
+Cut
+	Klipp ut
+Cyan
+	Cyan
+December
+	desember
+Del
+	Del
+Delete
+	Slett
+Delete a word
+	Slett et ord
+Delete a word back
+	Slett ordet før
+Delete back
+	Slett bakover
+Delete line
+	Slett linjen
+Diagram
+	Diagram
+Don't save
+	Ikke lagre
+Done
+	Ferdig
+Down
+	Ned
+EPUB…
+	EPUB…
+Earlier versions of the file
+	Tidligere versjoner av filen
+Edit
+	Rediger
+Edit the colors…
+	Rediger fargene…
+Edit the theme's colors…
+	Rediger fargene i temaet…
+Editing
+	Redigering
+Editing Normal
+	Redigering, normalmodus
+End
+	End
+Enter
+	Enter
+Enter follows it    Ctrl+\ opens it in a split    Ctrl+C copies it
+	Enter følger den    Ctrl+\ åpner den ved siden av    Ctrl+C kopierer den
+Esc
+	Esc
+Every command can be run by its name: {palette} opens a list, and typing a part of the name finds it.
+	Hver kommando kan kjøres med navnet sitt: {palette} åpner en liste, og det holder å skrive en del av navnet for å finne den.
+Every document in {folder}
+	Hvert dokument i {folder}
+Export
+	Eksporter
+Export as EPUB…
+	Eksporter som EPUB…
+Export as HTML without styles…
+	Eksporter som HTML uten stiler…
+Export as HTML…
+	Eksporter som HTML…
+Export as OpenDocument…
+	Eksporter som OpenDocument…
+Export as PDF…
+	Eksporter som PDF…
+Export as Word…
+	Eksporter til Word…
+Export as a picture…
+	Eksporter som bilde…
+Export as plain text…
+	Eksporter som ren tekst…
+Export as rich text…
+	Eksporter som RTF…
+Export here
+	Eksporter hit
+Exported 1 document to {path}|Exported {n} documents to {path}
+	Eksporterte 1 dokument til {path}|Eksporterte {n} dokumenter til {path}
+Exported to {path}
+	Eksportert til {path}
+Exported {done} of {n} documents. {first}
+	Eksporterte {done} av {n} dokumenter. {first}
+Exporting…
+	Eksporterer…
+Export…
+	Eksporter…
+February
+	februar
+File
+	Fil
+Files at the right, and Headings at the left.
+	Filer til høyre og Overskrifter til venstre.
+Files can't be chosen: {error}
+	Det går ikke an å velge filer: {error}
+Files in {name}
+	Filer i {name}
+Files panel
+	Filpanelet
+Find
+	Søk
+Find a command or a key
+	Finn en kommando eller en tast
+Find and replace
+	Søk og erstatt
+Find the next
+	Finn neste
+Find the one before
+	Finn forrige
+Focus on the paragraph
+	Fokus på avsnittet
+Fold or unfold everything
+	Brett alt sammen eller ut
+Fold or unfold what is here
+	Brett dette sammen eller ut
+Folder
+	Mappe
+Folder for pictures
+	Mappe for bilder
+Follow a link
+	Følg en lenke
+Follow the link
+	Følg lenken
+Follow the system
+	Følg systemet
+Font
+	Skrift
+Font of code
+	Skrift for kode
+Font of headings
+	Skrift for overskrifter
+Footnote
+	Fotnote
+For LibreOffice and others that open OpenDocument files.
+	For LibreOffice og andre som åpner OpenDocument-filer.
+For Word and Google Docs, with real headings, lists and footnotes.
+	For Word og Google Dokumenter, med ekte overskrifter, lister og fotnoter.
+For any word processor, however old.
+	For ethvert tekstbehandlingsprogram, uansett hvor gammelt.
+For bold, links and the like.
+	For fet, lenker og lignende.
+Forget the session
+	Glem økten
+Format
+	Format
+Forward
+	Fremover
+Friday
+	fredag
+Front matter
+	Metadata (front matter)
+Full screen
+	Fullskjerm
+Full screen, with only the page
+	Fullskjerm, med bare siden
+Functions
+	Funksjoner
+Getting annie {version}…
+	Henter annie {version}…
+Given to the printer
+	Sendt til skriveren
+Go
+	Gå
+Go between a footnote and its text
+	Gå mellom en fotnote og teksten dens
+Go to a bookmark
+	Gå til et bokmerke
+Go to a heading, or a line by its number
+	Gå til en overskrift, eller en linje med nummeret
+Go to a line or a heading…
+	Gå til en linje eller overskrift…
+Go to the end
+	Gå til slutten
+Go to the end of the line
+	Gå til slutten av linjen
+Go to the start
+	Gå til starten
+Go to the start of the line
+	Gå til starten av linjen
+Green
+	Grønn
+HTML…
+	HTML…
+Heading 1
+	Overskrift 1
+Heading 2
+	Overskrift 2
+Heading 3
+	Overskrift 3
+Heading 4
+	Overskrift 4
+Heading 5
+	Overskrift 5
+Heading 6
+	Overskrift 6
+Headings
+	Overskrifter
+Headings panel
+	Overskriftspanelet
+Help
+	Hjelp
+Home
+	Home
+How it is shown: {name}
+	Vises som: {name}
+Import
+	Importer
+Important
+	Viktig
+Import…
+	Importer…
+In PDF files.
+	I PDF-filer.
+In letters.
+	I bokstaver.
+In percent, with the tabs, the toolbar and this window.
+	I prosent, med fanene, verktøylinjen og dette vinduet.
+In source.
+	I kildeteksten.
+In spaces, which the Tab key puts in.
+	I mellomrom, som Tab-tasten setter inn.
+In the corner.
+	I hjørnet.
+Indent
+	Øk innrykket
+Ins
+	Ins
+Insert
+	Sett inn
+Insert a callout
+	Sett inn en boks
+Insert a diagram
+	Sett inn et diagram
+Insert a footnote
+	Sett inn en fotnote
+Insert a rule
+	Sett inn en strek
+Insert a table
+	Sett inn en tabell
+It has changes that will be lost otherwise.
+	Ellers går endringene i den tapt.
+It is said twice how many times
+	Det står to ganger hvor mange ganger
+It is the same now as it was then.
+	Det er det samme nå som da.
+It shows itself, so it stops here
+	Den viser seg selv, så det stopper her
+Italic
+	Kursiv
+January
+	januar
+July
+	juli
+June
+	juni
+Keep earlier versions
+	Behold tidligere versjoner
+Keep mine
+	Behold min
+Keep one pane
+	Behold én rute
+Keep the cursor's line at one height
+	Hold markørens linje i samme høyde
+Keep the line at one height
+	Hold linjen i samme høyde
+Keep what is chosen
+	Behold det valgte
+Keys
+	Taster
+Keys and commands
+	Taster og kommandoer
+Keys and fields
+	Nøkler og felt
+Keywords
+	Nøkkelord
+Kind of text: {kind}
+	Type tekst: {kind}
+Landscape
+	Liggende
+Language
+	Språk
+Larger
+	Større
+Larger menus and panels
+	Større menyer og paneler
+Left
+	Venstre
+Legal
+	Legal
+Letter
+	Letter
+Line length
+	Linjelengde
+Line numbers
+	Linjenumre
+Line numbers in source
+	Linjenumre i kildeteksten
+Line spacing
+	Linjeavstand
+Line {line}
+	Linje {line}
+Line {line}, column {column}
+	Linje {line}, kolonne {column}
+Line {line}: {text}
+	Linje {line}: {text}
+Lines
+	Linjer
+Link
+	Lenke
+Links and accents
+	Lenker og aksenter
+Links follow what is moved
+	Lenker følger det som flyttes
+Links here
+	Lenker hit
+Links in 1 document follow {name}|Links in {n} documents follow {name}
+	Lenker i 1 dokument følger {name}|Lenker i {n} dokumenter følger {name}
+Links to this file
+	Lenker til denne filen
+Links…
+	Lenker…
+Live
+	Direkte
+Live editing
+	Rediger direkte
+Live preview
+	Forhåndsvisning ved siden av
+Look
+	Utseende
+Look for a new version
+	Se etter en ny versjon
+Look for new versions
+	Se etter nye versjoner
+Looking for a new version…
+	Ser etter en ny versjon…
+Looking for problems is off
+	Søk etter problemer er av
+Looking…
+	Søker…
+Looks through every file in {folder}
+	Søker i hver fil i {folder}
+Looks through the files that are open
+	Søker i filene som er åpne
+Magenta
+	Magenta
+Make panes even
+	Gjør rutene like store
+Make the theme your own, with the page beside it.
+	Gjør temaet til ditt eget, med siden ved siden av.
+Map of the document
+	Kart over dokumentet
+March
+	mars
+Margins
+	Marger
+Markdown document
+	Markdown-dokument
+Markdown files
+	Markdown-filer
+Markdown files open with annie now
+	Markdown-filer åpnes nå med annie
+Math
+	Formel
+Maximize
+	Maksimer
+May
+	mai
+Medium
+	Middels
+Menu
+	Meny
+Menus and panels at their usual size
+	Menyer og paneler i vanlig størrelse
+Menus and panels: {to}%
+	Menyer og paneler: {to} %
+Mine
+	Min
+Minimize
+	Minimer
+Modes, motions, operators, registers and “:” lines.
+	Moduser, bevegelser, operatorer, registre og «:»-linjer.
+Monday
+	mandag
+More choices…
+	Flere valg…
+Move a page down
+	En side ned
+Move a page up
+	En side opp
+Move a word left
+	Et ord til venstre
+Move a word right
+	Et ord til høyre
+Move down
+	Ned
+Move half a page down
+	En halv side ned
+Move half a page up
+	En halv side opp
+Move left
+	Til venstre
+Move right
+	Til høyre
+Move tab left
+	Flytt fanen til venstre
+Move tab right
+	Flytt fanen til høyre
+Move the column left
+	Flytt kolonnen til venstre
+Move the column right
+	Flytt kolonnen til høyre
+Move the row down
+	Flytt raden ned
+Move the row up
+	Flytt raden opp
+Move to trash
+	Flytt til papirkurven
+Move up
+	Opp
+Name in the settings
+	Navn i innstillingene
+Narrow
+	Smale
+New file
+	Ny fil
+New folder
+	Ny mappe
+New from a template…
+	Ny fra en mal…
+New line
+	Ny linje
+New line in the same paragraph
+	Ny linje i samme avsnitt
+New versions can't be looked up: the answer was {code}
+	Det går ikke an å se etter nye versjoner: svaret var {code}
+New versions can't be looked up: {said}
+	Det går ikke an å se etter nye versjoner: {said}
+New window
+	Nytt vindu
+Next heading
+	Neste overskrift
+Next match
+	Neste treff
+Next pane
+	Neste rute
+Next picture
+	Neste bilde
+Next problem in the document
+	Neste problem i dokumentet
+Next tab
+	Neste fane
+Next theme
+	Neste tema
+Next way of showing the document
+	Neste måte å vise dokumentet på
+No line is marked. “Bookmark this line” marks one.
+	Ingen linje er merket. «Sett bokmerke på linjen» merker en.
+No other file was open lately
+	Ingen annen fil har vært åpen i det siste
+No problems found
+	Fant ingen problemer
+None
+	Ingen
+Normal
+	Normal
+Not now
+	Ikke nå
+Note
+	Merk
+Nothing found
+	Fant ingenting
+Nothing here
+	Ingenting her
+Nothing in {folder} has a #tag yet.
+	Ingenting i {folder} har noen #tagg ennå.
+Nothing in {folder} links to {name}.
+	Ingenting i {folder} lenker til {name}.
+Nothing refers to this footnote
+	Ingenting viser til denne fotnoten
+Nothing was changed by both, so what each changed is chosen.
+	Ingenting ble endret av begge, så det hver av dem endret, er valgt.
+Nothing was found
+	Fant ingenting
+November
+	november
+Now
+	Nå
+Numbered list
+	Nummerert liste
+Numbers
+	Tall
+October
+	oktober
+Of
+	Av
+Of each page of a PDF file.
+	På hver side i en PDF-fil.
+Of the groups with a ? only (?: is known
+	Av gruppene med ? er bare (?: kjent
+On a page before a PDF file's others.
+	På en side foran de andre i PDF-filen.
+Once a day, at github.com. annie asks nothing else of the network.
+	Én gang om dagen, på github.com. annie spør ikke nettet om noe annet.
+One file for a browser, with its pictures, fonts and colors in it.
+	Én fil for en nettleser, med bildene, skriftene og fargene i.
+One for each save, on this computer only.
+	Én for hver gang du lagrer, bare på denne datamaskinen.
+One place differs. Choose what comes back.|{n} places differ. Choose what comes back.
+	Ett sted er annerledes. Velg hva som kommer tilbake.|{n} steder er annerledes. Velg hva som kommer tilbake.
+One place was changed by both. Choose which stays there.|{n} places were changed by both. Choose which stays there.
+	Ett sted ble endret av begge. Velg hva som skal stå der.|{n} steder ble endret av begge. Velg hva som skal stå der.
+One tall picture of the page, as a PNG, to show anywhere.
+	Ett høyt bilde av siden, som PNG, til å vise hvor som helst.
+Only the bare tags, to put in a page of your own.
+	Bare taggene, til å legge på en egen side.
+Only the words.
+	Bare ordene.
+Open
+	Åpne
+Open a file
+	Åpne en fil
+Open a folder to see its tags.
+	Åpne en mappe for å se taggene i den.
+Open a recent file
+	Åpne en nylig brukt fil
+Open beside
+	Åpne ved siden av
+Open by name…
+	Åpne etter navn…
+Open files
+	Åpne filer
+Open folder…
+	Åpne mappe…
+Open it to read on
+	Åpne den for å lese videre
+Open markdown files with annie
+	Åpne markdown-filer med annie
+Open recent
+	Åpne nylig brukt
+Open recent…
+	Åpne nylig brukt…
+Open the file
+	Åpne filen
+Open the folder
+	Åpne mappen
+Open the templates
+	Åpne malene
+Open them with annie, from the desktop and other programs.
+	Åpne dem med annie, fra skrivebordet og andre programmer.
+Open what was open
+	Åpne det som var åpent
+OpenDocument
+	OpenDocument
+OpenDocument…
+	OpenDocument…
+Open…
+	Åpne…
+Orange
+	Oransje
+Outdent
+	Reduser innrykket
+Over the page, with what is done most to text.
+	Over siden, med det man oftest gjør med tekst.
+PDF…
+	PDF…
+Page
+	Side
+Page numbers
+	Sidetall
+Pages
+	Sider
+Pages that look the same everywhere, to send or to print.
+	Sider som ser like ut overalt, til å sende eller skrive ut.
+Palette
+	Palett
+Panels and code
+	Paneler og kode
+Paper
+	Papir
+Paragraph
+	Avsnitt
+Paragraphs
+	Avsnitt
+Parts
+	Deler
+Paste
+	Lim inn
+Paste as plain text
+	Lim inn som ren tekst
+PgDn
+	PgDn
+PgUp
+	PgUp
+Picture
+	Bilde
+Picture from a file…
+	Bilde fra en fil…
+Picture: {name}
+	Bilde: {name}
+Picture: {words}
+	Bilde: {words}
+Pictures can't be chosen: {error}
+	Det går ikke an å velge bilder: {error}
+Picture…
+	Bilde…
+Pin tab
+	Fest fanen
+Plain paragraph
+	Vanlig avsnitt
+Plain text
+	Ren tekst
+Plain text…
+	Ren tekst…
+Present as slides
+	Vis som lysbilder
+Press the new keys. Esc: leave it, Backspace: none
+	Trykk de nye tastene. Esc: la det være, Tilbake: ingen
+Preview
+	Forhåndsvisning
+Previous heading
+	Forrige overskrift
+Previous match
+	Forrige treff
+Previous pane
+	Forrige rute
+Previous tab
+	Forrige fane
+Previous theme
+	Forrige tema
+Print…
+	Skriv ut…
+Problem before
+	Forrige problem
+Quiet text
+	Dempet tekst
+Quit
+	Avslutt
+Quote
+	Sitat
+Read and write markdown
+	Les og skriv markdown
+Reading
+	Lesing
+Reading time
+	Lesetid
+Red
+	Rød
+Redo
+	Gjør om
+Regular expression
+	Regulært uttrykk
+Remove the column
+	Fjern kolonnen
+Remove the row
+	Fjern raden
+Removed lines
+	Fjernede linjer
+Rename
+	Gi nytt navn
+Reopen closed file
+	Åpne lukket fil igjen
+Replace
+	Erstatt
+Replace all
+	Erstatt alle
+Replace here
+	Erstatt her
+Replace in the open files
+	Erstatt i de åpne filene
+Replace too
+	Erstatt også
+Replace with
+	Erstatt med
+Replaced {count} in 1 file|Replaced {count} in {n} files
+	Erstattet {count} i 1 fil|Erstattet {count} i {n} filer
+Reset
+	Tilbakestill
+Restore
+	Gjenopprett
+Rich text
+	RTF
+Rich text…
+	RTF…
+Right
+	Høyre
+Row
+	Rad
+Rule
+	Strek
+Run a command
+	Kjør en kommando
+Run a command…
+	Kjør en kommando…
+Saturday
+	lørdag
+Save
+	Lagre
+Save all
+	Lagre alle
+Save as UTF-8 from now on
+	Lagre som UTF-8 fra nå av
+Save as a picture…
+	Lagre som bilde…
+Save as a template
+	Lagre som mal
+Save as…
+	Lagre som…
+Save by itself
+	Lagre automatisk
+Save this document first: its pictures are kept beside it
+	Lagre dokumentet først: bildene ligger ved siden av det
+Save {name}?
+	Lagre {name}?
+Save {n} file?|Save {n} files?
+	Lagre {n} fil?|Lagre {n} filer?
+Scroll down
+	Rull ned
+Scroll up
+	Rull opp
+Search
+	Søk
+Search every file in the folder
+	Søk i alle filene i mappen
+Search in files
+	Søk i filer
+Search the folder
+	Søk i mappen
+Select a page down
+	Merk en side ned
+Select a page up
+	Merk en side opp
+Select a word left
+	Merk et ord til venstre
+Select a word right
+	Merk et ord til høyre
+Select all
+	Merk alt
+Select down
+	Merk nedover
+Select left
+	Merk til venstre
+Select line
+	Merk linjen
+Select right
+	Merk til høyre
+Select to the end
+	Merk til slutten
+Select to the end of the line
+	Merk til slutten av linjen
+Select to the start
+	Merk til starten
+Select to the start of the line
+	Merk til starten av linjen
+Select up
+	Merk oppover
+Selected
+	Merket
+Selected text
+	Merket tekst
+Semibold
+	Halvfet
+September
+	september
+Set up
+	Sett opp
+Settings
+	Innstillinger
+Settings as a file
+	Innstillinger som fil
+Shift
+	Shift
+Show what changed
+	Vis hva som er endret
+Size of menus and panels
+	Størrelse på menyer og paneler
+Slide {at} of {count}. {said}
+	Lysbilde {at} av {count}. {said}
+Small, along the scroll bar.
+	Lite, langs rullefeltet.
+Smaller
+	Mindre
+Smaller menus and panels
+	Mindre menyer og paneler
+Smart punctuation
+	Typografiske tegn
+Source
+	Kildetekst
+Space
+	Mellomrom
+Split down
+	Del nedover
+Split right
+	Del til høyre
+Standard
+	Standard
+Statistics
+	Statistikk
+Status bar
+	Statuslinje
+Strikethrough
+	Gjennomstreket
+Suggestions
+	Forslag
+Sunday
+	søndag
+Super
+	Super
+Swap the sides of the panels
+	Bytt side på panelene
+Tab width
+	Tabulatorbredde
+Table
+	Tabell
+Table of contents
+	Innholdsfortegnelse
+Tabs
+	Faner
+Tags
+	Tagger
+Tags in the folder
+	Tagger i mappen
+Take theirs
+	Ta deres
+Template
+	Mal
+Templates
+	Maler
+Text
+	Tekst
+Text in quotes
+	Tekst i anførselstegn
+Text size
+	Tekststørrelse
+That can't be kept here: {e}
+	Det kan ikke legges her: {e}
+That can't be undone.
+	Det kan ikke angres.
+That version can't be read any more
+	Den versjonen kan ikke leses lenger
+The color it had
+	Fargen den hadde
+The cursor's place, line ends, encoding and words.
+	Markørens plass, linjeslutt, tegnkoding og ord.
+The document
+	Dokumentet
+The first change makes a theme of your own, {name}.
+	Den første endringen lager et eget tema, {name}.
+The first {count}
+	De første {count}
+The folder for templates can't be made: {e}
+	Det går ikke an å lage mappen for maler: {e}
+The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
+	Skriftene, tekststørrelsen og linjelengden kan også stå i innstillingene, og de går foran temaets.
+The headings, for the reader of a PDF file.
+	Overskriftene, for programmet som viser PDF-filen.
+The keys can be changed, along with everything else, in the settings: {open} opens them. They are in {settings}, and count as soon as the file is saved.
+	Tastene kan endres, som alt annet, i innstillingene: {open} åpner dem. De ligger i {settings} og gjelder så snart filen er lagret.
+The new version can't be put in place: {e}
+	Det går ikke an å sette den nye versjonen på plass: {e}
+The page
+	siden
+The page moves under it as you type.
+	Siden beveger seg under den mens du skriver.
+The pages can't be given to the printer: {e}
+	Det går ikke an å sende sidene til skriveren: {e}
+The print window can't be opened (error {error})
+	Det går ikke an å åpne utskriftsvinduet (feil {error})
+The print window can't be opened: {e}
+	Det går ikke an å åpne utskriftsvinduet: {e}
+The printer doesn't answer
+	Skriveren svarer ikke
+The printer stopped
+	Skriveren stoppet
+The release doesn't say what its file has to be like
+	Utgivelsen sier ikke hvordan filen skal være
+The rest of the page stands back.
+	Resten av siden trer tilbake.
+The selection
+	Det merkede
+The settings can't be saved: {e}
+	Det går ikke an å lagre innstillingene: {e}
+The theme can't be saved: {e}
+	Det går ikke an å lagre temaet: {e}
+The usual keys for {command}
+	De vanlige tastene for {command}
+The words are the same. Only how lines end differs.
+	Ordene er de samme. Bare linjesluttene er forskjellige.
+Theirs
+	Deres
+Theirs, on the disk
+	Deres, på disken
+Theme
+	Tema
+Theme of HTML files
+	Tema for HTML-filer
+Theme of PDF files
+	Tema for PDF-filer
+Theme when the system is dark
+	Tema når systemet er mørkt
+Theme when the system is light
+	Tema når systemet er lyst
+Theme: {name}
+	Tema: {name}
+Theme…
+	Tema…
+There are no documents in the folder
+	Det er ingen dokumenter i mappen
+There are no pictures here
+	Det er ingen bilder her
+There are no releases of annie to be seen yet
+	Det er ingen utgivelser av annie å se ennå
+There are no such links here
+	Det er ingen slike lenker her
+There are none yet
+	Det er ingen ennå
+There are none yet. annie keeps one each time you save.
+	Det er ingen ennå. annie beholder én hver gang du lagrer.
+There are too many groups in groups
+	Det er for mange grupper i grupper
+There is a ) too many
+	Det er en ) for mye
+There is a {name} here already
+	Det finnes allerede en {name} her
+There is no \{c}
+	Det finnes ingen \{c}
+There is no file {file} beside this one
+	Det finnes ingen fil {file} ved siden av denne
+There is no file {file} to show here
+	Det finnes ingen fil {file} å vise her
+There is no file {name}
+	Det finnes ingen fil {name}
+There is no folder for templates
+	Det finnes ingen mappe for maler
+There is no folder for the settings
+	Det finnes ingen mappe for innstillingene
+There is no folder for themes
+	Det finnes ingen mappe for temaer
+There is no font {font} on this computer
+	Skriften {font} finnes ikke på denne datamaskinen
+There is no heading {heading} here
+	Det er ingen overskrift {heading} her
+There is no heading {heading} in it
+	Det er ingen overskrift {heading} i den
+There is no heading {heading} in {name}
+	Det er ingen overskrift {heading} i {name}
+There is no home folder to put it in
+	Det finnes ingen hjemmemappe å legge den i
+There is no printer on this computer
+	Det er ingen skriver på denne datamaskinen
+There is no such command
+	Den kommandoen finnes ikke
+There is no such file here
+	Den filen finnes ikke her
+There is no such font
+	Den skriften finnes ikke
+There is no such heading
+	Den overskriften finnes ikke
+There is no such language
+	Det språket finnes ikke
+There is no such template
+	Den malen finnes ikke
+There is no such theme
+	Det temaet finnes ikke
+There is no {find} here
+	{find} finnes ikke her
+There is no {name} yet
+	{name} finnes ikke ennå
+There is no {what} here
+	{what} finnes ikke her
+There is none like that
+	Det finnes ingen slike
+There is nothing after the \
+	Det er ingenting etter \
+There is nothing before the {c}
+	Det er ingenting foran {c}
+There is nothing in {name} that annie can import
+	Det er ingenting i {name} som annie kan importere
+There is nothing to show yet
+	Det er ingenting å vise ennå
+They aren't kept: that is turned off in Settings.
+	De beholdes ikke: det er slått av i Innstillinger.
+They changed this
+	De endret dette
+This annie isn't one that can replace itself
+	Denne annie kan ikke erstatte seg selv
+This document isn't a file yet.
+	Dette dokumentet er ingen fil ennå.
+This file is UTF-8 already
+	Denne filen er allerede UTF-8
+This file was {encoding}. Saving it writes UTF-8
+	Denne filen var {encoding}. Når den lagres, blir den UTF-8
+This is too much to look for at once
+	Dette er for mye å søke etter på én gang
+This needs curl, which isn't installed
+	Dette trenger curl, som ikke er installert
+Thursday
+	torsdag
+Tick a checkbox
+	Kryss av en boks
+Tidy the table's source
+	Rydd i kildeteksten til tabellen
+Tip
+	Tips
+Title on top
+	Tittel øverst
+Today, {time}
+	I dag, {time}
+Too many are in each other, so it stops here
+	For mange ligger i hverandre, så det stopper her
+Toolbar
+	Verktøylinje
+Tuesday
+	tirsdag
+Types
+	Typer
+Under the pointer
+	Under pekeren
+Underline broken links and other problems
+	Strek under brutte lenker og andre problemer
+Underline problems
+	Strek under problemer
+Undo
+	Angre
+Unpin
+	Løsne
+Unpin tab
+	Løsne fanen
+Untitled
+	Uten navn
+Untitled {number}
+	Uten navn {number}
+Up
+	Opp
+Update
+	Oppdater
+Usual size
+	Vanlig størrelse
+Versions
+	Versjoner
+View
+	Vis
+Vim keys
+	Vim-taster
+Visual
+	Visuell
+Visual line
+	Visuell, linjer
+Warning
+	Advarsel
+Wednesday
+	onsdag
+Weight of headings
+	Tykkelse på overskrifter
+What a new file can begin with.
+	Det en ny fil kan begynne med.
+What came isn't what the release has. Nothing was changed
+	Det som kom, er ikke det utgivelsen har. Ingenting ble endret
+What changed
+	Hva som er endret
+What changed in {name}
+	Hva som er endret i {name}
+What is new
+	Nyheter
+What was in them stays in their Versions.
+	Det som sto i dem, blir i Versjoner.
+When a file gets another name or place in Files.
+	Når en fil får et annet navn eller en annen plass i Filer.
+When annie starts without a file.
+	Når annie starter uten en fil.
+When the system is dark
+	Når systemet er mørkt
+When the system is light
+	Når systemet er lyst
+When you pause, and when you leave the window.
+	Når du tar en pause, og når du forlater vinduet.
+Where those go that you paste or drop, such as “pictures”.
+	Dit de du limer inn eller slipper havner, for eksempel «pictures».
+Wide
+	Brede
+Window
+	Vindu
+Windows lets only you decide this: choose annie for .md there
+	Windows lar bare deg bestemme dette: velg annie for .md der
+Without spaces
+	Uten mellomrom
+Word
+	Word
+Word count
+	Antall ord
+Words
+	Ord
+Word…
+	Word…
+Wrap long lines
+	Brytt lange linjer
+Yellow
+	Gul
+Yesterday, {time}
+	I går, {time}
+You changed this
+	Du endret dette
+Your own theme
+	Ditt eget tema
+\b means nothing between [ and ]
+	\b betyr ingenting mellom [ og ]
+\{c}{code} is no letter
+	\{c}{code} er ikke noe tegn
+a line across
+	en linje tvers over
+a theme has no {key}
+	et tema har ingen {key}
+annie can't be registered: {error}
+	annie kan ikke registreres: {error}
+annie can't find itself: {e}
+	annie finner ikke seg selv: {e}
+annie can't import files like {name}
+	annie kan ikke importere filer som {name}
+annie doesn't know :{name}
+	annie kjenner ikke :{name}
+annie doesn't speak {value}
+	annie snakker ikke {value}
+annie starts empty the next time
+	annie starter tomt neste gang
+annie {own} is the newest there is
+	annie {own} er den nyeste som finnes
+annie {version} is out.
+	annie {version} er ute.
+annie {version} runs from the next start on
+	annie {version} kjører fra neste start
+as plain text
+	som ren tekst
+callout
+	boks
+curl can't be started: {error}
+	Det går ikke an å starte curl: {error}
+formula
+	formel
+it has letters that its old encoding doesn't
+	den har tegn som den gamle kodingen mangler
+it is a folder
+	det er en mappe
+it is read-only
+	den er skrivebeskyttet
+it was cancelled
+	det ble avbrutt
+line {line}
+	linje {line}
+no keys
+	ingen taster
+none
+	ingen
+press the new keys
+	trykk de nye tastene
+settings.toml, line {line}: {what}
+	settings.toml, linje {line}: {what}
+tasks to do
+	ting å gjøre
+the ] is missing
+	] mangler
+the disk is full
+	disken er full
+the folder
+	mappen
+the session bus doesn't let annie in
+	øktbussen slipper ikke annie inn
+the session bus says something odd
+	øktbussen sier noe rart
+the value of {key} has no closing quote
+	verdien av {key} mangler det siste anførselstegnet
+there is no [{name}]: only [keys], [keys.reading] and [keys.editing]
+	[{name}] finnes ikke: bare [keys], [keys.reading] og [keys.editing]
+there is no command {name}
+	kommandoen {name} finnes ikke
+there is no session bus
+	det finnes ingen øktbuss
+there is no setting {key}
+	innstillingen {key} finnes ikke
+there is no such file or folder
+	det finnes ingen slik fil eller mappe
+there is no theme {value}
+	temaet {value} finnes ikke
+there is no theme {value} to be based on
+	temaet {value} å bygge på finnes ikke
+this desktop has none. Export a PDF and print that
+	dette skrivebordet har ingen. Eksporter en PDF og skriv ut den
+this isn't a name, = and a value
+	dette er ikke et navn, = og en verdi
+under a minute
+	under et minutt
+with its formatting
+	med formateringen
+you aren't allowed to
+	du har ikke lov
+{at} of {count_said}
+	{at} av {count_said}
+{count_said} found
+	{count_said} funnet
+{count} in 1 file|{count} in {n} files
+	{count} i 1 fil|{count} i {n} filer
+{count} replaced
+	{count} erstattet
+{day} {month} {year}
+	{day}. {month} {year}
+{day} {month} {year}, {time}
+	{day}. {month} {year}, {time}
+{day} {month}, {time}
+	{day}. {month}, {time}
+{file}, line {line}: {text}
+	{file}, linje {line}: {text}
+{first} (and {n} more)
+	{first} (og {n} til)
+{from} is now {to} beside it
+	{from} er nå {to} ved siden av
+{from}-{to} goes backwards
+	{from}-{to} går baklengs
+{hours} h {minutes} min
+	{hours} t {minutes} min
+{key} brings the rest of annie back
+	{key} henter tilbake resten av annie
+{key} in Vim's normal mode
+	{key} i normalmodus i Vim
+{key} is a number from {from} to {to}
+	{key} er et tall fra {from} til {to}
+{key} is a number from {least} to {most}
+	{key} er et tall fra {least} til {most}
+{key} is normal, medium, semibold or bold
+	{key} er normal, medium, semibold eller bold
+{key} is one of {names}
+	{key} er en av {names}
+{key} is true or false
+	{key} er true eller false
+{key} was for “{other}” until now
+	{key} var til nå for «{other}»
+{key} while editing
+	{key} under redigering
+{key} while reading
+	{key} under lesing
+{label}: {said}, now {shown}
+	{label}: {said}, nå {shown}
+{names} have changes that will be lost otherwise.
+	Ellers går endringer tapt i: {names}.
+{name} can't be made: {error}
+	Det går ikke an å lage {name}: {error}
+{name} can't be read: {e}
+	Det går ikke an å lese {name}: {e}
+{name} can't be read: {why}
+	Det går ikke an å lese {name}: {why}
+{name} can't be the name of a file
+	{name} kan ikke være et filnavn
+{name} is a template now
+	{name} er en mal nå
+{name} is damaged, or not what its ending says
+	{name} er skadet, eller ikke det filendelsen sier
+{name} is gone from its folder. Saving puts it back
+	{name} er borte fra mappen sin. Lagring legger den tilbake
+{name} is in the trash
+	{name} ligger i papirkurven
+{name} is open already. Close it to write over it
+	{name} er allerede åpen. Lukk den for å skrive over den
+{name} is saved as UTF-8 now: {why}
+	{name} er lagret som UTF-8 nå: {why}
+{name} isn't text, so annie would damage it
+	{name} er ikke tekst, så annie ville skadet den
+{name} was changed by another program
+	{name} ble endret av et annet program
+{name} was changed by another program too: choose which to keep first
+	{name} ble også endret av et annet program: velg først hva som skal beholdes
+{name} was changed by another program, and here too.
+	{name} ble endret av et annet program, og her også.
+{name} was changed since
+	{name} er endret siden da
+{name} was edited since. Look through the list again.
+	{name} er redigert siden da. Se gjennom listen igjen.
+{name}, line {line}
+	{name}, linje {line}
+{name}, not saved
+	{name}, ikke lagret
+{name}, now and before
+	{name}, nå og før
+{name}, pinned
+	{name}, festet
+{name}, {n} found
+	{name}, {n} funnet
+{name}.toml, line {line}: {what}
+	{name}.toml, linje {line}: {what}
+{name}: {part} of {all}
+	{name}: {part} av {all}
+{n} word|{n} words
+	{n} ord|{n} ord
+{part} of {all}
+	{part} av {all}
+{path} can't be made: {e}
+	Det går ikke an å lage {path}: {e}
+{path} can't be saved: {why}
+	Det går ikke an å lagre {path}: {why}
+{path} can't be written: {why}
+	Det går ikke an å skrive {path}: {why}
+{path} can't go to the trash: {e}
+	Det går ikke an å flytte {path} til papirkurven: {e}
+{path} is in a folder that isn't there
+	{path} ligger i en mappe som ikke finnes
+{press} by itself has to type: a key like this goes under [keys.reading]
+	{press} alene må skrive: en slik tast hører hjemme under [keys.reading]
+{press} is no key
+	{press} er ingen tast
+{sign}  Front matter
+	{sign}  Metadata
+{value} is no color: a color looks like #b4552d
+	{value} er ingen farge: en farge ser ut som #b4552d
+{what} is copied as markdown
+	Kopiert som markdown: {what}
+{what} is copied {how}
+	Kopiert {how}: {what}
+{when}, {more} more, {less} less
+	{when}, {more} flere, {less} færre
+{whose}: nothing
+	{whose}: ingenting
+{wide} px
+	{wide} px
+{word} is no color: a color looks like #b4552d, and bold and italic can follow it
+	{word} er ingen farge: en farge ser ut som #b4552d, og bold og italic kan følge etter
+{{ahead}} is no number of times
+	{{ahead}} er ikke et antall ganger
+“Curly” quotes, dashes and … as you type.
+	«Typografiske» anførselstegn, streker og … mens du skriver.

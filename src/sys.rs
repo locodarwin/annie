@@ -1,6 +1,7 @@
 //! What the standard library leaves to each system: the trash, the local time, and a word
 //! from one annie to another.
 
+use crate::lang::say;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -93,12 +94,17 @@ pub fn now() -> Time {
     system::now()
 }
 
-/// The country that the system is set to, in two letters, or nothing.
 /// A moment by the clock here, from its seconds since 1970.
 pub fn local(seconds: u64) -> Time {
     system::local(seconds as i64)
 }
 
+/// The languages that the system is to be in, the most wanted first.
+pub fn languages() -> Vec<String> {
+    system::languages()
+}
+
+/// The country that the system is set to, in two letters, or nothing.
 pub fn region() -> String {
     let name = system::locale();
     let name = name.split(['.', '@']).next().unwrap_or("");
@@ -107,7 +113,13 @@ pub fn region() -> String {
 }
 
 pub fn trash(path: &Path) -> Result<(), String> {
-    system::trash(path).map_err(|e| format!("{} can't go to the trash: {e}", path.display()))
+    system::trash(path).map_err(|e| {
+        say!(
+            "{path} can't go to the trash: {e}",
+            path = path.display(),
+            e
+        )
+    })
 }
 
 #[cfg(unix)]
@@ -124,6 +136,18 @@ mod system {
         let named = |name| std::env::var(name).ok().filter(|v| !v.is_empty());
         let all = ["LC_ALL", "LC_PAPER", "LANG"].into_iter().find_map(named);
         all.unwrap_or_default()
+    }
+
+    pub fn languages() -> Vec<String> {
+        let named = |name| std::env::var(name).ok().filter(|v| !v.is_empty());
+        let all = ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .into_iter()
+            .find_map(named);
+        let own = all.unwrap_or_default();
+        // The list counts only where there is a language at all.
+        let list = named("LANGUAGE").filter(|_| !matches!(&*own, "" | "C" | "POSIX"));
+        let list = list.unwrap_or_default();
+        list.split(':').chain([&*own]).map(str::to_owned).collect()
     }
 
     fn socket() -> Option<PathBuf> {
@@ -312,6 +336,7 @@ mod system {
             from: *const SystemTime,
             to: *mut SystemTime,
         ) -> i32;
+        fn GetUserDefaultUILanguage() -> u16;
         fn GetUserDefaultLocaleName(name: *mut u16, length: i32) -> i32;
         fn CreateNamedPipeW(
             name: *const u16,
@@ -342,6 +367,28 @@ mod system {
         // SAFETY: the length is that of the room there is, which is the most it takes.
         let length = unsafe { GetUserDefaultLocaleName(name.as_mut_ptr(), name.len() as i32) };
         String::from_utf16_lossy(&name[..(length - 1).max(0) as usize])
+    }
+
+    pub fn languages() -> Vec<String> {
+        // The one that Windows itself is in, by its number.
+        // SAFETY: it takes nothing.
+        let language = unsafe { GetUserDefaultUILanguage() } & 0x3FF;
+        let codes = [
+            (0x07, "de"),
+            (0x09, "en"),
+            (0x0A, "es"),
+            (0x0C, "fr"),
+            (0x13, "nl"),
+            (0x14, "nb"),
+            (0x19, "ru"),
+            (0x1D, "sv"),
+            (0x22, "uk"),
+        ];
+        let known = codes.iter().find(|(number, _)| *number == language);
+        known
+            .map(|(_, code)| code.to_string())
+            .into_iter()
+            .collect()
     }
 
     fn pipe() -> String {
@@ -451,7 +498,7 @@ mod system {
         // SAFETY: every pointer in it is null or outlives the call.
         match unsafe { SHFileOperationW(&mut operation) } {
             0 if operation.aborted == 0 => Ok(()),
-            0 => Err(io::Error::other("it was cancelled")),
+            0 => Err(io::Error::other(say!("it was cancelled"))),
             code => Err(io::Error::from_raw_os_error(code)),
         }
     }

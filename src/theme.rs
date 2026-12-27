@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use gpui::{Font, FontFeatures, FontStyle, FontWeight, Global, Hsla, Pixels, SharedString, rgb};
 
 use crate::code::Tone;
+use crate::lang::say;
 use crate::settings::{self, Mistake};
 use crate::text::Look;
 
@@ -99,7 +100,7 @@ impl Type {
     pub fn read(&mut self, key: &str, value: &str) -> Option<Result<(), String>> {
         let number = |from: f32, to: f32| {
             let number = value.parse().ok().filter(|n| (from..=to).contains(n));
-            number.ok_or(format!("{key} is a number from {from} to {to}"))
+            number.ok_or(say!("{key} is a number from {from} to {to}", key, from, to))
         };
         let font = Some(SharedString::from(value.to_owned())).filter(|f| !f.is_empty());
         let mut keep = |to: fn(&mut Type) -> &mut Option<f32>, from, most| {
@@ -127,7 +128,7 @@ impl Type {
                 "medium" => Ok(FontWeight::MEDIUM),
                 "semibold" => Ok(FontWeight::SEMIBOLD),
                 "bold" => Ok(FontWeight::BOLD),
-                _ => Err(format!("{key} is normal, medium, semibold or bold")),
+                _ => Err(say!("{key} is normal, medium, semibold or bold", key)),
             }
             .map(|weight| self.heading_weight = Some(weight)),
             _ => return None,
@@ -381,7 +382,7 @@ impl Theme {
                     .filter(|_| depth < 8)
                     .map(|t| (value.clone(), t));
                 if base.is_none() {
-                    wrong(format!("there is no theme {value} to be based on"));
+                    wrong(say!("there is no theme {value} to be based on", value));
                 }
             } else if let Some((_, tone)) = TINTS.iter().find(|(k, _)| *k == key) {
                 let (mut color, mut bold, mut italic) = (None, false, false);
@@ -391,8 +392,9 @@ impl Theme {
                         "italic" => italic = true,
                         word => match hex(word) {
                             Some(hex) => color = Some(hex),
-                            None => wrong(format!(
-                                "{word} is no color: a color looks like #b4552d, and bold and italic can follow it"
+                            None => wrong(say!(
+                                "{word} is no color: a color looks like #b4552d, and bold and italic can follow it",
+                                word
                             )),
                         },
                     }
@@ -403,10 +405,13 @@ impl Theme {
             } else if COLORS.contains(&key) {
                 match hex(&value) {
                     Some(color) => colors.push((key.to_owned(), color)),
-                    None => wrong(format!("{value} is no color: a color looks like #b4552d")),
+                    None => wrong(say!(
+                        "{value} is no color: a color looks like #b4552d",
+                        value
+                    )),
                 }
             } else {
-                wrong(format!("a theme has no {key}"));
+                wrong(say!("a theme has no {key}", key));
             }
         }
         let base = base.map(|(name, text)| Theme::read(&name, &text, depth + 1).0);

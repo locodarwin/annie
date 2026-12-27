@@ -171,7 +171,7 @@ pub fn write(doc: &Doc, theme: &Theme, decode: Decode, link: &dyn Fn(&str) -> St
         nav += if i > 0 { "</ol>\n</li>\n" } else { "</li>\n" };
     }
     nav += "</ol>\n</nav>\n";
-    let nav = framed("Contents", &nav);
+    let nav = framed(crate::lang::say!("Contents"), &nav);
 
     let when = super::when();
     let (one, two) = (crc32(title.as_bytes()), crc32(when.as_bytes()));

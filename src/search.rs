@@ -19,6 +19,7 @@ use crate::field::{Changed, Field};
 use crate::file::{self, Stamp};
 use crate::files;
 use crate::find::{boxed, button, made, places};
+use crate::lang::say;
 use crate::regex::{Regex, filled};
 use crate::settings::Settings;
 use crate::spoken::{Offer, aloud};
@@ -175,8 +176,8 @@ fn replaced(
 
 impl Search {
     pub fn new(folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let field = cx.new(|cx| Field::new("", "Search", 13.5, cx));
-        let with = cx.new(|cx| Field::new("", "Replace with", 13.5, cx));
+        let field = cx.new(|cx| Field::new("", say!("Search"), 13.5, cx));
+        let with = cx.new(|cx| Field::new("", say!("Replace with"), 13.5, cx));
         let changes = cx.subscribe_in(&field, window, |this, _, _: &Changed, _, cx| {
             this.search(true, cx)
         });
@@ -417,8 +418,9 @@ impl Search {
             if edited {
                 let name = group.name.clone();
                 self.search(false, cx);
-                return cx.emit(Event::Tell(format!(
-                    "{name} was edited since. Look through the list again."
+                return cx.emit(Event::Tell(say!(
+                    "{name} was edited since. Look through the list again.",
+                    name
                 )));
             }
         }
@@ -449,7 +451,7 @@ impl Search {
                     // Another program was here since it was searched.
                     let Some((range, new)) = change.filter(|_| file::stamp(&path) == stamp) else {
                         let name = path.file_name().unwrap_or_default().to_string_lossy();
-                        return Err(format!("{name} was changed since"));
+                        return Err(say!("{name} was changed since", name));
                     };
                     text.replace_range(range, &new);
                     versions::save(&path, &text, encoding, keeping)
@@ -463,17 +465,20 @@ impl Search {
         });
         self.searching = Some(cx.spawn(async move |this, cx| {
             let (more, saved, wrong) = work.await;
-            let s = |n: usize| if n == 1 { "" } else { "s" };
             let (count, all) = (count + more, files + saved);
-            let mut said = format!("Replaced {count} in {all} file{}", s(all));
+            let mut said = say!("Replaced {count} in 1 file|Replaced {count} in {n} files", count, n = all);
             match files {
                 0 => {}
-                _ if saved == 0 => said += ", not saved yet",
-                1 => said += ". The one that is open isn't saved yet",
-                n => said += &format!(". The {n} that are open aren't saved yet"),
+                _ if saved == 0 => said += say!(", not saved yet"),
+                n => {
+                    said += &say!(
+                        ". The one that is open isn't saved yet|. The {n} that are open aren't saved yet",
+                        n
+                    )
+                }
             }
             if let Some(wrong) = wrong {
-                said += &format!(". {wrong}, so that was left alone");
+                said += &say!(". {wrong}, so that was left alone", wrong);
             }
             let _ = this.update(cx, |this, cx| {
                 cx.emit(Event::Tell(said));
@@ -517,8 +522,8 @@ impl Search {
         let (g, h) = self.rows[at];
         let group = &self.groups[g];
         match h.map(|h| &group.hits[h]) {
-            Some(hit) => format!("Line {}: {}", hit.line + 1, hit.shown),
-            None => format!("{}, {} found", group.name, group.hits.len()),
+            Some(hit) => say!("Line {line}: {text}", line = hit.line + 1, text = hit.shown),
+            None => say!("{name}, {n} found", name = group.name, n = group.hits.len()),
         }
     }
 
@@ -536,7 +541,7 @@ impl Search {
             div()
                 .id("tick")
                 .role(Role::CheckBox)
-                .aria_label("Replace here")
+                .aria_label(say!("Replace here"))
                 .aria_toggled(Toggled::from(ticked))
                 .flex_none()
                 .size(ui(14.))
@@ -618,13 +623,13 @@ impl Search {
     fn ask_first(&self, files: usize, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.global::<Theme>();
         let (line, accent) = (theme.line, theme.accent);
-        let what = match files {
-            1 => "1 file that isn't open is changed and saved at once.".to_owned(),
-            n => format!("{n} files that aren't open are changed and saved at once."),
-        };
+        let what = say!(
+            "1 file that isn't open is changed and saved at once.|{n} files that aren't open are changed and saved at once.",
+            n = files
+        );
         let kept = match cx.global::<Settings>().keep_versions {
-            true => "What was in them stays in their Versions.",
-            false => "That can't be undone.",
+            true => say!("What was in them stays in their Versions."),
+            false => say!("That can't be undone."),
         };
         let said = format!("{what} {kept}");
         div()
@@ -645,7 +650,7 @@ impl Search {
                     .justify_end()
                     .gap(ui(4.))
                     .child(
-                        button("no", None, "Cancel", false, cx).on_click(cx.listener(
+                        button("no", None, say!("Cancel"), false, cx).on_click(cx.listener(
                             |this, _, _, cx| {
                                 this.sure = None;
                                 cx.notify();
@@ -653,7 +658,7 @@ impl Search {
                         )),
                     )
                     .child(
-                        button("yes", None, "Replace", true, cx)
+                        button("yes", None, say!("Replace"), true, cx)
                             .on_click(cx.listener(|this, _, _, cx| this.replace(cx))),
                     ),
             )
@@ -662,16 +667,16 @@ impl Search {
 
     fn said(&self, cx: &App) -> String {
         let count = self.count();
-        let s = |n: usize| if n == 1 { "" } else { "s" };
         if let Some(wrong) = &self.wrong {
             return wrong.clone();
         }
         if self.field.read(cx).text().is_empty() {
             return match self.open {
-                true => "Looks through the files that are open".into(),
-                false => format!(
-                    "Looks through every file in {}",
-                    self.folder
+                true => say!("Looks through the files that are open").into(),
+                false => say!(
+                    "Looks through every file in {folder}",
+                    folder = self
+                        .folder
                         .file_name()
                         .unwrap_or(self.folder.as_os_str())
                         .to_string_lossy()
@@ -679,12 +684,12 @@ impl Search {
             };
         }
         match count {
-            0 if self.searching.is_some() => "Looking…".into(),
-            0 => "Nothing was found".into(),
-            MOST => format!("The first {MOST}"),
+            0 if self.searching.is_some() => say!("Looking…").into(),
+            0 => say!("Nothing was found").into(),
+            MOST => say!("The first {count}", count = MOST),
             _ => {
                 let files = self.groups.len();
-                format!("{count} in {files} file{}", s(files))
+                say!("{count} in 1 file|{count} in {n} files", count, n = files)
             }
         }
     }
@@ -727,7 +732,7 @@ impl Render for Search {
         div()
             .id("search-panel")
             .role(Role::Search)
-            .aria_label("Search in files")
+            .aria_label(say!("Search in files"))
             .size_full()
             .flex()
             .flex_col()
@@ -758,8 +763,8 @@ impl Render for Search {
                         div()
                             .flex()
                             .gap(ui(2.))
-                            .child(where_from("folder", "Folder", false, cx))
-                            .child(where_from("open", "Open files", true, cx)),
+                            .child(where_from("folder", say!("Folder"), false, cx))
+                            .child(where_from("open", say!("Open files"), true, cx)),
                     )
                     .child(
                         div()
@@ -799,7 +804,7 @@ impl Render for Search {
                                 .pl(ui(20.))
                                 .child(boxed(&self.with, cx))
                                 .child(
-                                    button("replace", None, "Replace", ticked > 0, cx)
+                                    button("replace", None, say!("Replace"), ticked > 0, cx)
                                         .on_click(cx.listener(|this, _, _, cx| this.replace(cx))),
                                 ),
                         )

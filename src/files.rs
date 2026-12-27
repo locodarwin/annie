@@ -16,6 +16,7 @@ use gpui::{
 
 use crate::commands::{Command, Run};
 use crate::field::Field;
+use crate::lang::say;
 use crate::menu::{Items, item};
 use crate::sys;
 use crate::theme::{Theme, ui};
@@ -395,8 +396,8 @@ impl Files {
 
     fn name_new(&mut self, what: What, at: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let (text, hint) = match what {
-            What::File => ("", "New file"),
-            What::Folder => ("", "New folder"),
+            What::File => ("", say!("New file")),
+            What::Folder => ("", say!("New folder")),
             What::Rename => (at.file_name().and_then(|n| n.to_str()).unwrap_or(""), ""),
         };
         if what != What::Rename && at != self.folder && !self.open.contains(&at) {
@@ -433,7 +434,7 @@ impl Files {
             return;
         }
         if name.contains(['/', '\\']) || name == "." || name == ".." {
-            return self.tell(format!("{name} can't be the name of a file"), cx);
+            return self.tell(say!("{name} can't be the name of a file", name), cx);
         }
         if naming.what == What::File && !name.contains('.') {
             name.push_str(".md");
@@ -462,8 +463,8 @@ impl Files {
     fn failed(&self, to: &Path, error: io::Error, cx: &mut Context<Self>) {
         let name = to.file_name().unwrap_or_default().to_string_lossy();
         let why = match error.kind() {
-            io::ErrorKind::AlreadyExists => format!("There is a {name} here already"),
-            _ => format!("{name} can't be made: {error}"),
+            io::ErrorKind::AlreadyExists => say!("There is a {name} here already", name),
+            _ => say!("{name} can't be made: {error}", name, error),
         };
         self.tell(why, cx);
     }
@@ -474,7 +475,7 @@ impl Files {
             return;
         }
         if to.starts_with(from) {
-            return self.tell("A folder can't go into itself", cx);
+            return self.tell(say!("A folder can't go into itself"), cx);
         }
         // Changing only the case of a name finds the file itself.
         let lower = |p: &Path| p.to_string_lossy().to_lowercase();
@@ -533,7 +534,7 @@ impl Files {
         match sys::trash(&path) {
             Ok(()) => {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
-                self.tell(format!("{name} is in the trash"), cx);
+                self.tell(say!("{name} is in the trash", name), cx);
                 self.refresh(cx);
                 let next = at.and_then(|at| self.rows.get(at).or(self.rows.last()));
                 self.chosen = next.map(|row| row.path.clone());
@@ -622,11 +623,11 @@ impl Files {
             let (open, beside) = (path.clone(), path.clone());
             items.extend([
                 act(
-                    "Open",
+                    say!("Open"),
                     Box::new(move |_, _, cx| cx.emit(Event::Open(open.clone()))),
                 ),
                 act(
-                    "Open beside",
+                    say!("Open beside"),
                     Box::new(move |_, _, cx| cx.emit(Event::OpenBeside(beside.clone()))),
                 ),
                 None,
@@ -634,16 +635,16 @@ impl Files {
         }
         let (file, new, put) = (folder.clone(), folder.clone(), folder);
         items.push(act(
-            "New file",
+            say!("New file"),
             Box::new(move |this, w, cx| this.name_new(What::File, file.clone(), w, cx)),
         ));
         items.push(act(
-            "New folder",
+            say!("New folder"),
             Box::new(move |this, w, cx| this.name_new(What::Folder, new.clone(), w, cx)),
         ));
         items.push(None);
         if !root {
-            for (label, cut) in [("Cut", true), ("Copy", false)] {
+            for (label, cut) in [(say!("Cut"), true), (say!("Copy"), false)] {
                 let path = path.clone();
                 items.push(act(
                     label,
@@ -656,13 +657,13 @@ impl Files {
         }
         if self.taken.is_some() {
             items.push(act(
-                "Paste",
+                say!("Paste"),
                 Box::new(move |this, _, cx| this.put(put.clone(), cx)),
             ));
         }
         let whole = path.to_string_lossy().into_owned();
         items.push(act(
-            "Copy path",
+            say!("Copy path"),
             Box::new(move |_, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(whole.clone()))
             }),
@@ -672,11 +673,11 @@ impl Files {
             items.extend([
                 None,
                 act(
-                    "Rename",
+                    say!("Rename"),
                     Box::new(move |this, w, cx| this.name_new(What::Rename, rename.clone(), w, cx)),
                 ),
                 act(
-                    "Move to trash",
+                    say!("Move to trash"),
                     Box::new(move |this, _, cx| this.trash(trash.clone(), cx)),
                 ),
             ]);
@@ -869,8 +870,8 @@ impl Render for Files {
                 .id(id)
                 .role(Role::Button)
                 .aria_label(match what {
-                    What::Folder => "New folder",
-                    _ => "New file",
+                    What::Folder => say!("New folder"),
+                    _ => say!("New file"),
                 })
                 .size(ui(24.))
                 .flex()
@@ -886,7 +887,7 @@ impl Render for Files {
         div()
             .id("files-panel")
             .role(Role::Tree)
-            .aria_label(format!("Files in {name}"))
+            .aria_label(say!("Files in {name}", name))
             .size_full()
             .track_focus(&self.focus)
             .flex()

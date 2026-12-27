@@ -19,10 +19,10 @@ pub fn register() -> Result<Done, String> {
         let given = given.filter(|p| p.is_absolute());
         given.or_else(|| Some(std::env::home_dir()?.join(or)))
     };
-    let homeless = "There is no home folder to put it in";
+    let homeless = say!("There is no home folder to put it in");
     let data = named("XDG_DATA_HOME", ".local/share").ok_or(homeless)?;
     let config = named("XDG_CONFIG_HOME", ".config").ok_or(homeless)?;
-    let failed = |e| format!("annie can't be registered: {e}");
+    let failed = |e| say!("annie can't be registered: {error}", error = e);
     let put = |path: PathBuf, text: &str| {
         let folder = path.parent().map_or(Ok(()), std::fs::create_dir_all);
         folder.map_err(failed)?;
@@ -62,7 +62,7 @@ pub fn register() -> Result<Done, String> {
     // It may be a link to where the user keeps such files.
     put(std::fs::canonicalize(&list).unwrap_or(list), &text)?;
     Ok(Done {
-        said: "Markdown files open with annie now".into(),
+        said: say!("Markdown files open with annie now").into(),
         page: None,
     })
 }
@@ -168,7 +168,7 @@ pub fn register() -> Result<Done, String> {
             0 => Ok(()),
             code => {
                 let error = std::io::Error::from_raw_os_error(code as i32);
-                Err(format!("annie can't be registered: {error}"))
+                Err(say!("annie can't be registered: {error}", error))
             }
         }
     };
@@ -192,17 +192,21 @@ pub fn register() -> Result<Done, String> {
         (code == 0).then(|| String::from_utf16_lossy(&value[..end]))
     };
 
-    let program = std::env::current_exe().map_err(|e| format!("annie can't find itself: {e}"))?;
+    let program = std::env::current_exe().map_err(|e| say!("annie can't find itself: {e}", e))?;
     let program = program.to_string_lossy();
     let open = format!("\"{program}\" \"%1\"");
     let icon = format!("\"{program}\",0");
     const CLASS: &str = r"Software\Classes\annie.md";
     const ABLE: &str = r"Software\annie\Capabilities";
-    set(CLASS, "", "Markdown document")?;
+    set(CLASS, "", say!("Markdown document"))?;
     set(&format!(r"{CLASS}\DefaultIcon"), "", &icon)?;
     set(&format!(r"{CLASS}\shell\open\command"), "", &open)?;
     set(ABLE, "ApplicationName", "annie")?;
-    set(ABLE, "ApplicationDescription", "Read and write markdown")?;
+    set(
+        ABLE,
+        "ApplicationDescription",
+        say!("Read and write markdown"),
+    )?;
     for ending in [".md", ".markdown"] {
         set(&format!(r"{ABLE}\FileAssociations"), ending, "annie.md")?;
         let kind = format!(r"Software\Classes\{ending}");
@@ -220,11 +224,11 @@ pub fn register() -> Result<Done, String> {
     );
     Ok(match chosen {
         Some(other) if other != "annie.md" => Done {
-            said: "Windows lets only you decide this: choose annie for .md there".into(),
+            said: say!("Windows lets only you decide this: choose annie for .md there").into(),
             page: Some("ms-settings:defaultapps?registeredAppUser=annie"),
         },
         _ => Done {
-            said: "Markdown files open with annie now".into(),
+            said: say!("Markdown files open with annie now").into(),
             page: None,
         },
     })
@@ -246,3 +250,4 @@ mod tests {
         assert_eq!(quoted("/a b/50%$"), "\"/a b/50%%\\\\$\"");
     }
 }
+use crate::lang::say;

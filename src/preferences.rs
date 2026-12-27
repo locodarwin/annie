@@ -11,6 +11,7 @@ use crate::commands::{ALL, Command, Info, Run};
 use crate::controls::{button, choices, opener, pressable, stepper, switch, tabbed};
 use crate::export::{MARGINS, SIZES};
 use crate::field::{Changed, Field};
+use crate::lang::{self, say, text, word};
 use crate::settings::{self, Settings};
 use crate::theme::{Theme, Type, ui};
 
@@ -34,11 +35,11 @@ enum Part {
 }
 
 const PARTS: [(Part, &str); 5] = [
-    (Part::Look, "Look"),
-    (Part::Editing, "Editing"),
-    (Part::Window, "Window"),
-    (Part::Export, "Export"),
-    (Part::Keys, "Keys"),
+    (Part::Look, text!("Look")),
+    (Part::Editing, text!("Editing")),
+    (Part::Window, text!("Window")),
+    (Part::Export, text!("Export")),
+    (Part::Keys, text!("Keys")),
 ];
 
 pub struct Preferences {
@@ -63,13 +64,13 @@ impl Focusable for Preferences {
 impl Preferences {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let pictures = cx.global::<Settings>().pictures.clone();
-        let pictures = cx.new(|cx| Field::new(&pictures, "Beside the document", 12.5, cx));
+        let pictures = cx.new(|cx| Field::new(&pictures, say!("Beside the document"), 12.5, cx));
         cx.subscribe(&pictures, |_, field, _: &Changed, cx| {
             let folder = field.read(cx).text().trim().to_owned();
             cx.emit(Event::Set("pictures", folder));
         })
         .detach();
-        let filter = cx.new(|cx| Field::new("", "Find a command or a key", 12.5, cx));
+        let filter = cx.new(|cx| Field::new("", say!("Find a command or a key"), 12.5, cx));
         cx.subscribe(&filter, |this, _, _: &Changed, cx| {
             this.list.scroll_to_item(0, gpui::ScrollStrategy::Top);
             cx.notify();
@@ -190,14 +191,28 @@ impl Preferences {
         match self.part {
             Part::Look => {
                 let system = settings.theme.is_none();
+                let own = settings.language.as_deref().and_then(lang::find);
+                let language = row(
+                    say!("Language"),
+                    "",
+                    self.many(
+                        "language",
+                        say!("Language"),
+                        match own {
+                            Some(at) => lang::ALL[at].name.to_owned(),
+                            None => say!("As the system is").to_owned(),
+                        },
+                        cx,
+                    ),
+                );
                 let mut rows = vec![row(
-                    "Theme",
+                    say!("Theme"),
                     "",
                     self.many(
                         "theme",
-                        "Theme",
+                        say!("Theme"),
                         match system {
-                            true => "As the system is".into(),
+                            true => say!("As the system is").into(),
                             false => theme.name.to_string(),
                         },
                         cx,
@@ -207,27 +222,38 @@ impl Preferences {
                     let light = settings.light_theme.clone();
                     let dark = settings.dark_theme.clone();
                     rows.push(row(
-                        "When the system is light",
+                        say!("When the system is light"),
                         "",
-                        self.many("light-theme", "Theme when the system is light", light, cx),
+                        self.many(
+                            "light-theme",
+                            say!("Theme when the system is light"),
+                            light,
+                            cx,
+                        ),
                     ));
                     rows.push(row(
-                        "When the system is dark",
+                        say!("When the system is dark"),
                         "",
-                        self.many("dark-theme", "Theme when the system is dark", dark, cx),
+                        self.many(
+                            "dark-theme",
+                            say!("Theme when the system is dark"),
+                            dark,
+                            cx,
+                        ),
                     ));
                 }
+                rows.insert(0, language);
                 let (least, most) = settings::INTERFACE;
                 let size = Number::new(settings.interface_size, 10., least, most);
                 rows.push(row(
-                    "Size of menus and panels",
-                    "In percent, with the tabs, the toolbar and this window.",
-                    self.number("interface-size", "Size of menus and panels", size, cx),
+                    say!("Size of menus and panels"),
+                    say!("In percent, with the tabs, the toolbar and this window."),
+                    self.number("interface-size", say!("Size of menus and panels"), size, cx),
                 ));
                 rows.push(row(
-                    "Colors",
-                    "Make the theme your own, with the page beside it.",
-                    self.does("Edit the colors…", Command::EditTheme, cx),
+                    say!("Colors"),
+                    say!("Make the theme your own, with the page beside it."),
+                    self.does(say!("Edit the colors…"), Command::EditTheme, cx),
                 ));
                 let kind: Type = settings.kind.over(&theme.kind);
                 let font = |f: &Option<SharedString>, or: &str| {
@@ -236,17 +262,21 @@ impl Preferences {
                 let text = font(&kind.font, "Inter");
                 let heading = font(&kind.heading_font, &text);
                 let code = font(&kind.code_font, "JetBrains Mono");
-                rows.push(row("Font", "", self.many("font", "Font", text, cx)));
                 rows.push(row(
-                    "Font of headings",
+                    say!("Font"),
                     "",
-                    self.many("heading-font", "Font of headings", heading, cx),
+                    self.many("font", say!("Font"), text, cx),
+                ));
+                rows.push(row(
+                    say!("Font of headings"),
+                    "",
+                    self.many("heading-font", say!("Font of headings"), heading, cx),
                 ));
                 let weights = [
-                    ("normal", "Normal"),
-                    ("medium", "Medium"),
-                    ("semibold", "Semibold"),
-                    ("bold", "Bold"),
+                    ("normal", say!("Normal")),
+                    ("medium", say!("Medium")),
+                    ("semibold", say!("Semibold")),
+                    ("bold", say!("Bold")),
                 ];
                 let weight = match kind.heading_weight {
                     Some(gpui::FontWeight::NORMAL) => "normal",
@@ -255,32 +285,32 @@ impl Preferences {
                     _ => "semibold",
                 };
                 rows.push(row(
-                    "Weight of headings",
+                    say!("Weight of headings"),
                     "",
                     self.one_of("heading-weight", &weights, weight, cx),
                 ));
                 rows.push(row(
-                    "Font of code",
+                    say!("Font of code"),
                     "",
-                    self.many("code-font", "Font of code", code, cx),
+                    self.many("code-font", say!("Font of code"), code, cx),
                 ));
                 let size = Number::new(kind.text_size.unwrap_or(16.5), 0.5, 8., 48.);
                 rows.push(row(
-                    "Text size",
+                    say!("Text size"),
                     "",
-                    self.number("text-size", "Text size", size, cx),
+                    self.number("text-size", say!("Text size"), size, cx),
                 ));
                 let spacing = Number::new(kind.line_spacing.unwrap_or(1.64), 0.05, 1., 3.);
                 rows.push(row(
-                    "Line spacing",
+                    say!("Line spacing"),
                     "",
-                    self.number("line-spacing", "Line spacing", spacing, cx),
+                    self.number("line-spacing", say!("Line spacing"), spacing, cx),
                 ));
                 let length = Number::new(kind.line_length.unwrap_or(88.), 2., 30., 400.);
                 rows.push(row(
-                    "Line length",
-                    "In letters.",
-                    self.number("line-length", "Line length", length, cx),
+                    say!("Line length"),
+                    say!("In letters."),
+                    self.number("line-length", say!("Line length"), length, cx),
                 ));
                 rows
             }
@@ -298,187 +328,196 @@ impl Preferences {
                 vec![
                     turned(
                         "autosave",
-                        "Save by itself",
-                        "When you pause, and when you leave the window.",
+                        say!("Save by itself"),
+                        say!("When you pause, and when you leave the window."),
                         settings.autosave,
                     ),
                     turned(
                         "vim",
-                        "Vim keys",
-                        "Modes, motions, operators, registers and “:” lines.",
+                        say!("Vim keys"),
+                        say!("Modes, motions, operators, registers and “:” lines."),
                         settings.vim,
                     ),
                     turned(
                         "selection-bar",
-                        "Buttons over what is selected",
-                        "For bold, links and the like.",
+                        say!("Buttons over what is selected"),
+                        say!("For bold, links and the like."),
                         settings.selection_bar,
                     ),
                     turned(
                         "close-pairs",
-                        "Close brackets and quotes",
-                        "And put them around what is selected.",
+                        say!("Close brackets and quotes"),
+                        say!("And put them around what is selected."),
                         settings.close_pairs,
                     ),
                     turned(
                         "smart-punctuation",
-                        "Smart punctuation",
-                        "“Curly” quotes, dashes and … as you type.",
+                        say!("Smart punctuation"),
+                        say!("“Curly” quotes, dashes and … as you type."),
                         settings.smart_punctuation,
                     ),
                     turned(
                         "checks",
-                        "Underline problems",
-                        "Broken links, missing pictures and footnotes.",
+                        say!("Underline problems"),
+                        say!("Broken links, missing pictures and footnotes."),
                         settings.checks,
                     ),
                     turned(
                         "keep-versions",
-                        "Keep earlier versions",
-                        "One for each save, on this computer only.",
+                        say!("Keep earlier versions"),
+                        say!("One for each save, on this computer only."),
                         settings.keep_versions,
                     ),
                     turned(
                         "follow-links",
-                        "Links follow what is moved",
-                        "When a file gets another name or place in Files.",
+                        say!("Links follow what is moved"),
+                        say!("When a file gets another name or place in Files."),
                         settings.follow_links,
                     ),
                     turned(
                         "focus-mode",
-                        "Focus on the paragraph",
-                        "The rest of the page stands back.",
+                        say!("Focus on the paragraph"),
+                        say!("The rest of the page stands back."),
                         settings.focus,
                     ),
                     turned(
                         "typewriter",
-                        "Keep the line at one height",
-                        "The page moves under it as you type.",
+                        say!("Keep the line at one height"),
+                        say!("The page moves under it as you type."),
                         settings.typewriter,
                     ),
-                    turned("wrap", "Wrap long lines", "In source.", settings.wrap),
+                    turned(
+                        "wrap",
+                        say!("Wrap long lines"),
+                        say!("In source."),
+                        settings.wrap,
+                    ),
                     turned(
                         "line-numbers",
-                        "Line numbers",
-                        "In source.",
+                        say!("Line numbers"),
+                        say!("In source."),
                         settings.line_numbers,
                     ),
                     row(
-                        "Templates",
-                        "What a new file can begin with.",
-                        self.does("Open the folder", Command::Templates, cx),
+                        say!("Templates"),
+                        say!("What a new file can begin with."),
+                        self.does(say!("Open the folder"), Command::Templates, cx),
                     ),
                     row(
-                        "Tab width",
-                        "In spaces, which the Tab key puts in.",
-                        self.number("tab-width", "Tab width", tab, cx),
+                        say!("Tab width"),
+                        say!("In spaces, which the Tab key puts in."),
+                        self.number("tab-width", say!("Tab width"), tab, cx),
                     ),
                     row(
-                        "Folder for pictures",
-                        "Where those go that you paste or drop, such as “pictures”.",
+                        say!("Folder for pictures"),
+                        say!("Where those go that you paste or drop, such as “pictures”."),
                         pictures.into_any_element(),
                     ),
                 ]
             }
             Part::Window => vec![
                 row(
-                    "Markdown files",
-                    "Open them with annie, from the desktop and other programs.",
-                    self.does("Set up", Command::Register, cx),
+                    say!("Markdown files"),
+                    say!("Open them with annie, from the desktop and other programs."),
+                    self.does(say!("Set up"), Command::Register, cx),
                 ),
                 turned(
                     "updates",
-                    "Look for new versions",
-                    "Once a day, at github.com. annie asks nothing else of the network.",
+                    say!("Look for new versions"),
+                    say!("Once a day, at github.com. annie asks nothing else of the network."),
                     settings.updates,
                 ),
                 turned(
                     "restore",
-                    "Open what was open",
-                    "When annie starts without a file.",
+                    say!("Open what was open"),
+                    say!("When annie starts without a file."),
                     settings.restore,
                 ),
                 turned(
                     "toolbar",
-                    "Toolbar",
-                    "Over the page, with what is done most to text.",
+                    say!("Toolbar"),
+                    say!("Over the page, with what is done most to text."),
                     settings.toolbar,
                 ),
                 turned(
                     "word-count",
-                    "Word count",
-                    "In the corner.",
+                    say!("Word count"),
+                    say!("In the corner."),
                     settings.word_count,
                 ),
                 turned(
                     "status-bar",
-                    "Status bar",
-                    "The cursor's place, line ends, encoding and words.",
+                    say!("Status bar"),
+                    say!("The cursor's place, line ends, encoding and words."),
                     settings.status_bar,
                 ),
                 turned(
                     "map",
-                    "Map of the document",
-                    "Small, along the scroll bar.",
+                    say!("Map of the document"),
+                    say!("Small, along the scroll bar."),
                     settings.map,
                 ),
                 turned(
                     "swap-panels",
-                    "Swap the sides of the panels",
-                    "Files at the right, and Headings at the left.",
+                    say!("Swap the sides of the panels"),
+                    say!("Files at the right, and Headings at the left."),
                     settings.swap_panels,
                 ),
             ],
             Part::Export => {
                 let sheet = &settings.sheet;
-                let sizes: Vec<_> = SIZES.iter().map(|s| (s.0, s.1)).collect();
-                let margins: Vec<_> = MARGINS.iter().map(|m| (m.0, m.1)).collect();
+                let sizes: Vec<_> = SIZES.iter().map(|s| (s.0, word(s.1))).collect();
+                let margins: Vec<_> = MARGINS.iter().map(|m| (m.0, word(m.1))).collect();
                 let theme = |name: &str| match name {
-                    "current" => "As on the screen".to_owned(),
+                    "current" => say!("As on the screen").to_owned(),
                     name => name.to_owned(),
                 };
                 let (pdf, html) = (theme(&sheet.pdf_theme), theme(&sheet.html_theme));
                 vec![
-                    row("Paper", "", self.one_of("paper", &sizes, sheet.paper, cx)),
                     row(
-                        "Margins",
+                        say!("Paper"),
+                        "",
+                        self.one_of("paper", &sizes, sheet.paper, cx),
+                    ),
+                    row(
+                        say!("Margins"),
                         "",
                         self.one_of("margins", &margins, sheet.margins, cx),
                     ),
-                    turned("landscape", "Landscape", "", sheet.landscape),
+                    turned("landscape", say!("Landscape"), "", sheet.landscape),
                     row(
-                        "Theme of PDF files",
-                        "And of what is printed.",
-                        self.many("pdf-theme", "Theme of PDF files", pdf, cx),
+                        say!("Theme of PDF files"),
+                        say!("And of what is printed."),
+                        self.many("pdf-theme", say!("Theme of PDF files"), pdf, cx),
                     ),
                     turned(
                         "page-numbers",
-                        "Page numbers",
-                        "In PDF files.",
+                        say!("Page numbers"),
+                        say!("In PDF files."),
                         sheet.numbers,
                     ),
                     turned(
                         "page-header",
-                        "Title on top",
-                        "Of each page of a PDF file.",
+                        say!("Title on top"),
+                        say!("Of each page of a PDF file."),
                         sheet.header,
                     ),
                     turned(
                         "pdf-contents",
-                        "Contents",
-                        "On a page before a PDF file's others.",
+                        say!("Contents"),
+                        say!("On a page before a PDF file's others."),
                         sheet.contents,
                     ),
                     turned(
                         "pdf-bookmarks",
-                        "Bookmarks",
-                        "The headings, for the reader of a PDF file.",
+                        say!("Bookmarks"),
+                        say!("The headings, for the reader of a PDF file."),
                         sheet.bookmarks,
                     ),
                     row(
-                        "Theme of HTML files",
+                        say!("Theme of HTML files"),
                         "",
-                        self.many("html-theme", "Theme of HTML files", html, cx),
+                        self.many("html-theme", say!("Theme of HTML files"), html, cx),
                     ),
                 ]
             }
@@ -495,7 +534,7 @@ impl Preferences {
         let fits = |info: &&Info| {
             let keys = settings.keys_of(info.command).into_iter();
             let keys: Vec<_> = keys.map(|(_, k)| settings::spelled(&k)).collect();
-            let all = format!("{} {} {}", info.title, info.group, keys.join(" ")).to_lowercase();
+            let all = format!("{} {} {}", info.title(), info.group, keys.join(" ")).to_lowercase();
             typed.split_whitespace().all(|word| all.contains(word))
         };
         ALL.iter().filter(fits).collect()
@@ -536,8 +575,8 @@ impl Preferences {
         let keys: Vec<String> = keys.map(|(_, key)| settings::spelled(&key)).collect();
         let listening = self.listening.as_ref().is_some_and(|l| l.0 == info.command);
         let said = match (listening, keys.is_empty()) {
-            (true, _) => "press the new keys".to_owned(),
-            (_, true) => "no keys".to_owned(),
+            (true, _) => say!("press the new keys").to_owned(),
+            (_, true) => say!("no keys").to_owned(),
             _ => keys.join(", "),
         };
         let this = cx.entity();
@@ -551,7 +590,7 @@ impl Preferences {
             .gap(ui(8.))
             .rounded(ui(7.))
             .hover(move |d| d.bg(hover))
-            .child(div().flex_1().min_w_0().truncate().child(info.title))
+            .child(div().flex_1().min_w_0().truncate().child(info.title()))
             .when(settings.has_own_keys(info.command) && !listening, |d| {
                 let this = cx.entity();
                 let command = info.command;
@@ -561,8 +600,8 @@ impl Preferences {
                     .rounded(ui(5.))
                     .text_color(muted)
                     .hover(move |d| d.bg(hover))
-                    .child("As usual");
-                let label = format!("The usual keys for {}", info.title);
+                    .child(say!("As usual"));
+                let label = say!("The usual keys for {command}", command = info.title());
                 d.child(pressable(it, Role::Button, label, cx, move |_, cx| {
                     cx.stop_propagation();
                     this.update(cx, |_, cx| cx.emit(Event::Keys(command, None)));
@@ -572,7 +611,7 @@ impl Preferences {
                 true => d.child(
                     div()
                         .text_color(accent)
-                        .child("Press the new keys. Esc: leave it, Backspace: none"),
+                        .child(say!("Press the new keys. Esc: leave it, Backspace: none")),
                 ),
                 false => d.children(keys.into_iter().map(|key| {
                     div()
@@ -590,7 +629,7 @@ impl Preferences {
         pressable(
             it,
             Role::Button,
-            format!("{}: {said}", info.title),
+            format!("{}: {said}", info.title()),
             cx,
             move |_, cx| this.update(cx, |this, cx| this.listen(command, cx)),
         )
@@ -629,7 +668,7 @@ impl Preferences {
                     div()
                         .px(ui(12.))
                         .text_color(muted)
-                        .child("There is none like that"),
+                        .child(say!("There is none like that")),
                 ),
                 false => d.child(rows.track_scroll(&self.list).flex_1().min_h_0()),
             })
@@ -682,6 +721,7 @@ impl Render for Preferences {
         let (panel, text) = (theme.panel, theme.text);
         let this = cx.entity();
         let part = |(i, (part, name)): (usize, (Part, &'static str))| {
+            let name = word(name);
             let this = this.clone();
             let now = part == self.part;
             let it = div()
@@ -743,7 +783,7 @@ impl Render for Preferences {
         div()
             .id("preferences")
             .role(Role::Dialog)
-            .aria_label("Settings")
+            .aria_label(say!("Settings"))
             .absolute()
             .top_0()
             .left_0()
@@ -811,20 +851,20 @@ impl Render for Preferences {
                                     .pb(ui(12.))
                                     .text_size(ui(15.))
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                                    .child("Settings"),
+                                    .child(say!("Settings")),
                             )
                             .child(
                                 div()
                                     .id("parts")
                                     .role(Role::TabList)
-                                    .aria_label("Parts")
+                                    .aria_label(say!("Parts"))
                                     .flex()
                                     .flex_col()
                                     .gap(ui(2.))
                                     .children(parts),
                             )
                             .child(div().flex_1())
-                            .child(button("Open the file", false, cx, move |_, cx| {
+                            .child(button(say!("Open the file"), false, cx, move |_, cx| {
                                 file.update(cx, |_, cx| cx.emit(Event::Run(Command::SettingsFile)))
                             })),
                     )
@@ -843,7 +883,7 @@ impl Render for Preferences {
                                     .p(ui(12.))
                                     .border_t_1()
                                     .border_color(line)
-                                    .child(button("Done", true, cx, move |_, cx| {
+                                    .child(button(say!("Done"), true, cx, move |_, cx| {
                                         close.update(cx, |_, cx| cx.emit(Event::Closed))
                                     })),
                             ),

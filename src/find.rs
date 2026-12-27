@@ -11,6 +11,7 @@ use gpui::{
 use crate::commands::{Command, Run};
 use crate::editor::Editor;
 use crate::field::{Changed, Field};
+use crate::lang::say;
 use crate::regex::{Regex, filled};
 use crate::spoken::aloud;
 use crate::theme::{Theme, ui};
@@ -64,8 +65,8 @@ pub fn made(typed: &str, regex: bool) -> Result<Option<Regex>, String> {
 
 impl Bar {
     pub fn new(editor: &Entity<Editor>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let field = cx.new(|cx| Field::new("", "Find", 13.5, cx));
-        let with = cx.new(|cx| Field::new("", "Replace with", 13.5, cx));
+        let field = cx.new(|cx| Field::new("", say!("Find"), 13.5, cx));
+        let with = cx.new(|cx| Field::new("", say!("Replace with"), 13.5, cx));
         let changes = cx.subscribe_in(&field, window, |this, _, _: &Changed, window, cx| {
             this.search(true, window, cx)
         });
@@ -307,9 +308,9 @@ impl Bar {
         };
         let said = match (count, at) {
             (0, _) if self.searching.is_some() => String::new(),
-            (0, _) => "None".into(),
-            (_, Some(at)) => format!("{} of {count_said}", at + 1),
-            _ => format!("{count_said} found"),
+            (0, _) => say!("None").into(),
+            (_, Some(at)) => say!("{at} of {count_said}", at = at + 1, count_said),
+            _ => say!("{count_said} found", count_said),
         };
         (said, false)
     }
@@ -366,12 +367,12 @@ pub fn button(
     let theme = cx.global::<Theme>();
     let (hover, muted, accent, text) = (theme.hover, theme.muted, theme.accent, theme.text);
     let name = match id {
-        "regex" => "Regular expression",
-        "replacing" => "Replace too",
-        "previous" => "Previous match",
-        "next" => "Next match",
-        "close" => "Close",
-        "all" => "Replace all",
+        "regex" => say!("Regular expression"),
+        "replacing" => say!("Replace too"),
+        "previous" => say!("Previous match"),
+        "next" => say!("Next match"),
+        "close" => say!("Close"),
+        "all" => say!("Replace all"),
         _ => word,
     };
     div()
@@ -428,7 +429,7 @@ impl Render for Bar {
         let theme = cx.global::<Theme>();
         let (panel, line, muted, red) = (theme.panel, theme.line, theme.muted, theme.red);
         let heard = match &said[..] {
-            "None" => "Nothing found".into(),
+            said if said == say!("None") => say!("Nothing found").into(),
             _ => said.clone(),
         };
         let count = aloud(div().id("count"), heard)
@@ -471,17 +472,17 @@ impl Render for Bar {
                     .items_center()
                     .gap(ui(4.))
                     .child(boxed(&self.with, cx))
-                    .child(button("one", None, "Replace", false, cx).on_click(
+                    .child(button("one", None, say!("Replace"), false, cx).on_click(
                         cx.listener(|this, _, window, cx| this.replace(false, window, cx)),
                     ))
-                    .child(button("all", None, "All", false, cx).on_click(
+                    .child(button("all", None, say!("All"), false, cx).on_click(
                         cx.listener(|this, _, window, cx| this.replace(true, window, cx)),
                     ))
             });
         div()
             .id("find")
             .role(Role::Search)
-            .aria_label("Find")
+            .aria_label(say!("Find"))
             .occlude()
             .w(ui(400.))
             .min_w_0()

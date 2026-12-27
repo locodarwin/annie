@@ -6,6 +6,7 @@ use gpui::SvgRenderer;
 
 use crate::commands::Command;
 use crate::convert::{self, Around, Decode, Doc, Media, Office, Paper, Setting, Wish};
+use crate::lang::{say, text};
 use crate::pdf::{self, About, Print};
 use crate::theme::{Theme, Type};
 use crate::{file, files, font};
@@ -43,28 +44,34 @@ impl Format {
     pub fn title(self) -> &'static str {
         match self {
             Format::Pdf => "PDF",
-            Format::Docx => "Word",
-            Format::Odt => "OpenDocument",
-            Format::Rtf => "Rich text",
+            Format::Docx => say!("Word"),
+            Format::Odt => say!("OpenDocument"),
+            Format::Rtf => say!("Rich text"),
             Format::Epub => "EPUB",
             Format::Html => "HTML",
-            Format::Plain => "Bare HTML",
-            Format::Png => "Picture",
-            Format::Text => "Plain text",
+            Format::Plain => say!("Bare HTML"),
+            Format::Png => say!("Picture"),
+            Format::Text => say!("Plain text"),
         }
     }
 
     fn said(self) -> &'static str {
         match self {
-            Format::Pdf => "Pages that look the same everywhere, to send or to print.",
-            Format::Docx => "For Word and Google Docs, with real headings, lists and footnotes.",
-            Format::Odt => "For LibreOffice and others that open OpenDocument files.",
-            Format::Rtf => "For any word processor, however old.",
-            Format::Epub => "A book for reading devices, with a part for every large heading.",
-            Format::Html => "One file for a browser, with its pictures, fonts and colors in it.",
-            Format::Plain => "Only the bare tags, to put in a page of your own.",
-            Format::Png => "One tall picture of the page, as a PNG, to show anywhere.",
-            Format::Text => "Only the words.",
+            Format::Pdf => say!("Pages that look the same everywhere, to send or to print."),
+            Format::Docx => {
+                say!("For Word and Google Docs, with real headings, lists and footnotes.")
+            }
+            Format::Odt => say!("For LibreOffice and others that open OpenDocument files."),
+            Format::Rtf => say!("For any word processor, however old."),
+            Format::Epub => {
+                say!("A book for reading devices, with a part for every large heading.")
+            }
+            Format::Html => {
+                say!("One file for a browser, with its pictures, fonts and colors in it.")
+            }
+            Format::Plain => say!("Only the bare tags, to put in a page of your own."),
+            Format::Png => say!("One tall picture of the page, as a PNG, to show anywhere."),
+            Format::Text => say!("Only the words."),
         }
     }
 
@@ -105,16 +112,16 @@ impl Format {
 /// Sizes of paper: the name in the settings, the one that is shown, and points.
 pub const SIZES: &[(&str, &str, f32, f32)] = &[
     ("a4", "A4", 595.28, 841.89),
-    ("letter", "Letter", 612., 792.),
-    ("legal", "Legal", 612., 1008.),
+    ("letter", text!("Letter"), 612., 792.),
+    ("legal", text!("Legal"), 612., 1008.),
     ("a3", "A3", 841.89, 1190.55),
     ("a5", "A5", 419.53, 595.28),
 ];
 
 pub const MARGINS: &[(&str, &str, f32)] = &[
-    ("narrow", "Narrow", 42.),
-    ("normal", "Normal", 68.),
-    ("wide", "Wide", 100.),
+    ("narrow", text!("Narrow"), 42.),
+    ("normal", text!("Standard"), 68.),
+    ("wide", text!("Wide"), 100.),
 ];
 
 /// How exports look, as the settings have it.
@@ -161,12 +168,16 @@ impl Sheet {
     pub fn read(&mut self, key: &str, value: &str) -> Option<Result<(), String>> {
         let named = |names: Vec<&'static str>| {
             let found = names.iter().find(|n| **n == value).copied();
-            found.ok_or_else(|| format!("{key} is one of {}", names.join(", ")))
+            found.ok_or_else(|| say!("{key} is one of {names}", key, names = names.join(", ")))
         };
-        let yes = || value.parse().map_err(|_| format!("{key} is true or false"));
+        let yes = || {
+            value
+                .parse()
+                .map_err(|_| say!("{key} is true or false", key))
+        };
         let theme = || match value == "current" || crate::theme::source(value).is_some() {
             true => Ok(value.to_owned()),
-            false => Err(format!("there is no theme {value}")),
+            false => Err(say!("there is no theme {value}", value)),
         };
         Some(match key {
             "paper" => named(SIZES.iter().map(|s| s.0).collect()).map(|p| self.paper = p),
@@ -380,7 +391,9 @@ impl Job {
             let done = file::read(path).and_then(|(text, _)| {
                 if let Some(folder) = place.parent() {
                     let made = std::fs::create_dir_all(folder);
-                    made.map_err(|e| format!("{} can't be made: {e}", folder.display()))?;
+                    made.map_err(|e| {
+                        say!("{path} can't be made: {e}", path = folder.display(), e)
+                    })?;
                 }
                 file::write(&place, &self.make(&text, Some(path), &all)?)
             });

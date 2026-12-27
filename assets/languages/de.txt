@@ -1,0 +1,1524 @@
+   {part} of {all}
+	   {part} von {all}
+ can't be shown
+	 kann nicht angezeigt werden
++  Add a field
+	+  Feld hinzufügen
+, not saved yet
+	, noch nicht gespeichert
+. The one that is open isn't saved yet|. The {n} that are open aren't saved yet
+	. Die geöffnete ist noch nicht gespeichert|. Die {n} geöffneten sind noch nicht gespeichert
+. {wrong}, so that was left alone
+	. {wrong}, deshalb blieb das unverändert
+1 file that isn't open is changed and saved at once.|{n} files that aren't open are changed and saved at once.
+	1 Datei, die nicht geöffnet ist, wird sofort geändert und gespeichert.|{n} Dateien, die nicht geöffnet sind, werden sofort geändert und gespeichert.
+1 minute|{n} minutes
+	1 Minute|{n} Minuten
+A ) is missing
+	Es fehlt eine )
+A ] is missing
+	Es fehlt eine ]
+A book for reading devices, with a part for every large heading.
+	Ein Buch für Lesegeräte, mit einem Teil je großer Überschrift.
+A folder can't be chosen: {error}
+	Es lässt sich kein Ordner wählen: {error}
+A folder can't go into itself
+	Ein Ordner kann nicht in sich selbst liegen
+A heading in a quote or a list stays where it is
+	Eine Überschrift in einem Zitat oder einer Liste bleibt, wo sie ist
+A level {level} heading right after one of level {before}
+	Eine Überschrift der Ebene {level} direkt nach einer der Ebene {before}
+A place to save can't be chosen: {error}
+	Es lässt sich kein Speicherort wählen: {error}
+A range goes from a letter to a letter
+	Ein Bereich geht von Zeichen zu Zeichen
+A theme is a file in {themes}, named after the theme, such as {name}. It counts as soon as it is saved. This is one, and it can leave out any of these lines:
+	Ein Design ist eine Datei in {themes}, die so heißt wie das Design, etwa {name}. Es gilt, sobald sie gespeichert ist. Dies ist eines, und jede dieser Zeilen kann fehlen:
+Add a column to the left
+	Spalte links einfügen
+Add a column to the right
+	Spalte rechts einfügen
+Add a row above
+	Zeile darüber einfügen
+Add a row below
+	Zeile darunter einfügen
+Added lines
+	Neue Zeilen
+Align the column left
+	Spalte linksbündig
+Align the column right
+	Spalte rechtsbündig
+All
+	Alle
+All as it is now
+	Alles wie jetzt
+All as it was
+	Alles wie früher
+All commands…
+	Alle Befehle…
+All of mine
+	Alles von mir
+All of theirs
+	Alles von dort
+All of them…
+	Alle…
+An empty line
+	Eine leere Zeile
+And of what is printed.
+	Auch für das, was gedruckt wird.
+And put them around what is selected.
+	Und um Ausgewähltes herum setzen.
+April
+	April
+As on the screen
+	Wie auf dem Bildschirm
+As the system is
+	Wie das System
+As the theme has it
+	Wie im Design
+As usual
+	Wie üblich
+Attributes
+	Attribute
+August
+	August
+Autosave is off
+	Automatisches Speichern ist aus
+Autosave is on
+	Automatisches Speichern ist an
+Back
+	Zurück
+Backspace
+	Rücktaste
+Bare HTML
+	Reines HTML
+Before
+	Früher
+Begin it
+	Anlegen
+Begin it? It would be {path}.
+	Anlegen? Sie wäre dann {path}.
+Begin with a template
+	Mit einer Vorlage beginnen
+Beside the document
+	Neben dem Dokument
+Blue
+	Blau
+Bold
+	Fett
+Bold and the like
+	Fett und Ähnliches
+Bookmark this line
+	Lesezeichen für diese Zeile
+Bookmarks
+	Lesezeichen
+Bookmarks…
+	Lesezeichen…
+Both changed this
+	Beide haben das geändert
+Broken links, missing pictures and footnotes.
+	Tote Links, fehlende Bilder und Fußnoten.
+Brought back what wasn't saved: {names}
+	Nicht Gespeichertes ist wieder da: {names}
+Bullet list
+	Aufzählung
+Buttons over what is selected
+	Knöpfe über der Auswahl
+Callout
+	Hinweiskasten
+Cancel
+	Abbrechen
+Caution
+	Vorsicht
+Center the column
+	Spalte zentrieren
+Changes go into {name}.toml.
+	Änderungen kommen in {name}.toml.
+Characters
+	Zeichen
+Checklist
+	Aufgabenliste
+Choose a font
+	Schrift wählen
+Choose a language
+	Sprache wählen
+Choose a theme
+	Design wählen
+Choose a theme…
+	Design wählen…
+Choose the theme for a dark system
+	Design für dunkles System wählen
+Choose the theme for a light system
+	Design für helles System wählen
+Choose the theme for dark…
+	Design für Dunkel wählen…
+Choose the theme for exports
+	Design für Exporte wählen
+Choose the theme for light…
+	Design für Hell wählen…
+Close
+	Schließen
+Close brackets and quotes
+	Klammern und Anführungszeichen schließen
+Close others
+	Andere schließen
+Close window
+	Fenster schließen
+Code
+	Code
+Code block
+	Codeblock
+Colors
+	Farben
+Colors of the theme
+	Farben des Designs
+Column
+	Spalte
+Command
+	Befehl
+Comments
+	Kommentare
+Contents
+	Inhalt
+Copied {url}
+	{url} kopiert
+Copy
+	Kopieren
+Copy as
+	Kopieren als
+Copy as markdown
+	Als Markdown kopieren
+Copy as plain text
+	Als reinen Text kopieren
+Copy its address
+	Adresse kopieren
+Copy path
+	Pfad kopieren
+Copy with formatting
+	Mit Formatierung kopieren
+Ctrl
+	Strg
+Cursor
+	Cursor
+Cut
+	Ausschneiden
+Cyan
+	Cyan
+December
+	Dezember
+Del
+	Entf
+Delete
+	Löschen
+Delete a word
+	Wort löschen
+Delete a word back
+	Wort davor löschen
+Delete back
+	Zeichen davor löschen
+Delete line
+	Zeile löschen
+Diagram
+	Diagramm
+Don't save
+	Nicht speichern
+Done
+	Fertig
+Down
+	Unten
+EPUB…
+	EPUB…
+Earlier versions of the file
+	Frühere Versionen der Datei
+Edit
+	Bearbeiten
+Edit the colors…
+	Farben bearbeiten…
+Edit the theme's colors…
+	Farben des Designs bearbeiten…
+Editing
+	Bearbeiten
+Editing Normal
+	Bearbeiten, Normalmodus
+End
+	Ende
+Enter
+	Eingabe
+Enter follows it    Ctrl+\ opens it in a split    Ctrl+C copies it
+	Eingabe folgt    Strg+\ öffnet daneben    Strg+C kopiert
+Esc
+	Esc
+Every command can be run by its name: {palette} opens a list, and typing a part of the name finds it.
+	Jeder Befehl lässt sich über seinen Namen ausführen: {palette} öffnet eine Liste, und ein Teil des Namens genügt, um ihn zu finden.
+Every document in {folder}
+	Jedes Dokument in {folder}
+Export
+	Exportieren
+Export as EPUB…
+	Als EPUB exportieren…
+Export as HTML without styles…
+	Als HTML ohne Stile exportieren…
+Export as HTML…
+	Als HTML exportieren…
+Export as OpenDocument…
+	Als OpenDocument exportieren…
+Export as PDF…
+	Als PDF exportieren…
+Export as Word…
+	Für Word exportieren…
+Export as a picture…
+	Als Bild exportieren…
+Export as plain text…
+	Als reinen Text exportieren…
+Export as rich text…
+	Als RTF exportieren…
+Export here
+	Hierhin exportieren
+Exported 1 document to {path}|Exported {n} documents to {path}
+	1 Dokument nach {path} exportiert|{n} Dokumente nach {path} exportiert
+Exported to {path}
+	Nach {path} exportiert
+Exported {done} of {n} documents. {first}
+	{done} von {n} Dokumenten exportiert. {first}
+Exporting…
+	Wird exportiert…
+Export…
+	Exportieren…
+February
+	Februar
+File
+	Datei
+Files at the right, and Headings at the left.
+	Dateien rechts, Überschriften links.
+Files can't be chosen: {error}
+	Es lassen sich keine Dateien wählen: {error}
+Files in {name}
+	Dateien in {name}
+Files panel
+	Dateien-Leiste
+Find
+	Suchen
+Find a command or a key
+	Befehl oder Taste suchen
+Find and replace
+	Suchen und ersetzen
+Find the next
+	Weitersuchen
+Find the one before
+	Rückwärts suchen
+Focus on the paragraph
+	Auf den Absatz konzentrieren
+Fold or unfold everything
+	Alles ein- oder ausklappen
+Fold or unfold what is here
+	Diese Stelle ein- oder ausklappen
+Folder
+	Ordner
+Folder for pictures
+	Ordner für Bilder
+Follow a link
+	Einem Link folgen
+Follow the link
+	Dem Link folgen
+Follow the system
+	Dem System folgen
+Font
+	Schrift
+Font of code
+	Schrift für Code
+Font of headings
+	Schrift der Überschriften
+Footnote
+	Fußnote
+For LibreOffice and others that open OpenDocument files.
+	Für LibreOffice und andere, die OpenDocument-Dateien öffnen.
+For Word and Google Docs, with real headings, lists and footnotes.
+	Für Word und Google Docs, mit echten Überschriften, Listen und Fußnoten.
+For any word processor, however old.
+	Für jede Textverarbeitung, so alt sie auch ist.
+For bold, links and the like.
+	Für Fett, Links und Ähnliches.
+Forget the session
+	Sitzung vergessen
+Format
+	Format
+Forward
+	Vor
+Friday
+	Freitag
+Front matter
+	Metadaten (Front Matter)
+Full screen
+	Vollbild
+Full screen, with only the page
+	Vollbild, nur mit der Seite
+Functions
+	Funktionen
+Getting annie {version}…
+	annie {version} wird geholt…
+Given to the printer
+	An den Drucker gegeben
+Go
+	Gehen
+Go between a footnote and its text
+	Zwischen Fußnote und ihrem Text wechseln
+Go to a bookmark
+	Zu einem Lesezeichen gehen
+Go to a heading, or a line by its number
+	Zu einer Überschrift gehen, oder zu einer Zeile per Nummer
+Go to a line or a heading…
+	Zu Zeile oder Überschrift gehen…
+Go to the end
+	Zum Ende
+Go to the end of the line
+	Zum Zeilenende
+Go to the start
+	Zum Anfang
+Go to the start of the line
+	Zum Zeilenanfang
+Green
+	Grün
+HTML…
+	HTML…
+Heading 1
+	Überschrift 1
+Heading 2
+	Überschrift 2
+Heading 3
+	Überschrift 3
+Heading 4
+	Überschrift 4
+Heading 5
+	Überschrift 5
+Heading 6
+	Überschrift 6
+Headings
+	Überschriften
+Headings panel
+	Überschriften-Leiste
+Help
+	Hilfe
+Home
+	Pos1
+How it is shown: {name}
+	Ansicht: {name}
+Import
+	Importieren
+Important
+	Wichtig
+Import…
+	Importieren…
+In PDF files.
+	In PDF-Dateien.
+In letters.
+	In Zeichen.
+In percent, with the tabs, the toolbar and this window.
+	In Prozent, mit Tabs, Werkzeugleiste und diesem Fenster.
+In source.
+	Im Quelltext.
+In spaces, which the Tab key puts in.
+	In Leerzeichen, die auch die Tabtaste einfügt.
+In the corner.
+	In der Ecke.
+Indent
+	Einrücken
+Ins
+	Einfg
+Insert
+	Einfügen
+Insert a callout
+	Hinweiskasten einfügen
+Insert a diagram
+	Diagramm einfügen
+Insert a footnote
+	Fußnote einfügen
+Insert a rule
+	Trennlinie einfügen
+Insert a table
+	Tabelle einfügen
+It has changes that will be lost otherwise.
+	Sonst gehen ihre Änderungen verloren.
+It is said twice how many times
+	Es steht zweimal da, wie oft
+It is the same now as it was then.
+	Jetzt ist es genau wie damals.
+It shows itself, so it stops here
+	Es zeigt sich selbst, deshalb hört es hier auf
+Italic
+	Kursiv
+January
+	Januar
+July
+	Juli
+June
+	Juni
+Keep earlier versions
+	Frühere Versionen behalten
+Keep mine
+	Meine behalten
+Keep one pane
+	Nur einen Bereich behalten
+Keep the cursor's line at one height
+	Cursorzeile auf einer Höhe halten
+Keep the line at one height
+	Zeile auf einer Höhe halten
+Keep what is chosen
+	Auswahl übernehmen
+Keys
+	Tasten
+Keys and commands
+	Tasten und Befehle
+Keys and fields
+	Schlüssel und Felder
+Keywords
+	Schlüsselwörter
+Kind of text: {kind}
+	Art des Textes: {kind}
+Landscape
+	Querformat
+Language
+	Sprache
+Larger
+	Größer
+Larger menus and panels
+	Menüs und Leisten größer
+Left
+	Links
+Legal
+	Legal
+Letter
+	Letter
+Line length
+	Zeilenlänge
+Line numbers
+	Zeilennummern
+Line numbers in source
+	Zeilennummern im Quelltext
+Line spacing
+	Zeilenabstand
+Line {line}
+	Zeile {line}
+Line {line}, column {column}
+	Zeile {line}, Spalte {column}
+Line {line}: {text}
+	Zeile {line}: {text}
+Lines
+	Zeilen
+Link
+	Link
+Links and accents
+	Links und Akzente
+Links follow what is moved
+	Links folgen Verschobenem
+Links here
+	Links hierher
+Links in 1 document follow {name}|Links in {n} documents follow {name}
+	Links in 1 Dokument folgen {name}|Links in {n} Dokumenten folgen {name}
+Links to this file
+	Links zu dieser Datei
+Links…
+	Links…
+Live
+	Direkt
+Live editing
+	Direkt bearbeiten
+Live preview
+	Vorschau daneben
+Look
+	Aussehen
+Look for a new version
+	Nach neuer Version suchen
+Look for new versions
+	Nach neuen Versionen suchen
+Looking for a new version…
+	Suche nach neuer Version…
+Looking for problems is off
+	Die Suche nach Problemen ist aus
+Looking…
+	Suche läuft…
+Looks through every file in {folder}
+	Durchsucht jede Datei in {folder}
+Looks through the files that are open
+	Durchsucht die geöffneten Dateien
+Magenta
+	Magenta
+Make panes even
+	Bereiche angleichen
+Make the theme your own, with the page beside it.
+	Das Design anpassen, mit der Seite daneben.
+Map of the document
+	Übersicht des Dokuments
+March
+	März
+Margins
+	Ränder
+Markdown document
+	Markdown-Dokument
+Markdown files
+	Markdown-Dateien
+Markdown files open with annie now
+	Markdown-Dateien öffnen sich jetzt mit annie
+Math
+	Formel
+Maximize
+	Maximieren
+May
+	Mai
+Medium
+	Mittel
+Menu
+	Menü
+Menus and panels at their usual size
+	Menüs und Leisten in üblicher Größe
+Menus and panels: {to}%
+	Menüs und Leisten: {to}%
+Mine
+	Meine
+Minimize
+	Minimieren
+Modes, motions, operators, registers and “:” lines.
+	Modi, Bewegungen, Operatoren, Register und „:“-Zeilen.
+Monday
+	Montag
+More choices…
+	Weitere Optionen…
+Move a page down
+	Eine Seite nach unten
+Move a page up
+	Eine Seite nach oben
+Move a word left
+	Ein Wort nach links
+Move a word right
+	Ein Wort nach rechts
+Move down
+	Nach unten
+Move half a page down
+	Eine halbe Seite nach unten
+Move half a page up
+	Eine halbe Seite nach oben
+Move left
+	Nach links
+Move right
+	Nach rechts
+Move tab left
+	Tab nach links schieben
+Move tab right
+	Tab nach rechts schieben
+Move the column left
+	Spalte nach links schieben
+Move the column right
+	Spalte nach rechts schieben
+Move the row down
+	Zeile nach unten schieben
+Move the row up
+	Zeile nach oben schieben
+Move to trash
+	In den Papierkorb
+Move up
+	Nach oben
+Name in the settings
+	Name in den Einstellungen
+Narrow
+	Schmal
+New file
+	Neue Datei
+New folder
+	Neuer Ordner
+New from a template…
+	Neu aus Vorlage…
+New line
+	Neue Zeile
+New line in the same paragraph
+	Neue Zeile im selben Absatz
+New versions can't be looked up: the answer was {code}
+	Neue Versionen lassen sich nicht abfragen: Die Antwort war {code}
+New versions can't be looked up: {said}
+	Neue Versionen lassen sich nicht abfragen: {said}
+New window
+	Neues Fenster
+Next heading
+	Nächste Überschrift
+Next match
+	Nächster Treffer
+Next pane
+	Nächster Bereich
+Next picture
+	Nächstes Bild
+Next problem in the document
+	Nächstes Problem im Dokument
+Next tab
+	Nächster Tab
+Next theme
+	Nächstes Design
+Next way of showing the document
+	Nächste Ansicht
+No line is marked. “Bookmark this line” marks one.
+	Keine Zeile ist markiert. „Lesezeichen für diese Zeile“ markiert eine.
+No other file was open lately
+	Zuletzt war keine andere Datei geöffnet
+No problems found
+	Keine Probleme gefunden
+None
+	Keine
+Normal
+	Normal
+Not now
+	Nicht jetzt
+Note
+	Hinweis
+Nothing found
+	Nichts gefunden
+Nothing here
+	Hier ist nichts
+Nothing in {folder} has a #tag yet.
+	In {folder} hat noch nichts ein #tag.
+Nothing in {folder} links to {name}.
+	Nichts in {folder} verweist auf {name}.
+Nothing refers to this footnote
+	Nichts verweist auf diese Fußnote
+Nothing was changed by both, so what each changed is chosen.
+	Nichts wurde von beiden geändert, also ist gewählt, was jede Seite geändert hat.
+Nothing was found
+	Es wurde nichts gefunden
+November
+	November
+Now
+	Jetzt
+Numbered list
+	Nummerierte Liste
+Numbers
+	Zahlen
+October
+	Oktober
+Of
+	Was
+Of each page of a PDF file.
+	Auf jeder Seite einer PDF-Datei.
+Of the groups with a ? only (?: is known
+	Von den Gruppen mit ? ist nur (?: bekannt
+On a page before a PDF file's others.
+	Auf einer Seite vor den anderen der PDF-Datei.
+Once a day, at github.com. annie asks nothing else of the network.
+	Einmal am Tag, bei github.com. Sonst fragt annie das Netz nichts.
+One file for a browser, with its pictures, fonts and colors in it.
+	Eine Datei für den Browser, mit Bildern, Schriften und Farben darin.
+One for each save, on this computer only.
+	Eine je Speichern, nur auf diesem Computer.
+One place differs. Choose what comes back.|{n} places differ. Choose what comes back.
+	Eine Stelle ist anders. Wähle, was zurückkommt.|{n} Stellen sind anders. Wähle, was zurückkommt.
+One place was changed by both. Choose which stays there.|{n} places were changed by both. Choose which stays there.
+	Eine Stelle wurde von beiden geändert. Wähle, was dort bleibt.|{n} Stellen wurden von beiden geändert. Wähle, was dort bleibt.
+One tall picture of the page, as a PNG, to show anywhere.
+	Ein hohes Bild der Seite als PNG, überall vorzeigbar.
+Only the bare tags, to put in a page of your own.
+	Nur die reinen Tags, für eine eigene Seite.
+Only the words.
+	Nur die Wörter.
+Open
+	Öffnen
+Open a file
+	Datei öffnen
+Open a folder to see its tags.
+	Öffne einen Ordner, um seine Tags zu sehen.
+Open a recent file
+	Zuletzt geöffnete Datei öffnen
+Open beside
+	Daneben öffnen
+Open by name…
+	Nach Namen öffnen…
+Open files
+	Offene Dateien
+Open folder…
+	Ordner öffnen…
+Open it to read on
+	Zum Weiterlesen öffnen
+Open markdown files with annie
+	Markdown-Dateien mit annie öffnen
+Open recent
+	Zuletzt geöffnet
+Open recent…
+	Zuletzt geöffnet…
+Open the file
+	Datei öffnen
+Open the folder
+	Ordner öffnen
+Open the templates
+	Vorlagen öffnen
+Open them with annie, from the desktop and other programs.
+	Vom Desktop und aus anderen Programmen mit annie öffnen.
+Open what was open
+	Öffnen, was offen war
+OpenDocument
+	OpenDocument
+OpenDocument…
+	OpenDocument…
+Open…
+	Öffnen…
+Orange
+	Orange
+Outdent
+	Ausrücken
+Over the page, with what is done most to text.
+	Über der Seite, mit dem, was am häufigsten gebraucht wird.
+PDF…
+	PDF…
+Page
+	Seite
+Page numbers
+	Seitenzahlen
+Pages
+	Seiten
+Pages that look the same everywhere, to send or to print.
+	Seiten, die überall gleich aussehen, zum Verschicken oder Drucken.
+Palette
+	Palette
+Panels and code
+	Leisten und Code
+Paper
+	Papier
+Paragraph
+	Absatz
+Paragraphs
+	Absätze
+Parts
+	Bereiche
+Paste
+	Einfügen
+Paste as plain text
+	Als reinen Text einfügen
+PgDn
+	Bild↓
+PgUp
+	Bild↑
+Picture
+	Bild
+Picture from a file…
+	Bild aus einer Datei…
+Picture: {name}
+	Bild: {name}
+Picture: {words}
+	Bild: {words}
+Pictures can't be chosen: {error}
+	Es lassen sich keine Bilder wählen: {error}
+Picture…
+	Bild…
+Pin tab
+	Tab anheften
+Plain paragraph
+	Einfacher Absatz
+Plain text
+	Reiner Text
+Plain text…
+	Reiner Text…
+Present as slides
+	Als Folien vorführen
+Press the new keys. Esc: leave it, Backspace: none
+	Neue Tasten drücken. Esc: so lassen, Rücktaste: keine
+Preview
+	Vorschau
+Previous heading
+	Vorige Überschrift
+Previous match
+	Voriger Treffer
+Previous pane
+	Voriger Bereich
+Previous tab
+	Voriger Tab
+Previous theme
+	Voriges Design
+Print…
+	Drucken…
+Problem before
+	Voriges Problem
+Quiet text
+	Zurückhaltender Text
+Quit
+	Beenden
+Quote
+	Zitat
+Read and write markdown
+	Markdown lesen und schreiben
+Reading
+	Lesen
+Reading time
+	Lesezeit
+Red
+	Rot
+Redo
+	Wiederholen
+Regular expression
+	Regulärer Ausdruck
+Remove the column
+	Spalte entfernen
+Remove the row
+	Zeile entfernen
+Removed lines
+	Entfernte Zeilen
+Rename
+	Umbenennen
+Reopen closed file
+	Geschlossene Datei wieder öffnen
+Replace
+	Ersetzen
+Replace all
+	Alle ersetzen
+Replace here
+	Hier ersetzen
+Replace in the open files
+	In den offenen Dateien ersetzen
+Replace too
+	Auch ersetzen
+Replace with
+	Ersetzen durch
+Replaced {count} in 1 file|Replaced {count} in {n} files
+	{count} in 1 Datei ersetzt|{count} in {n} Dateien ersetzt
+Reset
+	Zurücksetzen
+Restore
+	Wiederherstellen
+Rich text
+	RTF
+Rich text…
+	RTF…
+Right
+	Rechts
+Row
+	Zeile
+Rule
+	Trennlinie
+Run a command
+	Befehl ausführen
+Run a command…
+	Befehl ausführen…
+Saturday
+	Samstag
+Save
+	Speichern
+Save all
+	Alle speichern
+Save as UTF-8 from now on
+	Von jetzt an als UTF-8 speichern
+Save as a picture…
+	Als Bild speichern…
+Save as a template
+	Als Vorlage speichern
+Save as…
+	Speichern unter…
+Save by itself
+	Automatisch speichern
+Save this document first: its pictures are kept beside it
+	Speichere dieses Dokument zuerst: Seine Bilder liegen daneben
+Save {name}?
+	{name} speichern?
+Save {n} file?|Save {n} files?
+	{n} Datei speichern?|{n} Dateien speichern?
+Scroll down
+	Nach unten blättern
+Scroll up
+	Nach oben blättern
+Search
+	Suchen
+Search every file in the folder
+	Alle Dateien im Ordner durchsuchen
+Search in files
+	In Dateien suchen
+Search the folder
+	Ordner durchsuchen
+Select a page down
+	Eine Seite nach unten auswählen
+Select a page up
+	Eine Seite nach oben auswählen
+Select a word left
+	Ein Wort nach links auswählen
+Select a word right
+	Ein Wort nach rechts auswählen
+Select all
+	Alles auswählen
+Select down
+	Nach unten auswählen
+Select left
+	Nach links auswählen
+Select line
+	Zeile auswählen
+Select right
+	Nach rechts auswählen
+Select to the end
+	Bis zum Ende auswählen
+Select to the end of the line
+	Bis zum Zeilenende auswählen
+Select to the start
+	Bis zum Anfang auswählen
+Select to the start of the line
+	Bis zum Zeilenanfang auswählen
+Select up
+	Nach oben auswählen
+Selected
+	Ausgewählt
+Selected text
+	Ausgewählter Text
+Semibold
+	Halbfett
+September
+	September
+Set up
+	Einrichten
+Settings
+	Einstellungen
+Settings as a file
+	Einstellungen als Datei
+Shift
+	Umschalt
+Show what changed
+	Änderungen zeigen
+Size of menus and panels
+	Größe der Menüs und Leisten
+Slide {at} of {count}. {said}
+	Folie {at} von {count}. {said}
+Small, along the scroll bar.
+	Klein, neben dem Rollbalken.
+Smaller
+	Kleiner
+Smaller menus and panels
+	Menüs und Leisten kleiner
+Smart punctuation
+	Typografische Zeichen
+Source
+	Quelltext
+Space
+	Leertaste
+Split down
+	Nach unten teilen
+Split right
+	Nach rechts teilen
+Standard
+	Standard
+Statistics
+	Statistik
+Status bar
+	Statusleiste
+Strikethrough
+	Durchgestrichen
+Suggestions
+	Vorschläge
+Sunday
+	Sonntag
+Super
+	Super
+Swap the sides of the panels
+	Seiten der Leisten tauschen
+Tab width
+	Tabbreite
+Table
+	Tabelle
+Table of contents
+	Inhaltsverzeichnis
+Tabs
+	Tabs
+Tags
+	Tags
+Tags in the folder
+	Tags im Ordner
+Take theirs
+	Andere übernehmen
+Template
+	Vorlage
+Templates
+	Vorlagen
+Text
+	Text
+Text in quotes
+	Text in Anführungszeichen
+Text size
+	Textgröße
+That can't be kept here: {e}
+	Das kann hier nicht abgelegt werden: {e}
+That can't be undone.
+	Das lässt sich nicht rückgängig machen.
+That version can't be read any more
+	Diese Version ist nicht mehr lesbar
+The color it had
+	Die Farbe von vorher
+The cursor's place, line ends, encoding and words.
+	Cursorposition, Zeilenenden, Kodierung und Wörter.
+The document
+	Das Dokument
+The first change makes a theme of your own, {name}.
+	Mit der ersten Änderung entsteht ein eigenes Design, {name}.
+The first {count}
+	Die ersten {count}
+The folder for templates can't be made: {e}
+	Der Ordner für Vorlagen kann nicht angelegt werden: {e}
+The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
+	Schriften, Textgröße und Zeilenlänge können auch in den Einstellungen stehen und gehen dann denen des Designs vor.
+The headings, for the reader of a PDF file.
+	Die Überschriften, für das Leseprogramm der PDF-Datei.
+The keys can be changed, along with everything else, in the settings: {open} opens them. They are in {settings}, and count as soon as the file is saved.
+	Die Tasten lassen sich wie alles andere in den Einstellungen ändern: {open} öffnet sie. Sie liegen in {settings} und gelten, sobald die Datei gespeichert ist.
+The new version can't be put in place: {e}
+	Die neue Version kann nicht eingesetzt werden: {e}
+The page
+	die Seite
+The page moves under it as you type.
+	Die Seite bewegt sich beim Tippen darunter.
+The pages can't be given to the printer: {e}
+	Die Seiten können nicht an den Drucker gegeben werden: {e}
+The print window can't be opened (error {error})
+	Das Druckfenster kann nicht geöffnet werden (Fehler {error})
+The print window can't be opened: {e}
+	Das Druckfenster kann nicht geöffnet werden: {e}
+The printer doesn't answer
+	Der Drucker antwortet nicht
+The printer stopped
+	Der Drucker hat angehalten
+The release doesn't say what its file has to be like
+	Die Veröffentlichung sagt nicht, wie ihre Datei aussehen muss
+The rest of the page stands back.
+	Der Rest der Seite tritt zurück.
+The selection
+	Die Auswahl
+The settings can't be saved: {e}
+	Die Einstellungen können nicht gespeichert werden: {e}
+The theme can't be saved: {e}
+	Das Design kann nicht gespeichert werden: {e}
+The usual keys for {command}
+	Die üblichen Tasten für {command}
+The words are the same. Only how lines end differs.
+	Die Wörter sind gleich. Nur die Zeilenenden sind anders.
+Theirs
+	Andere
+Theirs, on the disk
+	Andere, auf der Festplatte
+Theme
+	Design
+Theme of HTML files
+	Design von HTML-Dateien
+Theme of PDF files
+	Design von PDF-Dateien
+Theme when the system is dark
+	Design bei dunklem System
+Theme when the system is light
+	Design bei hellem System
+Theme: {name}
+	Design: {name}
+Theme…
+	Design…
+There are no documents in the folder
+	Im Ordner sind keine Dokumente
+There are no pictures here
+	Hier sind keine Bilder
+There are no releases of annie to be seen yet
+	Es gibt noch keine Veröffentlichungen von annie
+There are no such links here
+	Solche Links gibt es hier nicht
+There are none yet
+	Es gibt noch keine
+There are none yet. annie keeps one each time you save.
+	Es gibt noch keine. annie behält eine bei jedem Speichern.
+There are too many groups in groups
+	Zu viele Gruppen ineinander
+There is a ) too many
+	Eine ) ist zu viel
+There is a {name} here already
+	Hier gibt es schon {name}
+There is no \{c}
+	\{c} gibt es nicht
+There is no file {file} beside this one
+	Neben dieser Datei gibt es keine Datei {file}
+There is no file {file} to show here
+	Es gibt keine Datei {file}, die hier gezeigt werden kann
+There is no file {name}
+	Es gibt keine Datei {name}
+There is no folder for templates
+	Es gibt keinen Ordner für Vorlagen
+There is no folder for the settings
+	Es gibt keinen Ordner für die Einstellungen
+There is no folder for themes
+	Es gibt keinen Ordner für Designs
+There is no font {font} on this computer
+	Die Schrift {font} gibt es auf diesem Computer nicht
+There is no heading {heading} here
+	Die Überschrift {heading} gibt es hier nicht
+There is no heading {heading} in it
+	Die Überschrift {heading} gibt es darin nicht
+There is no heading {heading} in {name}
+	Die Überschrift {heading} gibt es in {name} nicht
+There is no home folder to put it in
+	Es gibt keinen Benutzerordner dafür
+There is no printer on this computer
+	Auf diesem Computer gibt es keinen Drucker
+There is no such command
+	Diesen Befehl gibt es nicht
+There is no such file here
+	Diese Datei gibt es hier nicht
+There is no such font
+	Diese Schrift gibt es nicht
+There is no such heading
+	Diese Überschrift gibt es nicht
+There is no such language
+	Diese Sprache gibt es nicht
+There is no such template
+	Diese Vorlage gibt es nicht
+There is no such theme
+	Dieses Design gibt es nicht
+There is no {find} here
+	{find} gibt es hier nicht
+There is no {name} yet
+	{name} gibt es noch nicht
+There is no {what} here
+	{what} gibt es hier nicht
+There is none like that
+	So etwas gibt es nicht
+There is nothing after the \
+	Nach dem \ steht nichts
+There is nothing before the {c}
+	Vor dem {c} steht nichts
+There is nothing in {name} that annie can import
+	In {name} ist nichts, was annie importieren kann
+There is nothing to show yet
+	Es gibt noch nichts zu zeigen
+They aren't kept: that is turned off in Settings.
+	Sie werden nicht behalten: Das ist in den Einstellungen ausgeschaltet.
+They changed this
+	Dort wurde das geändert
+This annie isn't one that can replace itself
+	Dieses annie kann sich nicht selbst ersetzen
+This document isn't a file yet.
+	Dieses Dokument ist noch keine Datei.
+This file is UTF-8 already
+	Diese Datei ist schon UTF-8
+This file was {encoding}. Saving it writes UTF-8
+	Diese Datei war {encoding}. Beim Speichern wird sie UTF-8
+This is too much to look for at once
+	Das ist zu viel für eine Suche
+This needs curl, which isn't installed
+	Dafür wird curl gebraucht, das nicht installiert ist
+Thursday
+	Donnerstag
+Tick a checkbox
+	Kästchen abhaken
+Tidy the table's source
+	Quelltext der Tabelle aufräumen
+Tip
+	Tipp
+Title on top
+	Titel oben
+Today, {time}
+	Heute, {time}
+Too many are in each other, so it stops here
+	Zu viele stecken ineinander, deshalb hört es hier auf
+Toolbar
+	Werkzeugleiste
+Tuesday
+	Dienstag
+Types
+	Typen
+Under the pointer
+	Unter dem Mauszeiger
+Underline broken links and other problems
+	Tote Links und andere Probleme unterstreichen
+Underline problems
+	Probleme unterstreichen
+Undo
+	Rückgängig
+Unpin
+	Lösen
+Unpin tab
+	Tab lösen
+Untitled
+	Unbenannt
+Untitled {number}
+	Unbenannt {number}
+Up
+	Oben
+Update
+	Aktualisieren
+Usual size
+	Übliche Größe
+Versions
+	Versionen
+View
+	Ansicht
+Vim keys
+	Vim-Tasten
+Visual
+	Visuell
+Visual line
+	Visuell, Zeilen
+Warning
+	Warnung
+Wednesday
+	Mittwoch
+Weight of headings
+	Stärke der Überschriften
+What a new file can begin with.
+	Womit eine neue Datei beginnen kann.
+What came isn't what the release has. Nothing was changed
+	Was ankam, ist nicht das, was die Veröffentlichung hat. Nichts wurde geändert
+What changed
+	Was sich geändert hat
+What changed in {name}
+	Was sich in {name} geändert hat
+What is new
+	Was ist neu
+What was in them stays in their Versions.
+	Was darin stand, bleibt in ihren Versionen.
+When a file gets another name or place in Files.
+	Wenn eine Datei unter Dateien einen anderen Namen oder Ort bekommt.
+When annie starts without a file.
+	Wenn annie ohne Datei startet.
+When the system is dark
+	Wenn das System dunkel ist
+When the system is light
+	Wenn das System hell ist
+When you pause, and when you leave the window.
+	Bei Pausen und beim Verlassen des Fensters.
+Where those go that you paste or drop, such as “pictures”.
+	Wohin eingefügte und abgelegte Bilder kommen, etwa „pictures“.
+Wide
+	Breit
+Window
+	Fenster
+Windows lets only you decide this: choose annie for .md there
+	Das lässt Windows nur dich entscheiden: Wähle dort annie für .md
+Without spaces
+	Ohne Leerzeichen
+Word
+	Word
+Word count
+	Wortzahl
+Words
+	Wörter
+Word…
+	Word…
+Wrap long lines
+	Lange Zeilen umbrechen
+Yellow
+	Gelb
+Yesterday, {time}
+	Gestern, {time}
+You changed this
+	Du hast das geändert
+Your own theme
+	Dein eigenes Design
+\b means nothing between [ and ]
+	\b bedeutet zwischen [ und ] nichts
+\{c}{code} is no letter
+	\{c}{code} ist kein Zeichen
+a line across
+	eine Linie quer
+a theme has no {key}
+	ein Design hat kein {key}
+annie can't be registered: {error}
+	annie kann nicht eingetragen werden: {error}
+annie can't find itself: {e}
+	annie findet sich selbst nicht: {e}
+annie can't import files like {name}
+	annie kann Dateien wie {name} nicht importieren
+annie doesn't know :{name}
+	annie kennt :{name} nicht
+annie doesn't speak {value}
+	annie spricht kein {value}
+annie starts empty the next time
+	annie startet beim nächsten Mal leer
+annie {own} is the newest there is
+	annie {own} ist die neueste Version
+annie {version} is out.
+	annie {version} ist da.
+annie {version} runs from the next start on
+	annie {version} läuft ab dem nächsten Start
+as plain text
+	als reiner Text
+callout
+	Hinweiskasten
+curl can't be started: {error}
+	curl kann nicht gestartet werden: {error}
+formula
+	Formel
+it has letters that its old encoding doesn't
+	darin sind Zeichen, die die alte Kodierung nicht hat
+it is a folder
+	es ist ein Ordner
+it is read-only
+	sie ist schreibgeschützt
+it was cancelled
+	es wurde abgebrochen
+line {line}
+	Zeile {line}
+no keys
+	keine Tasten
+none
+	keine
+press the new keys
+	neue Tasten drücken
+settings.toml, line {line}: {what}
+	settings.toml, Zeile {line}: {what}
+tasks to do
+	zu erledigende Aufgaben
+the ] is missing
+	die ] fehlt
+the disk is full
+	die Festplatte ist voll
+the folder
+	dem Ordner
+the session bus doesn't let annie in
+	der Sitzungsbus lässt annie nicht hinein
+the session bus says something odd
+	der Sitzungsbus sagt etwas Seltsames
+the value of {key} has no closing quote
+	dem Wert von {key} fehlt das schließende Anführungszeichen
+there is no [{name}]: only [keys], [keys.reading] and [keys.editing]
+	[{name}] gibt es nicht: nur [keys], [keys.reading] und [keys.editing]
+there is no command {name}
+	den Befehl {name} gibt es nicht
+there is no session bus
+	es gibt keinen Sitzungsbus
+there is no setting {key}
+	die Einstellung {key} gibt es nicht
+there is no such file or folder
+	diese Datei oder diesen Ordner gibt es nicht
+there is no theme {value}
+	das Design {value} gibt es nicht
+there is no theme {value} to be based on
+	das Design {value}, auf dem es beruhen soll, gibt es nicht
+this desktop has none. Export a PDF and print that
+	dieser Desktop hat keines. Exportiere ein PDF und drucke das
+this isn't a name, = and a value
+	das ist nicht Name, = und Wert
+under a minute
+	unter einer Minute
+with its formatting
+	mit Formatierung
+you aren't allowed to
+	du darfst das nicht
+{at} of {count_said}
+	{at} von {count_said}
+{count_said} found
+	{count_said} gefunden
+{count} in 1 file|{count} in {n} files
+	{count} in 1 Datei|{count} in {n} Dateien
+{count} replaced
+	{count} ersetzt
+{day} {month} {year}
+	{day}. {month} {year}
+{day} {month} {year}, {time}
+	{day}. {month} {year}, {time}
+{day} {month}, {time}
+	{day}. {month}, {time}
+{file}, line {line}: {text}
+	{file}, Zeile {line}: {text}
+{first} (and {n} more)
+	{first} (und {n} weitere)
+{from} is now {to} beside it
+	{from} ist jetzt {to} daneben
+{from}-{to} goes backwards
+	{from}-{to} läuft rückwärts
+{hours} h {minutes} min
+	{hours} Std. {minutes} Min.
+{key} brings the rest of annie back
+	{key} bringt den Rest von annie zurück
+{key} in Vim's normal mode
+	{key} im Normalmodus von Vim
+{key} is a number from {from} to {to}
+	{key} ist eine Zahl von {from} bis {to}
+{key} is a number from {least} to {most}
+	{key} ist eine Zahl von {least} bis {most}
+{key} is normal, medium, semibold or bold
+	{key} ist normal, medium, semibold oder bold
+{key} is one of {names}
+	{key} ist eines von {names}
+{key} is true or false
+	{key} ist true oder false
+{key} was for “{other}” until now
+	{key} war bis jetzt für „{other}“
+{key} while editing
+	{key} beim Bearbeiten
+{key} while reading
+	{key} beim Lesen
+{label}: {said}, now {shown}
+	{label}: {said}, jetzt {shown}
+{names} have changes that will be lost otherwise.
+	Sonst gehen Änderungen verloren in: {names}.
+{name} can't be made: {error}
+	{name} kann nicht angelegt werden: {error}
+{name} can't be read: {e}
+	{name} kann nicht gelesen werden: {e}
+{name} can't be read: {why}
+	{name} kann nicht gelesen werden: {why}
+{name} can't be the name of a file
+	{name} geht nicht als Dateiname
+{name} is a template now
+	{name} ist jetzt eine Vorlage
+{name} is damaged, or not what its ending says
+	{name} ist beschädigt oder nicht das, was die Endung sagt
+{name} is gone from its folder. Saving puts it back
+	{name} ist aus dem Ordner verschwunden. Speichern legt sie wieder an
+{name} is in the trash
+	{name} ist im Papierkorb
+{name} is open already. Close it to write over it
+	{name} ist schon offen. Schließe sie, um sie zu überschreiben
+{name} is saved as UTF-8 now: {why}
+	{name} ist jetzt als UTF-8 gespeichert: {why}
+{name} isn't text, so annie would damage it
+	{name} ist kein Text, annie würde sie beschädigen
+{name} was changed by another program
+	{name} wurde von einem anderen Programm geändert
+{name} was changed by another program too: choose which to keep first
+	{name} wurde auch von einem anderen Programm geändert: Wähle zuerst, was bleibt
+{name} was changed by another program, and here too.
+	{name} wurde von einem anderen Programm geändert, und hier auch.
+{name} was changed since
+	{name} wurde seitdem geändert
+{name} was edited since. Look through the list again.
+	{name} wurde seitdem bearbeitet. Sieh die Liste noch einmal durch.
+{name}, line {line}
+	{name}, Zeile {line}
+{name}, not saved
+	{name}, nicht gespeichert
+{name}, now and before
+	{name}, jetzt und früher
+{name}, pinned
+	{name}, angeheftet
+{name}, {n} found
+	{name}, {n} gefunden
+{name}.toml, line {line}: {what}
+	{name}.toml, Zeile {line}: {what}
+{name}: {part} of {all}
+	{name}: {part} von {all}
+{n} word|{n} words
+	{n} Wort|{n} Wörter
+{part} of {all}
+	{part} von {all}
+{path} can't be made: {e}
+	{path} kann nicht angelegt werden: {e}
+{path} can't be saved: {why}
+	{path} kann nicht gespeichert werden: {why}
+{path} can't be written: {why}
+	{path} kann nicht geschrieben werden: {why}
+{path} can't go to the trash: {e}
+	{path} kann nicht in den Papierkorb: {e}
+{path} is in a folder that isn't there
+	{path} liegt in einem Ordner, den es nicht gibt
+{press} by itself has to type: a key like this goes under [keys.reading]
+	{press} allein muss tippen: Eine solche Taste gehört unter [keys.reading]
+{press} is no key
+	{press} ist keine Taste
+{sign}  Front matter
+	{sign}  Metadaten
+{value} is no color: a color looks like #b4552d
+	{value} ist keine Farbe: Eine Farbe sieht aus wie #b4552d
+{what} is copied as markdown
+	Kopiert als Markdown: {what}
+{what} is copied {how}
+	Kopiert {how}: {what}
+{when}, {more} more, {less} less
+	{when}, {more} mehr, {less} weniger
+{whose}: nothing
+	{whose}: nichts
+{wide} px
+	{wide} px
+{word} is no color: a color looks like #b4552d, and bold and italic can follow it
+	{word} ist keine Farbe: Eine Farbe sieht aus wie #b4552d, und bold und italic können folgen
+{{ahead}} is no number of times
+	{{ahead}} ist keine Anzahl
+“Curly” quotes, dashes and … as you type.
+	„Typografische“ Anführungszeichen, Striche und … beim Tippen.

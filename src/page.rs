@@ -29,6 +29,7 @@ use crate::code::Tones;
 use crate::colors;
 use crate::embed::{Embed, Found};
 use crate::file::Stamp;
+use crate::lang::{say, text, word};
 use crate::md::{
     Align, Block, Flow, Inline, Kind, Line, Markdown, Notes, Span as Mark, cells, inlines,
 };
@@ -586,6 +587,16 @@ fn heading(level: u8) -> (f32, f32) {
 
 /// The name of a callout as its title.
 pub fn named(name: &str) -> String {
+    let own = [
+        text!("Note"),
+        text!("Tip"),
+        text!("Important"),
+        text!("Warning"),
+        text!("Caution"),
+    ];
+    if let Some(own) = own.into_iter().find(|own| own.eq_ignore_ascii_case(name)) {
+        return word(own).to_owned();
+    }
     let mut name = name.to_lowercase();
     if let Some(first) = name.get_mut(..1) {
         first.make_ascii_uppercase();
@@ -1345,7 +1356,7 @@ impl Layout<'_> {
                 } else {
                     let sign = if open { "▾" } else { "▸" };
                     self.label(
-                        &format!("{sign}  Front matter"),
+                        &say!("{sign}  Front matter", sign),
                         &look,
                         px(22.),
                         x,
@@ -1910,7 +1921,7 @@ impl Layout<'_> {
                 let words = self.tag_words(node).unwrap_or_default();
                 inner.color = theme.muted;
                 inner.back = Some(theme.text.opacity(0.06));
-                return self.instead(format!("Picture: {words}"), &node.src, &inner, out);
+                return self.instead(say!("Picture: {words}", words), &node.src, &inner, out);
             }
             Mark::Html => {
                 inner.font = theme::mono();
@@ -1938,7 +1949,7 @@ impl Layout<'_> {
                         "" => &target.url,
                         name => name,
                     };
-                    return self.instead(format!("Picture: {name}"), &node.src, &inner, out);
+                    return self.instead(say!("Picture: {name}", name), &node.src, &inner, out);
                 }
             }
             Mark::Note(label) => {

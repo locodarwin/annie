@@ -126,7 +126,9 @@ impl Writer<'_> {
             },
             Block::Callout(callout, title, inside) => {
                 let name = callout.name();
-                let title = match super::words(title).trim().eq_ignore_ascii_case(name) {
+                let said = super::words(title).trim().to_lowercase();
+                let own = crate::page::named(name).to_lowercase();
+                let title = match said == name || said == own {
                     true => String::new(),
                     false => format!(" {}", self.line(title, Place::Heading).trim()),
                 };

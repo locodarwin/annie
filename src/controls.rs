@@ -11,6 +11,7 @@ use gpui::{
 };
 
 use crate::commands::{Command, Run};
+use crate::lang::say;
 use crate::theme::{Theme, ui};
 
 /// Makes something that can be pressed, and reached with Tab.
@@ -218,7 +219,7 @@ pub fn stepper(
             .text_color(text.opacity(0.7))
             .hover(move |d| d.bg(hover).text_color(text))
             .child(sign);
-        let said = format!("{label}: {said}, now {shown}");
+        let said = say!("{label}: {said}, now {shown}", label, said, shown);
         pressable(it, Role::Button, said, cx, move |w, cx| step(by, w, cx))
     };
     let (less, more) = (side("−", -1., "less"), side("+", 1., "more"));

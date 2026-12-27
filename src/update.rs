@@ -8,6 +8,7 @@ use std::time::{Duration, SystemTime};
 
 use gpui::{App, Global};
 
+use crate::lang::say;
 use crate::state;
 
 const PLACE: &str = "https://github.com/locodarwin/annie/releases";
@@ -64,15 +65,15 @@ fn curl(arguments: &[&str]) -> Result<String, String> {
         command.creation_flags(NO_WINDOW);
     }
     let out = command.output().map_err(|error| match error.kind() {
-        std::io::ErrorKind::NotFound => "This needs curl, which isn't installed".to_owned(),
-        _ => format!("curl can't be started: {error}"),
+        std::io::ErrorKind::NotFound => say!("This needs curl, which isn't installed").to_owned(),
+        _ => say!("curl can't be started: {error}", error),
     })?;
     match out.status.success() {
         true => Ok(String::from_utf8_lossy(&out.stdout).into_owned()),
         false => {
             let said = String::from_utf8_lossy(&out.stderr);
             let said = said.lines().next().unwrap_or("");
-            Err(format!("New versions can't be looked up: {said}"))
+            Err(say!("New versions can't be looked up: {said}", said))
         }
     }
 }
@@ -93,8 +94,11 @@ pub fn look() -> Result<Option<String>, String> {
     let (code, to) = said.trim().split_once(' ').unwrap_or((said.trim(), ""));
     if !code.starts_with('3') {
         return Err(match code {
-            "404" => "There are no releases of annie to be seen yet".into(),
-            code => format!("New versions can't be looked up: the answer was {code}"),
+            "404" => say!("There are no releases of annie to be seen yet").into(),
+            code => say!(
+                "New versions can't be looked up: the answer was {code}",
+                code
+            ),
         });
     }
     let Some((_, version)) = to.rsplit_once("/tag/v") else {
@@ -143,7 +147,7 @@ fn beside(file: &Path, ending: &str) -> PathBuf {
 
 /// Gets that version and puts it in this one's place. This one runs on until it ends.
 pub fn take(version: &str) -> Result<(), String> {
-    let own = own_file().ok_or("This annie isn't one that can replace itself")?;
+    let own = own_file().ok_or(say!("This annie isn't one that can replace itself"))?;
     let (new, old) = (beside(&own, "new"), beside(&own, "old"));
     let done = (|| {
         let from = format!("{}/download/v{version}", place());
@@ -152,14 +156,16 @@ pub fn take(version: &str) -> Result<(), String> {
             let (sum, name) = line.split_once(char::is_whitespace)?;
             (name.trim_start_matches([' ', '*']) == FILE).then_some(sum)
         });
-        let sum = sum.ok_or("The release doesn't say what its file has to be like")?;
+        let sum = sum.ok_or(say!("The release doesn't say what its file has to be like"))?;
         let to = new.to_string_lossy();
         let file = format!("{from}/{FILE}");
         curl(&["-fL", "--max-time", "900", "-o", &to, &file])?;
-        let failed = |e: std::io::Error| format!("The new version can't be put in place: {e}");
+        let failed = |e: std::io::Error| say!("The new version can't be put in place: {e}", e);
         let data = std::fs::read(&new).map_err(failed)?;
         if hash(&data) != sum.to_lowercase() {
-            return Err("What came isn't what the release has. Nothing was changed".to_owned());
+            return Err(
+                say!("What came isn't what the release has. Nothing was changed").to_owned(),
+            );
         }
         #[cfg(unix)]
         {

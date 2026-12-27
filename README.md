@@ -15,6 +15,7 @@ Write on the page itself, on the source with the page beside it, or on the sourc
 - Export to HTML, PDF, Word, OpenDocument, RTF, EPUB, plain text, or one tall picture of the page or a selection; import from most of them and from Org, reStructuredText, AsciiDoc and wiki text, and paste from Word and web pages as markdown
 - What links to a file, the `#tags` of a folder, and earlier versions of a file to look at and bring back, in the right panel
 - Menus and panels at the size you like, apart from the text's, and themes in plain text files that reload when saved, with an editor for their colors, and [Omarchy](https://github.com/basecamp/omarchy)'s themes built in
+- In English, German, Spanish, French, Dutch, Norwegian, Swedish, Ukrainian and Russian, as the system is or as you choose
 - A command palette, keys you can change, Vim's keys if you turn them on, and screen reader support
 
 It is one program. It has no accounts and no telemetry, and goes online only to look for a new version, if you ask it to.

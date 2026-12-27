@@ -1,0 +1,1524 @@
+   {part} of {all}
+	   {part} / {all}
+ can't be shown
+	 неможливо показати
++  Add a field
+	+  Додати поле
+, not saved yet
+	, ще не збережено
+. The one that is open isn't saved yet|. The {n} that are open aren't saved yet
+	. {n} відкритий ще не збережено|. {n} відкриті ще не збережено|. {n} відкритих ще не збережено
+. {wrong}, so that was left alone
+	. {wrong}, тому це лишилося як було
+1 file that isn't open is changed and saved at once.|{n} files that aren't open are changed and saved at once.
+	{n} невідкритий файл буде змінено й збережено одразу.|{n} невідкриті файли буде змінено й збережено одразу.|{n} невідкритих файлів буде змінено й збережено одразу.
+1 minute|{n} minutes
+	{n} хвилина|{n} хвилини|{n} хвилин
+A ) is missing
+	Бракує )
+A ] is missing
+	Бракує ]
+A book for reading devices, with a part for every large heading.
+	Книжка для читалок, з окремою частиною на кожен великий заголовок.
+A folder can't be chosen: {error}
+	Не вдається вибрати теку: {error}
+A folder can't go into itself
+	Теку не можна покласти в неї саму
+A heading in a quote or a list stays where it is
+	Заголовок у цитаті чи списку лишається на місці
+A level {level} heading right after one of level {before}
+	Заголовок рівня {level} одразу після заголовка рівня {before}
+A place to save can't be chosen: {error}
+	Не вдається вибрати, куди зберегти: {error}
+A range goes from a letter to a letter
+	Діапазон іде від символу до символу
+A theme is a file in {themes}, named after the theme, such as {name}. It counts as soon as it is saved. This is one, and it can leave out any of these lines:
+	Тема — це файл у {themes}, названий як сама тема, наприклад {name}. Вона діє, щойно файл збережено. Ось одна з них, і будь-який із цих рядків можна пропустити:
+Add a column to the left
+	Додати стовпець ліворуч
+Add a column to the right
+	Додати стовпець праворуч
+Add a row above
+	Додати рядок вище
+Add a row below
+	Додати рядок нижче
+Added lines
+	Додані рядки
+Align the column left
+	Вирівняти стовпець ліворуч
+Align the column right
+	Вирівняти стовпець праворуч
+All
+	Усе
+All as it is now
+	Усе як тепер
+All as it was
+	Усе як було
+All commands…
+	Усі команди…
+All of mine
+	Усе моє
+All of theirs
+	Усе їхнє
+All of them…
+	Усі…
+An empty line
+	Порожній рядок
+And of what is printed.
+	І для того, що друкується.
+And put them around what is selected.
+	І ставити їх довкола виділеного.
+April
+	квітня
+As on the screen
+	Як на екрані
+As the system is
+	Як у системі
+As the theme has it
+	Як у темі
+As usual
+	Як звичайно
+Attributes
+	Атрибути
+August
+	серпня
+Autosave is off
+	Автозбереження вимкнено
+Autosave is on
+	Автозбереження ввімкнено
+Back
+	Назад
+Backspace
+	Backspace
+Bare HTML
+	Простий HTML
+Before
+	Раніше
+Begin it
+	Створити
+Begin it? It would be {path}.
+	Створити? Це буде {path}.
+Begin with a template
+	Почати із шаблону
+Beside the document
+	Поруч із документом
+Blue
+	Синій
+Bold
+	Жирний
+Bold and the like
+	Жирний тощо
+Bookmark this line
+	Поставити закладку на цей рядок
+Bookmarks
+	Закладки
+Bookmarks…
+	Закладки…
+Both changed this
+	Це змінили обидва
+Broken links, missing pictures and footnotes.
+	Биті посилання, відсутні зображення й виноски.
+Brought back what wasn't saved: {names}
+	Повернуто незбережене: {names}
+Bullet list
+	Маркований список
+Buttons over what is selected
+	Кнопки над виділеним
+Callout
+	Врізка
+Cancel
+	Скасувати
+Caution
+	Обережно
+Center the column
+	Вирівняти стовпець по центру
+Changes go into {name}.toml.
+	Зміни йдуть у {name}.toml.
+Characters
+	Символи
+Checklist
+	Список справ
+Choose a font
+	Виберіть шрифт
+Choose a language
+	Виберіть мову
+Choose a theme
+	Виберіть тему
+Choose a theme…
+	Вибрати тему…
+Choose the theme for a dark system
+	Виберіть тему для темної системи
+Choose the theme for a light system
+	Виберіть тему для світлої системи
+Choose the theme for dark…
+	Вибрати темну тему…
+Choose the theme for exports
+	Виберіть тему для експорту
+Choose the theme for light…
+	Вибрати світлу тему…
+Close
+	Закрити
+Close brackets and quotes
+	Закривати дужки й лапки
+Close others
+	Закрити інші
+Close window
+	Закрити вікно
+Code
+	Код
+Code block
+	Блок коду
+Colors
+	Кольори
+Colors of the theme
+	Кольори теми
+Column
+	Стовпець
+Command
+	Команда
+Comments
+	Коментарі
+Contents
+	Зміст
+Copied {url}
+	Скопійовано {url}
+Copy
+	Копіювати
+Copy as
+	Копіювати як
+Copy as markdown
+	Копіювати як markdown
+Copy as plain text
+	Копіювати як звичайний текст
+Copy its address
+	Копіювати адресу
+Copy path
+	Копіювати шлях
+Copy with formatting
+	Копіювати з форматуванням
+Ctrl
+	Ctrl
+Cursor
+	Курсор
+Cut
+	Вирізати
+Cyan
+	Блакитний
+December
+	грудня
+Del
+	Del
+Delete
+	Видалити
+Delete a word
+	Видалити слово
+Delete a word back
+	Видалити попереднє слово
+Delete back
+	Видалити символ перед курсором
+Delete line
+	Видалити рядок
+Diagram
+	Діаграма
+Don't save
+	Не зберігати
+Done
+	Готово
+Down
+	Униз
+EPUB…
+	EPUB…
+Earlier versions of the file
+	Попередні версії файлу
+Edit
+	Зміни
+Edit the colors…
+	Змінити кольори…
+Edit the theme's colors…
+	Змінити кольори теми…
+Editing
+	Редагування
+Editing Normal
+	Редагування, звичайний режим
+End
+	End
+Enter
+	Enter
+Enter follows it    Ctrl+\ opens it in a split    Ctrl+C copies it
+	Enter — перейти    Ctrl+\ — відкрити поруч    Ctrl+C — копіювати
+Esc
+	Esc
+Every command can be run by its name: {palette} opens a list, and typing a part of the name finds it.
+	Кожну команду можна виконати за назвою: {palette} відкриває список, і щоб її знайти, досить набрати частину назви.
+Every document in {folder}
+	Кожен документ у {folder}
+Export
+	Експорт
+Export as EPUB…
+	Експортувати як EPUB…
+Export as HTML without styles…
+	Експортувати як HTML без стилів…
+Export as HTML…
+	Експортувати як HTML…
+Export as OpenDocument…
+	Експортувати як OpenDocument…
+Export as PDF…
+	Експортувати як PDF…
+Export as Word…
+	Експортувати для Word…
+Export as a picture…
+	Експортувати як зображення…
+Export as plain text…
+	Експортувати як звичайний текст…
+Export as rich text…
+	Експортувати як RTF…
+Export here
+	Експортувати сюди
+Exported 1 document to {path}|Exported {n} documents to {path}
+	Експортовано {n} документ до {path}|Експортовано {n} документи до {path}|Експортовано {n} документів до {path}
+Exported to {path}
+	Експортовано до {path}
+Exported {done} of {n} documents. {first}
+	Експортовано документів: {done} з {n}. {first}
+Exporting…
+	Експортування…
+Export…
+	Експорт…
+February
+	лютого
+File
+	Файл
+Files at the right, and Headings at the left.
+	Файли праворуч, Заголовки ліворуч.
+Files can't be chosen: {error}
+	Не вдається вибрати файли: {error}
+Files in {name}
+	Файли в {name}
+Files panel
+	Панель файлів
+Find
+	Знайти
+Find a command or a key
+	Знайти команду або клавішу
+Find and replace
+	Знайти й замінити
+Find the next
+	Знайти далі
+Find the one before
+	Знайти попереднє
+Focus on the paragraph
+	Зосередитися на абзаці
+Fold or unfold everything
+	Згорнути або розгорнути все
+Fold or unfold what is here
+	Згорнути або розгорнути тут
+Folder
+	Тека
+Folder for pictures
+	Тека для зображень
+Follow a link
+	Перейти за посиланням
+Follow the link
+	Перейти за посиланням
+Follow the system
+	Як у системі
+Font
+	Шрифт
+Font of code
+	Шрифт коду
+Font of headings
+	Шрифт заголовків
+Footnote
+	Виноска
+For LibreOffice and others that open OpenDocument files.
+	Для LibreOffice та інших програм, що відкривають файли OpenDocument.
+For Word and Google Docs, with real headings, lists and footnotes.
+	Для Word і Google Docs, зі справжніми заголовками, списками й виносками.
+For any word processor, however old.
+	Для будь-якого текстового редактора, навіть дуже старого.
+For bold, links and the like.
+	Для жирного, посилань тощо.
+Forget the session
+	Забути сеанс
+Format
+	Формат
+Forward
+	Вперед
+Friday
+	п’ятниця
+Front matter
+	Метадані (front matter)
+Full screen
+	На весь екран
+Full screen, with only the page
+	На весь екран, лише сторінка
+Functions
+	Функції
+Getting annie {version}…
+	Завантаження annie {version}…
+Given to the printer
+	Передано на принтер
+Go
+	Перехід
+Go between a footnote and its text
+	Перейти між виноскою та її текстом
+Go to a bookmark
+	Перейти до закладки
+Go to a heading, or a line by its number
+	Перейти до заголовка або до рядка за номером
+Go to a line or a heading…
+	Перейти до рядка чи заголовка…
+Go to the end
+	Перейти в кінець
+Go to the end of the line
+	Перейти в кінець рядка
+Go to the start
+	Перейти на початок
+Go to the start of the line
+	Перейти на початок рядка
+Green
+	Зелений
+HTML…
+	HTML…
+Heading 1
+	Заголовок 1
+Heading 2
+	Заголовок 2
+Heading 3
+	Заголовок 3
+Heading 4
+	Заголовок 4
+Heading 5
+	Заголовок 5
+Heading 6
+	Заголовок 6
+Headings
+	Заголовки
+Headings panel
+	Панель заголовків
+Help
+	Довідка
+Home
+	Home
+How it is shown: {name}
+	Вигляд: {name}
+Import
+	Імпорт
+Important
+	Важливо
+Import…
+	Імпорт…
+In PDF files.
+	У файлах PDF.
+In letters.
+	У літерах.
+In percent, with the tabs, the toolbar and this window.
+	У відсотках, разом із вкладками, панеллю інструментів і цим вікном.
+In source.
+	У вихідному тексті.
+In spaces, which the Tab key puts in.
+	У пробілах, які вставляє клавіша Tab.
+In the corner.
+	У кутку.
+Indent
+	Збільшити відступ
+Ins
+	Ins
+Insert
+	Вставка
+Insert a callout
+	Вставити врізку
+Insert a diagram
+	Вставити діаграму
+Insert a footnote
+	Вставити виноску
+Insert a rule
+	Вставити лінію
+Insert a table
+	Вставити таблицю
+It has changes that will be lost otherwise.
+	Інакше зміни в ньому буде втрачено.
+It is said twice how many times
+	Кількість разів указано двічі
+It is the same now as it was then.
+	Тепер усе так само, як було тоді.
+It shows itself, so it stops here
+	Він показує сам себе, тому тут зупиняється
+Italic
+	Курсив
+January
+	січня
+July
+	липня
+June
+	червня
+Keep earlier versions
+	Зберігати попередні версії
+Keep mine
+	Лишити моє
+Keep one pane
+	Лишити одну область
+Keep the cursor's line at one height
+	Тримати рядок курсора на одній висоті
+Keep the line at one height
+	Тримати рядок на одній висоті
+Keep what is chosen
+	Лишити вибране
+Keys
+	Клавіші
+Keys and commands
+	Клавіші й команди
+Keys and fields
+	Ключі й поля
+Keywords
+	Ключові слова
+Kind of text: {kind}
+	Вид тексту: {kind}
+Landscape
+	Альбомна
+Language
+	Мова
+Larger
+	Більше
+Larger menus and panels
+	Більші меню й панелі
+Left
+	Ліворуч
+Legal
+	Legal
+Letter
+	Letter
+Line length
+	Довжина рядка
+Line numbers
+	Номери рядків
+Line numbers in source
+	Номери рядків у вихідному тексті
+Line spacing
+	Міжрядковий інтервал
+Line {line}
+	Рядок {line}
+Line {line}, column {column}
+	Рядок {line}, стовпець {column}
+Line {line}: {text}
+	Рядок {line}: {text}
+Lines
+	Рядки
+Link
+	Посилання
+Links and accents
+	Посилання й акценти
+Links follow what is moved
+	Посилання йдуть за переміщеним
+Links here
+	Посилання сюди
+Links in 1 document follow {name}|Links in {n} documents follow {name}
+	Посилання в {n} документі ведуть на {name}|Посилання в {n} документах ведуть на {name}|Посилання в {n} документах ведуть на {name}
+Links to this file
+	Посилання на цей файл
+Links…
+	Посилання…
+Live
+	Наживо
+Live editing
+	Редагування наживо
+Live preview
+	Перегляд поруч
+Look
+	Вигляд
+Look for a new version
+	Перевірити нову версію
+Look for new versions
+	Перевіряти нові версії
+Looking for a new version…
+	Перевірка нової версії…
+Looking for problems is off
+	Пошук проблем вимкнено
+Looking…
+	Пошук…
+Looks through every file in {folder}
+	Шукає в кожному файлі в {folder}
+Looks through the files that are open
+	Шукає у відкритих файлах
+Magenta
+	Пурпуровий
+Make panes even
+	Вирівняти області
+Make the theme your own, with the page beside it.
+	Зробіть тему своєю, зі сторінкою поруч.
+Map of the document
+	Карта документа
+March
+	березня
+Margins
+	Поля
+Markdown document
+	Документ markdown
+Markdown files
+	Файли markdown
+Markdown files open with annie now
+	Файли markdown тепер відкриваються в annie
+Math
+	Формула
+Maximize
+	Розгорнути
+May
+	травня
+Medium
+	Середній
+Menu
+	Меню
+Menus and panels at their usual size
+	Звичайний розмір меню й панелей
+Menus and panels: {to}%
+	Меню й панелі: {to}%
+Mine
+	Моє
+Minimize
+	Згорнути
+Modes, motions, operators, registers and “:” lines.
+	Режими, рухи, оператори, регістри й рядки «:».
+Monday
+	понеділок
+More choices…
+	Більше варіантів…
+Move a page down
+	На сторінку вниз
+Move a page up
+	На сторінку вгору
+Move a word left
+	На слово ліворуч
+Move a word right
+	На слово праворуч
+Move down
+	Униз
+Move half a page down
+	На пів сторінки вниз
+Move half a page up
+	На пів сторінки вгору
+Move left
+	Ліворуч
+Move right
+	Праворуч
+Move tab left
+	Перемістити вкладку ліворуч
+Move tab right
+	Перемістити вкладку праворуч
+Move the column left
+	Перемістити стовпець ліворуч
+Move the column right
+	Перемістити стовпець праворуч
+Move the row down
+	Перемістити рядок униз
+Move the row up
+	Перемістити рядок угору
+Move to trash
+	Перемістити в смітник
+Move up
+	Угору
+Name in the settings
+	Назва в налаштуваннях
+Narrow
+	Вузькі
+New file
+	Новий файл
+New folder
+	Нова тека
+New from a template…
+	Новий із шаблону…
+New line
+	Новий рядок
+New line in the same paragraph
+	Новий рядок у тому ж абзаці
+New versions can't be looked up: the answer was {code}
+	Не вдається перевірити нові версії: відповідь була {code}
+New versions can't be looked up: {said}
+	Не вдається перевірити нові версії: {said}
+New window
+	Нове вікно
+Next heading
+	Наступний заголовок
+Next match
+	Наступний збіг
+Next pane
+	Наступна область
+Next picture
+	Наступне зображення
+Next problem in the document
+	Наступна проблема в документі
+Next tab
+	Наступна вкладка
+Next theme
+	Наступна тема
+Next way of showing the document
+	Наступний вигляд документа
+No line is marked. “Bookmark this line” marks one.
+	Жоден рядок не позначено. «Поставити закладку на цей рядок» позначає його.
+No other file was open lately
+	Останнім часом інших файлів не відкривали
+No problems found
+	Проблем не знайдено
+None
+	Нічого
+Normal
+	Звичайний
+Not now
+	Не зараз
+Note
+	Примітка
+Nothing found
+	Нічого не знайдено
+Nothing here
+	Тут порожньо
+Nothing in {folder} has a #tag yet.
+	У {folder} ще ніщо не має #мітки.
+Nothing in {folder} links to {name}.
+	Ніщо в {folder} не посилається на {name}.
+Nothing refers to this footnote
+	Ніщо не посилається на цю виноску
+Nothing was changed by both, so what each changed is chosen.
+	Обидва не змінювали того самого, тож вибрано зміни кожного.
+Nothing was found
+	Нічого не знайдено
+November
+	листопада
+Now
+	Тепер
+Numbered list
+	Нумерований список
+Numbers
+	Числа
+October
+	жовтня
+Of
+	Що
+Of each page of a PDF file.
+	На кожній сторінці файлу PDF.
+Of the groups with a ? only (?: is known
+	З груп із ? відома лише (?:
+On a page before a PDF file's others.
+	На сторінці перед іншими у файлі PDF.
+Once a day, at github.com. annie asks nothing else of the network.
+	Раз на день, на github.com. Більше annie нічого не питає в мережі.
+One file for a browser, with its pictures, fonts and colors in it.
+	Один файл для браузера, із зображеннями, шрифтами й кольорами всередині.
+One for each save, on this computer only.
+	По одній на кожне збереження, лише на цьому комп’ютері.
+One place differs. Choose what comes back.|{n} places differ. Choose what comes back.
+	Відрізняється {n} місце. Виберіть, що повернути.|Відрізняються {n} місця. Виберіть, що повернути.|Відрізняються {n} місць. Виберіть, що повернути.
+One place was changed by both. Choose which stays there.|{n} places were changed by both. Choose which stays there.
+	{n} місце змінили обидва. Виберіть, що там лишиться.|{n} місця змінили обидва. Виберіть, що там лишиться.|{n} місць змінили обидва. Виберіть, що там лишиться.
+One tall picture of the page, as a PNG, to show anywhere.
+	Одне високе зображення сторінки у PNG, щоб показати будь-де.
+Only the bare tags, to put in a page of your own.
+	Лише теги, щоб вставити у власну сторінку.
+Only the words.
+	Лише слова.
+Open
+	Відкрити
+Open a file
+	Відкрити файл
+Open a folder to see its tags.
+	Відкрийте теку, щоб побачити її мітки.
+Open a recent file
+	Відкрити недавній файл
+Open beside
+	Відкрити поруч
+Open by name…
+	Відкрити за назвою…
+Open files
+	Відкриті файли
+Open folder…
+	Відкрити теку…
+Open it to read on
+	Відкрийте його, щоб читати далі
+Open markdown files with annie
+	Відкривати файли markdown в annie
+Open recent
+	Недавні
+Open recent…
+	Недавні…
+Open the file
+	Відкрити файл
+Open the folder
+	Відкрити теку
+Open the templates
+	Відкрити шаблони
+Open them with annie, from the desktop and other programs.
+	Відкривати їх в annie зі стільниці та з інших програм.
+Open what was open
+	Відкривати те, що було відкрито
+OpenDocument
+	OpenDocument
+OpenDocument…
+	OpenDocument…
+Open…
+	Відкрити…
+Orange
+	Помаранчевий
+Outdent
+	Зменшити відступ
+Over the page, with what is done most to text.
+	Над сторінкою, з тим, що найчастіше роблять із текстом.
+PDF…
+	PDF…
+Page
+	Сторінка
+Page numbers
+	Номери сторінок
+Pages
+	Сторінки
+Pages that look the same everywhere, to send or to print.
+	Сторінки, однакові всюди, щоб надіслати чи надрукувати.
+Palette
+	Палітра
+Panels and code
+	Панелі й код
+Paper
+	Папір
+Paragraph
+	Абзац
+Paragraphs
+	Абзаци
+Parts
+	Частини
+Paste
+	Вставити
+Paste as plain text
+	Вставити як звичайний текст
+PgDn
+	PgDn
+PgUp
+	PgUp
+Picture
+	Зображення
+Picture from a file…
+	Зображення з файлу…
+Picture: {name}
+	Зображення: {name}
+Picture: {words}
+	Зображення: {words}
+Pictures can't be chosen: {error}
+	Не вдається вибрати зображення: {error}
+Picture…
+	Зображення…
+Pin tab
+	Закріпити вкладку
+Plain paragraph
+	Звичайний абзац
+Plain text
+	Текст
+Plain text…
+	Звичайний текст…
+Present as slides
+	Показати як слайди
+Press the new keys. Esc: leave it, Backspace: none
+	Натисніть нові клавіші. Esc — лишити як є, Backspace — жодних
+Preview
+	Перегляд
+Previous heading
+	Попередній заголовок
+Previous match
+	Попередній збіг
+Previous pane
+	Попередня область
+Previous tab
+	Попередня вкладка
+Previous theme
+	Попередня тема
+Print…
+	Друк…
+Problem before
+	Попередня проблема
+Quiet text
+	Приглушений текст
+Quit
+	Вийти
+Quote
+	Цитата
+Read and write markdown
+	Читання й написання markdown
+Reading
+	Читання
+Reading time
+	Час читання
+Red
+	Червоний
+Redo
+	Повторити
+Regular expression
+	Регулярний вираз
+Remove the column
+	Прибрати стовпець
+Remove the row
+	Прибрати рядок
+Removed lines
+	Прибрані рядки
+Rename
+	Перейменувати
+Reopen closed file
+	Знову відкрити закритий файл
+Replace
+	Замінити
+Replace all
+	Замінити все
+Replace here
+	Замінити тут
+Replace in the open files
+	Замінити у відкритих файлах
+Replace too
+	Також замінити
+Replace with
+	Замінити на
+Replaced {count} in 1 file|Replaced {count} in {n} files
+	Замінено {count} у {n} файлі|Замінено {count} у {n} файлах|Замінено {count} у {n} файлах
+Reset
+	Скинути
+Restore
+	Відновити
+Rich text
+	RTF
+Rich text…
+	RTF…
+Right
+	Праворуч
+Row
+	Рядок
+Rule
+	Лінія
+Run a command
+	Виконати команду
+Run a command…
+	Виконати команду…
+Saturday
+	субота
+Save
+	Зберегти
+Save all
+	Зберегти все
+Save as UTF-8 from now on
+	Відтепер зберігати як UTF-8
+Save as a picture…
+	Зберегти як зображення…
+Save as a template
+	Зберегти як шаблон
+Save as…
+	Зберегти як…
+Save by itself
+	Зберігати автоматично
+Save this document first: its pictures are kept beside it
+	Спершу збережіть документ: його зображення лежать поруч із ним
+Save {name}?
+	Зберегти {name}?
+Save {n} file?|Save {n} files?
+	Зберегти {n} файл?|Зберегти {n} файли?|Зберегти {n} файлів?
+Scroll down
+	Прокрутити вниз
+Scroll up
+	Прокрутити вгору
+Search
+	Пошук
+Search every file in the folder
+	Шукати в усіх файлах теки
+Search in files
+	Шукати у файлах
+Search the folder
+	Шукати в теці
+Select a page down
+	Виділити на сторінку вниз
+Select a page up
+	Виділити на сторінку вгору
+Select a word left
+	Виділити слово ліворуч
+Select a word right
+	Виділити слово праворуч
+Select all
+	Виділити все
+Select down
+	Виділити вниз
+Select left
+	Виділити ліворуч
+Select line
+	Виділити рядок
+Select right
+	Виділити праворуч
+Select to the end
+	Виділити до кінця
+Select to the end of the line
+	Виділити до кінця рядка
+Select to the start
+	Виділити до початку
+Select to the start of the line
+	Виділити до початку рядка
+Select up
+	Виділити вгору
+Selected
+	Виділене
+Selected text
+	Виділений текст
+Semibold
+	Напівжирний
+September
+	вересня
+Set up
+	Налаштувати
+Settings
+	Налаштування
+Settings as a file
+	Налаштування як файл
+Shift
+	Shift
+Show what changed
+	Показати, що змінилося
+Size of menus and panels
+	Розмір меню й панелей
+Slide {at} of {count}. {said}
+	Слайд {at} / {count}. {said}
+Small, along the scroll bar.
+	Маленька, уздовж смуги прокручування.
+Smaller
+	Менше
+Smaller menus and panels
+	Менші меню й панелі
+Smart punctuation
+	Типографські знаки
+Source
+	Вихідний текст
+Space
+	Пробіл
+Split down
+	Поділити вниз
+Split right
+	Поділити праворуч
+Standard
+	Стандартні
+Statistics
+	Статистика
+Status bar
+	Рядок стану
+Strikethrough
+	Закреслений
+Suggestions
+	Пропозиції
+Sunday
+	неділя
+Super
+	Super
+Swap the sides of the panels
+	Поміняти панелі місцями
+Tab width
+	Ширина табуляції
+Table
+	Таблиця
+Table of contents
+	Зміст документа
+Tabs
+	Вкладки
+Tags
+	Мітки
+Tags in the folder
+	Мітки в теці
+Take theirs
+	Узяти їхнє
+Template
+	Шаблон
+Templates
+	Шаблони
+Text
+	Текст
+Text in quotes
+	Текст у лапках
+Text size
+	Розмір тексту
+That can't be kept here: {e}
+	Це не можна зберегти тут: {e}
+That can't be undone.
+	Це не можна скасувати.
+That version can't be read any more
+	Цю версію вже не прочитати
+The color it had
+	Колір, який був
+The cursor's place, line ends, encoding and words.
+	Місце курсора, кінці рядків, кодування й слова.
+The document
+	Документ
+The first change makes a theme of your own, {name}.
+	Перша зміна створює власну тему, {name}.
+The first {count}
+	Перші {count}
+The folder for templates can't be made: {e}
+	Не вдається створити теку для шаблонів: {e}
+The fonts, the text size and the line length can stand in the settings too, and those come before the theme's.
+	Шрифти, розмір тексту й довжина рядка можуть бути й у налаштуваннях, і тоді вони важливіші за ті, що в темі.
+The headings, for the reader of a PDF file.
+	Заголовки, для програми, що показує файл PDF.
+The keys can be changed, along with everything else, in the settings: {open} opens them. They are in {settings}, and count as soon as the file is saved.
+	Клавіші, як і все інше, змінюються в налаштуваннях: {open} відкриває їх. Вони в {settings} і діють, щойно файл збережено.
+The new version can't be put in place: {e}
+	Не вдається встановити нову версію: {e}
+The page
+	сторінка
+The page moves under it as you type.
+	Сторінка рухається під ним, поки ви пишете.
+The pages can't be given to the printer: {e}
+	Не вдається передати сторінки на принтер: {e}
+The print window can't be opened (error {error})
+	Не вдається відкрити вікно друку (помилка {error})
+The print window can't be opened: {e}
+	Не вдається відкрити вікно друку: {e}
+The printer doesn't answer
+	Принтер не відповідає
+The printer stopped
+	Принтер зупинився
+The release doesn't say what its file has to be like
+	У випуску не сказано, яким має бути його файл
+The rest of the page stands back.
+	Решта сторінки відступає.
+The selection
+	Виділене
+The settings can't be saved: {e}
+	Не вдається зберегти налаштування: {e}
+The theme can't be saved: {e}
+	Не вдається зберегти тему: {e}
+The usual keys for {command}
+	Звичайні клавіші для «{command}»
+The words are the same. Only how lines end differs.
+	Слова ті самі. Відрізняються лише кінці рядків.
+Theirs
+	Їхнє
+Theirs, on the disk
+	Їхнє, на диску
+Theme
+	Тема
+Theme of HTML files
+	Тема файлів HTML
+Theme of PDF files
+	Тема файлів PDF
+Theme when the system is dark
+	Тема, коли система темна
+Theme when the system is light
+	Тема, коли система світла
+Theme: {name}
+	Тема: {name}
+Theme…
+	Тема…
+There are no documents in the folder
+	У теці немає документів
+There are no pictures here
+	Тут немає зображень
+There are no releases of annie to be seen yet
+	Випусків annie ще немає
+There are no such links here
+	Тут немає таких посилань
+There are none yet
+	Поки що немає
+There are none yet. annie keeps one each time you save.
+	Поки що немає. annie зберігає одну щоразу, коли ви зберігаєте файл.
+There are too many groups in groups
+	Забагато груп у групах
+There is a ) too many
+	Зайва )
+There is a {name} here already
+	Тут уже є {name}
+There is no \{c}
+	Немає такого, як \{c}
+There is no file {file} beside this one
+	Поруч із цим файлом немає файлу {file}
+There is no file {file} to show here
+	Немає файлу {file}, щоб показати тут
+There is no file {name}
+	Немає файлу {name}
+There is no folder for templates
+	Немає теки для шаблонів
+There is no folder for the settings
+	Немає теки для налаштувань
+There is no folder for themes
+	Немає теки для тем
+There is no font {font} on this computer
+	На цьому комп’ютері немає шрифту {font}
+There is no heading {heading} here
+	Тут немає заголовка {heading}
+There is no heading {heading} in it
+	У ньому немає заголовка {heading}
+There is no heading {heading} in {name}
+	У {name} немає заголовка {heading}
+There is no home folder to put it in
+	Немає домашньої теки, куди це покласти
+There is no printer on this computer
+	На цьому комп’ютері немає принтера
+There is no such command
+	Такої команди немає
+There is no such file here
+	Такого файлу тут немає
+There is no such font
+	Такого шрифту немає
+There is no such heading
+	Такого заголовка немає
+There is no such language
+	Такої мови немає
+There is no such template
+	Такого шаблону немає
+There is no such theme
+	Такої теми немає
+There is no {find} here
+	Тут немає «{find}»
+There is no {name} yet
+	{name} ще не існує
+There is no {what} here
+	Тут немає: {what}
+There is none like that
+	Такого немає
+There is nothing after the \
+	Після \ нічого немає
+There is nothing before the {c}
+	Перед {c} нічого немає
+There is nothing in {name} that annie can import
+	У {name} немає нічого, що annie може імпортувати
+There is nothing to show yet
+	Поки що нема чого показати
+They aren't kept: that is turned off in Settings.
+	Їх не зберігають: це вимкнено в Налаштуваннях.
+They changed this
+	Це змінили вони
+This annie isn't one that can replace itself
+	Ця annie не може замінити сама себе
+This document isn't a file yet.
+	Цей документ ще не є файлом.
+This file is UTF-8 already
+	Цей файл уже в UTF-8
+This file was {encoding}. Saving it writes UTF-8
+	Цей файл був у {encoding}. Після збереження він буде в UTF-8
+This is too much to look for at once
+	Це забагато, щоб шукати за один раз
+This needs curl, which isn't installed
+	Для цього потрібен curl, а його не встановлено
+Thursday
+	четвер
+Tick a checkbox
+	Поставити позначку
+Tidy the table's source
+	Упорядкувати вихідний текст таблиці
+Tip
+	Порада
+Title on top
+	Титул угорі
+Today, {time}
+	Сьогодні, {time}
+Too many are in each other, so it stops here
+	Забагато вкладено одне в одне, тому тут зупиняється
+Toolbar
+	Панель інструментів
+Tuesday
+	вівторок
+Types
+	Типи
+Under the pointer
+	Під вказівником
+Underline broken links and other problems
+	Підкреслювати биті посилання та інші проблеми
+Underline problems
+	Підкреслювати проблеми
+Undo
+	Скасувати
+Unpin
+	Відкріпити
+Unpin tab
+	Відкріпити вкладку
+Untitled
+	Без назви
+Untitled {number}
+	Без назви {number}
+Up
+	Угору
+Update
+	Оновити
+Usual size
+	Звичайний розмір
+Versions
+	Версії
+View
+	Вигляд
+Vim keys
+	Клавіші Vim
+Visual
+	Візуальний
+Visual line
+	Візуальний, рядки
+Warning
+	Увага
+Wednesday
+	середа
+Weight of headings
+	Насиченість заголовків
+What a new file can begin with.
+	Те, з чого може починатися новий файл.
+What came isn't what the release has. Nothing was changed
+	Прийшло не те, що є у випуску. Нічого не змінено
+What changed
+	Що змінилося
+What changed in {name}
+	Що змінилося в {name}
+What is new
+	Що нового
+What was in them stays in their Versions.
+	Те, що було в них, лишається в їхніх Версіях.
+When a file gets another name or place in Files.
+	Коли файл отримує іншу назву чи місце у Файлах.
+When annie starts without a file.
+	Коли annie запускається без файлу.
+When the system is dark
+	Коли система темна
+When the system is light
+	Коли система світла
+When you pause, and when you leave the window.
+	Коли ви робите паузу і коли залишаєте вікно.
+Where those go that you paste or drop, such as “pictures”.
+	Куди йдуть ті, що ви вставляєте чи перетягуєте, наприклад «pictures».
+Wide
+	Широкі
+Window
+	Вікно
+Windows lets only you decide this: choose annie for .md there
+	Windows дозволяє вирішити це лише вам: виберіть там annie для .md
+Without spaces
+	Без пробілів
+Word
+	Word
+Word count
+	Кількість слів
+Words
+	Слова
+Word…
+	Word…
+Wrap long lines
+	Переносити довгі рядки
+Yellow
+	Жовтий
+Yesterday, {time}
+	Учора, {time}
+You changed this
+	Це змінили ви
+Your own theme
+	Ваша власна тема
+\b means nothing between [ and ]
+	\b нічого не означає між [ і ]
+\{c}{code} is no letter
+	\{c}{code} — не символ
+a line across
+	лінія на всю ширину
+a theme has no {key}
+	тема не має {key}
+annie can't be registered: {error}
+	Не вдається зареєструвати annie: {error}
+annie can't find itself: {e}
+	annie не може знайти сама себе: {e}
+annie can't import files like {name}
+	annie не вміє імпортувати файли на зразок {name}
+annie doesn't know :{name}
+	annie не знає :{name}
+annie doesn't speak {value}
+	annie не розмовляє мовою {value}
+annie starts empty the next time
+	Наступного разу annie відкриється порожньою
+annie {own} is the newest there is
+	annie {own} — найновіша
+annie {version} is out.
+	Вийшла annie {version}.
+annie {version} runs from the next start on
+	annie {version} працюватиме з наступного запуску
+as plain text
+	як звичайний текст
+callout
+	врізка
+curl can't be started: {error}
+	Не вдається запустити curl: {error}
+formula
+	формула
+it has letters that its old encoding doesn't
+	у ньому є символи, яких немає в старому кодуванні
+it is a folder
+	це тека
+it is read-only
+	він лише для читання
+it was cancelled
+	це скасовано
+line {line}
+	рядок {line}
+no keys
+	немає клавіш
+none
+	немає
+press the new keys
+	натисніть нові клавіші
+settings.toml, line {line}: {what}
+	settings.toml, рядок {line}: {what}
+tasks to do
+	справи до виконання
+the ] is missing
+	бракує ]
+the disk is full
+	диск заповнено
+the folder
+	тека
+the session bus doesn't let annie in
+	шина сеансу не впускає annie
+the session bus says something odd
+	шина сеансу каже щось дивне
+the value of {key} has no closing quote
+	значенню {key} бракує кінцевої лапки
+there is no [{name}]: only [keys], [keys.reading] and [keys.editing]
+	[{name}] не існує: є лише [keys], [keys.reading] і [keys.editing]
+there is no command {name}
+	немає команди {name}
+there is no session bus
+	немає шини сеансу
+there is no setting {key}
+	немає налаштування {key}
+there is no such file or folder
+	такого файлу чи теки немає
+there is no theme {value}
+	немає теми {value}
+there is no theme {value} to be based on
+	немає теми {value}, на якій ґрунтуватися
+this desktop has none. Export a PDF and print that
+	у цій стільниці його немає. Експортуйте PDF і надрукуйте його
+this isn't a name, = and a value
+	це не назва, = і значення
+under a minute
+	менше хвилини
+with its formatting
+	з форматуванням
+you aren't allowed to
+	вам цього не дозволено
+{at} of {count_said}
+	{at} / {count_said}
+{count_said} found
+	Знайдено: {count_said}
+{count} in 1 file|{count} in {n} files
+	{count} у {n} файлі|{count} у {n} файлах|{count} у {n} файлах
+{count} replaced
+	Замінено: {count}
+{day} {month} {year}
+	{day} {month} {year}
+{day} {month} {year}, {time}
+	{day} {month} {year}, {time}
+{day} {month}, {time}
+	{day} {month}, {time}
+{file}, line {line}: {text}
+	{file}, рядок {line}: {text}
+{first} (and {n} more)
+	{first} (і ще {n})
+{from} is now {to} beside it
+	{from} тепер {to}, поруч
+{from}-{to} goes backwards
+	{from}-{to} іде навпаки
+{hours} h {minutes} min
+	{hours} год {minutes} хв
+{key} brings the rest of annie back
+	{key} повертає решту annie
+{key} in Vim's normal mode
+	{key} у звичайному режимі Vim
+{key} is a number from {from} to {to}
+	{key} — число від {from} до {to}
+{key} is a number from {least} to {most}
+	{key} — число від {least} до {most}
+{key} is normal, medium, semibold or bold
+	{key} — це normal, medium, semibold або bold
+{key} is one of {names}
+	{key} — одне з {names}
+{key} is true or false
+	{key} — true або false
+{key} was for “{other}” until now
+	{key} досі було для «{other}»
+{key} while editing
+	{key} під час редагування
+{key} while reading
+	{key} під час читання
+{label}: {said}, now {shown}
+	{label}: {said}, тепер {shown}
+{names} have changes that will be lost otherwise.
+	Інакше буде втрачено зміни в: {names}.
+{name} can't be made: {error}
+	Не вдається створити {name}: {error}
+{name} can't be read: {e}
+	Не вдається прочитати {name}: {e}
+{name} can't be read: {why}
+	Не вдається прочитати {name}: {why}
+{name} can't be the name of a file
+	{name} не може бути назвою файлу
+{name} is a template now
+	{name} тепер шаблон
+{name} is damaged, or not what its ending says
+	{name} пошкоджено, або це не те, що каже розширення
+{name} is gone from its folder. Saving puts it back
+	{name} зник зі своєї теки. Збереження поверне його
+{name} is in the trash
+	{name} у смітнику
+{name} is open already. Close it to write over it
+	{name} уже відкрито. Закрийте його, щоб записати поверх
+{name} is saved as UTF-8 now: {why}
+	{name} тепер збережено як UTF-8: {why}
+{name} isn't text, so annie would damage it
+	{name} — не текст, тож annie пошкодила б його
+{name} was changed by another program
+	{name} змінила інша програма
+{name} was changed by another program too: choose which to keep first
+	{name} змінила й інша програма: спершу виберіть, що лишити
+{name} was changed by another program, and here too.
+	{name} змінила інша програма, і тут теж є зміни.
+{name} was changed since
+	{name} відтоді змінився
+{name} was edited since. Look through the list again.
+	{name} відтоді редагували. Перегляньте список ще раз.
+{name}, line {line}
+	{name}, рядок {line}
+{name}, not saved
+	{name}, не збережено
+{name}, now and before
+	{name}, тепер і раніше
+{name}, pinned
+	{name}, закріплено
+{name}, {n} found
+	{name}, знайдено {n}
+{name}.toml, line {line}: {what}
+	{name}.toml, рядок {line}: {what}
+{name}: {part} of {all}
+	{name}: {part} / {all}
+{n} word|{n} words
+	{n} слово|{n} слова|{n} слів
+{part} of {all}
+	{part} / {all}
+{path} can't be made: {e}
+	Не вдається створити {path}: {e}
+{path} can't be saved: {why}
+	Не вдається зберегти {path}: {why}
+{path} can't be written: {why}
+	Не вдається записати {path}: {why}
+{path} can't go to the trash: {e}
+	Не вдається перемістити {path} у смітник: {e}
+{path} is in a folder that isn't there
+	{path} у теці, якої немає
+{press} by itself has to type: a key like this goes under [keys.reading]
+	{press} без інших клавіш має друкувати: такій клавіші місце в [keys.reading]
+{press} is no key
+	{press} — не клавіша
+{sign}  Front matter
+	{sign}  Метадані
+{value} is no color: a color looks like #b4552d
+	{value} — не колір: колір має вигляд #b4552d
+{what} is copied as markdown
+	Скопійовано як markdown: {what}
+{what} is copied {how}
+	Скопійовано {how}: {what}
+{when}, {more} more, {less} less
+	{when}, на {more} більше, на {less} менше
+{whose}: nothing
+	{whose}: нічого
+{wide} px
+	{wide} px
+{word} is no color: a color looks like #b4552d, and bold and italic can follow it
+	{word} — не колір: колір має вигляд #b4552d, а за ним можуть іти bold та italic
+{{ahead}} is no number of times
+	{{ahead}} — не кількість разів
+“Curly” quotes, dashes and … as you type.
+	«Типографські» лапки, тире й … під час набору.

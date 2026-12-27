@@ -595,7 +595,8 @@ fn callout_of(blocks: &[Block]) -> Option<Block> {
 fn titled(title: &[Run]) -> Option<crate::page::Callout> {
     let name = words(title);
     let mut all = crate::page::Callout::ALL.into_iter();
-    all.find(|c| c.name().eq_ignore_ascii_case(name.trim()))
+    let is = |own: &str| own.to_lowercase() == name.trim().to_lowercase();
+    all.find(|c| is(c.name()) || is(&crate::page::named(c.name())))
         .filter(|_| title.iter().all(|r| r.style.bold))
 }
 

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::diagram::{DAYS, MONTHS, days, weekday};
 use crate::file;
+use crate::lang::{self, say};
 use crate::settings;
 use crate::sys::Time;
 
@@ -16,11 +17,11 @@ const FIRST: &[(&str, &str)] = &[
 
 /// The folder, made with the first templates in it if there is none.
 pub fn folder() -> Result<PathBuf, String> {
-    let folder = settings::folder().ok_or("There is no folder for templates")?;
+    let folder = settings::folder().ok_or(say!("There is no folder for templates"))?;
     let folder = folder.join("templates");
     if !folder.is_dir() {
         let made = std::fs::create_dir_all(&folder);
-        made.map_err(|e| format!("The folder for templates can't be made: {e}"))?;
+        made.map_err(|e| say!("The folder for templates can't be made: {e}", e))?;
         for (name, text) in FIRST {
             file::write(&folder.join(format!("{name}.md")), text.as_bytes())?;
         }
@@ -51,7 +52,7 @@ pub fn add(name: &str, text: &str) -> Result<PathBuf, String> {
     };
     let name: String = name.chars().map(plain).take(60).collect();
     let name = match name.trim().trim_matches('.') {
-        "" => "Template",
+        "" => say!("Template"),
         name => name,
     };
     let path = crate::files::free(&folder()?, &format!("{name}.md"));
@@ -78,10 +79,13 @@ pub fn filled(text: &str, now: &Time) -> (String, usize) {
         let filled = word.and_then(|(word, _)| {
             Some(match word.trim() {
                 "date" => format!("{year}-{month:02}-{day:02}"),
-                "long-date" => format!("{day} {} {year}", MONTHS[(month - 1) as usize % 12]),
+                "long-date" => {
+                    let month = lang::word(MONTHS[(month - 1) as usize % 12]);
+                    say!("{day} {month} {year}", day, month, year)
+                }
                 "weekday" => {
                     let day = weekday(days(year as i64, month as i64, day as i64));
-                    DAYS[day as usize].to_owned()
+                    lang::word(DAYS[day as usize]).to_owned()
                 }
                 "year" => year.to_string(),
                 "time" => format!("{hour:02}:{minute:02}"),

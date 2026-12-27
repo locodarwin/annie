@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::convert::{self, Around, Block, Doc, KEPT, Picture, Style, What, Wiki};
 use crate::file;
 use crate::files;
+use crate::lang::say;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
@@ -55,8 +56,8 @@ impl Kind {
 /// another. Its pictures go into `pictures`, a folder there.
 pub fn file(from: &Path, pictures: &str) -> Result<PathBuf, String> {
     let name = from.file_name().unwrap_or_default().to_string_lossy();
-    let kind = Kind::of(from).ok_or(format!("annie can't import files like {name}"))?;
-    let data = fs::read(from).map_err(|e| format!("{name} can't be read: {e}"))?;
+    let kind = Kind::of(from).ok_or(say!("annie can't import files like {name}", name))?;
+    let data = fs::read(from).map_err(|e| say!("{name} can't be read: {e}", name, e))?;
     let text = || match file::decode(&data) {
         Some((text, _)) => text,
         None => String::from_utf8_lossy(&data).into_owned(),
@@ -74,9 +75,12 @@ pub fn file(from: &Path, pictures: &str) -> Result<PathBuf, String> {
         Kind::Rst => Some(convert::from_rst(&text())),
         Kind::Text => Some(convert::from_text(&text())),
     };
-    let mut doc = doc.ok_or(format!("{name} is damaged, or not what its ending says"))?;
+    let mut doc = doc.ok_or(say!("{name} is damaged, or not what its ending says", name))?;
     if doc.blocks.is_empty() {
-        return Err(format!("There is nothing in {name} that annie can import"));
+        return Err(say!(
+            "There is nothing in {name} that annie can import",
+            name
+        ));
     }
     mend(&mut doc);
     let folder = from.parent().unwrap_or(Path::new(""));

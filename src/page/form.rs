@@ -1,6 +1,7 @@
 //! Front matter as a form: a row for each field, its name and what it says.
 
 use super::*;
+use crate::lang::say;
 
 /// A line of front matter that names a field.
 pub struct Field {
@@ -163,7 +164,7 @@ impl Layout<'_> {
             return px(12.);
         }
         let look = set.look(theme::prose(), px(13.), set.theme.accent);
-        self.label("+  Add a field", &look, tall, x, false, y);
+        self.label(say!("+  Add a field"), &look, tall, x, false, y);
         self.laid.blind = true;
         self.stand_in(src, x, y, px(1.));
         let area = Bounds::new(point(x, y), size(px(110.), tall));

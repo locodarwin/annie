@@ -8,6 +8,7 @@ use gpui::{
 };
 
 use crate::commands::{Command, Run};
+use crate::lang::say;
 use crate::theme::{Theme, ui};
 
 #[derive(Clone)]
@@ -210,9 +211,9 @@ impl Menu {
             .mr(ui(-6.))
             .rounded(ui(6.))
             .bg(theme.text.opacity(0.055))
-            .child(button("Smaller", "−", size.less.clone()))
+            .child(button(say!("Smaller"), "−", size.less.clone()))
             .child(now.text_color(muted).child((size.now)(cx)))
-            .child(button("Larger", "+", size.more.clone()))
+            .child(button(say!("Larger"), "+", size.more.clone()))
             .into_any_element()
     }
 
@@ -340,7 +341,7 @@ impl Render for Menu {
         let around = div()
             .id("menu")
             .role(Role::Menu)
-            .aria_label("Menu")
+            .aria_label(say!("Menu"))
             .track_focus(&self.focus)
             .w(size.width)
             .h(size.height)

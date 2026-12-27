@@ -8,6 +8,7 @@ use gpui::{App, Global, KeyBinding, Keystroke, WindowAppearance};
 use crate::commands::{self, ALL, Command, Info, Run};
 use crate::export::Sheet;
 use crate::file;
+use crate::lang::{self, say};
 use crate::state;
 use crate::theme::{self, Theme, Type};
 
@@ -31,6 +32,8 @@ pub enum When {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     /// The theme's name, or nothing to follow the system.
+    /// None is the system's.
+    pub language: Option<String>,
     pub theme: Option<String>,
     pub light_theme: String,
     pub dark_theme: String,
@@ -87,6 +90,7 @@ pub const INTERFACE: (f32, f32) = (70., 200.);
 impl Default for Settings {
     fn default() -> Self {
         Settings {
+            language: None,
             theme: None,
             light_theme: "annie-light".into(),
             dark_theme: "annie-dark".into(),
@@ -175,12 +179,12 @@ pub fn entries(text: &str) -> impl Iterator<Item = (usize, Result<(&str, String)
 
 fn entry(line: &str) -> Result<(&str, String), String> {
     if let Some(section) = line.strip_prefix('[') {
-        let end = section.find(']').ok_or("the ] is missing")?;
+        let end = section.find(']').ok_or(say!("the ] is missing"))?;
         return Ok((&line[..end + 1], String::new()));
     }
     let (key, value) = line
         .split_once('=')
-        .ok_or("this isn't a name, = and a value")?;
+        .ok_or(say!("this isn't a name, = and a value"))?;
     let (key, value) = (key.trim().trim_matches('"'), value.trim());
     // Quotes keep a # from starting a comment. A list is its values with spaces between.
     let mut out = String::new();
@@ -197,7 +201,7 @@ fn entry(line: &str) -> Result<(&str, String), String> {
         }
     }
     match quoted {
-        Some(_) => Err(format!("the value of {key} has no closing quote")),
+        Some(_) => Err(say!("the value of {key} has no closing quote", key)),
         None => Ok((key, out.trim().to_owned())),
     }
 }
@@ -215,9 +219,7 @@ impl Settings {
                         "keys.reading" => When::Reading,
                         "keys.editing" => When::Editing,
                         _ => {
-                            return Err(format!(
-                                "there is no [{name}]: only [keys], [keys.reading] and [keys.editing]"
-                            ));
+                            return Err(say!("there is no [{name}]: only [keys], [keys.reading] and [keys.editing]", name));
                         }
                     });
                     Ok(())
@@ -238,11 +240,11 @@ impl Settings {
         let yes = || match value {
             "true" => Ok(true),
             "false" => Ok(false),
-            _ => Err(format!("{key} is true or false")),
+            _ => Err(say!("{key} is true or false", key)),
         };
         let theme = || match theme::source(value) {
             Some(_) => Ok(value.to_owned()),
-            None => Err(format!("there is no theme {value}")),
+            None => Err(say!("there is no theme {value}", value)),
         };
         if let Some(read) = self.kind.read(key, value) {
             return read;
@@ -252,6 +254,13 @@ impl Settings {
         }
         match key {
             "theme" if value == "system" => self.theme = None,
+            "language" => {
+                self.language = match value {
+                    "system" => None,
+                    value if lang::find(value).is_some() => Some(value.to_owned()),
+                    value => return Err(say!("annie doesn't speak {value}", value)),
+                }
+            }
             "theme" => self.theme = Some(theme()?),
             "light-theme" => self.light_theme = theme()?,
             "dark-theme" => self.dark_theme = theme()?,
@@ -266,8 +275,12 @@ impl Settings {
                 let size = value.trim_end_matches('%').parse().ok();
                 let size = size.filter(|size| (INTERFACE.0..=INTERFACE.1).contains(size));
                 let (least, most) = INTERFACE;
-                self.interface_size =
-                    size.ok_or(format!("{key} is a number from {least} to {most}"))?;
+                self.interface_size = size.ok_or(say!(
+                    "{key} is a number from {least} to {most}",
+                    key,
+                    least,
+                    most
+                ))?;
             }
             "line-numbers" => self.line_numbers = yes()?,
             "word-count" => self.word_count = yes()?,
@@ -282,24 +295,25 @@ impl Settings {
             "close-pairs" => self.close_pairs = yes()?,
             "smart-punctuation" => self.smart_punctuation = yes()?,
             "pictures" => self.pictures = value.to_owned(),
-            _ => return Err(format!("there is no setting {key}")),
+            _ => return Err(say!("there is no setting {key}", key)),
         }
         Ok(())
     }
 
     fn key(&mut self, when: When, name: &str, value: &str) -> Result<(), String> {
-        let command = commands::named(name).ok_or(format!("there is no command {name}"))?;
+        let command = commands::named(name).ok_or(say!("there is no command {name}", name))?;
         let mut keys = Vec::new();
         for key in value.split('\n').map(str::trim).filter(|k| !k.is_empty()) {
             for press in key.split_whitespace() {
                 let parsed = Keystroke::parse(leaked(press));
-                let parsed = parsed.map_err(|_| format!("{press} is no key"))?;
+                let parsed = parsed.map_err(|_| say!("{press} is no key", press))?;
                 let held = parsed.modifiers;
                 let types =
                     parsed.key.chars().count() == 1 && !(held.control || held.alt || held.platform);
                 if types && when != When::Reading {
-                    return Err(format!(
-                        "{press} by itself has to type: a key like this goes under [keys.reading]"
+                    return Err(say!(
+                        "{press} by itself has to type: a key like this goes under [keys.reading]",
+                        press
                     ));
                 }
             }
@@ -374,19 +388,29 @@ pub fn spelled(keys: &str) -> String {
         let mut rest = press;
         while let Some((held, after)) = rest.split_once('-').filter(|(_, a)| !a.is_empty()) {
             out += &match held {
-                "ctrl" | "secondary" => "Ctrl".to_owned(),
-                "cmd" | "super" | "win" => "Super".to_owned(),
+                "ctrl" | "secondary" => say!("Ctrl").to_owned(),
+                "cmd" | "super" | "win" => say!("Super").to_owned(),
+                "shift" => say!("Shift").to_owned(),
                 held => held[..1].to_uppercase() + &held[1..],
             };
             out.push('+');
             rest = after;
         }
         out + &match rest {
-            "pageup" => "PgUp".to_owned(),
-            "pagedown" => "PgDn".to_owned(),
-            "escape" => "Esc".to_owned(),
-            "delete" => "Del".to_owned(),
-            "insert" => "Ins".to_owned(),
+            "pageup" => say!("PgUp").to_owned(),
+            "pagedown" => say!("PgDn").to_owned(),
+            "escape" => say!("Esc").to_owned(),
+            "delete" => say!("Del").to_owned(),
+            "insert" => say!("Ins").to_owned(),
+            "home" => say!("Home").to_owned(),
+            "end" => say!("End").to_owned(),
+            "space" => say!("Space").to_owned(),
+            "backspace" => say!("Backspace").to_owned(),
+            "enter" => say!("Enter").to_owned(),
+            "left" => say!("Left").to_owned(),
+            "right" => say!("Right").to_owned(),
+            "up" => say!("Up").to_owned(),
+            "down" => say!("Down").to_owned(),
             key => {
                 let first = key.chars().next().map_or(0, char::len_utf8);
                 key[..first].to_uppercase() + &key[first..]
@@ -486,9 +510,16 @@ pub fn is_new(source: &Source, cx: &App) -> bool {
 /// Takes what was read into use, and says what is wrong with it.
 pub fn apply(source: Source, cx: &mut App) -> Vec<String> {
     let (settings, mistakes) = Settings::read(&source.text);
+    lang::choose(settings.language.as_deref());
     let mut wrong: Vec<String> = mistakes
         .iter()
-        .map(|m| format!("settings.toml, line {}: {}", m.line, m.what))
+        .map(|m| {
+            say!(
+                "settings.toml, line {line}: {what}",
+                line = m.line,
+                what = m.what
+            )
+        })
         .collect();
     theme::set_ui_scale(settings.interface_size / 100.);
     cx.set_global(settings);
@@ -507,11 +538,14 @@ pub fn apply(source: Source, cx: &mut App) -> Vec<String> {
         (None, None) => Theme::named("annie-light").expect("it is in the program"),
     };
     let name = theme.name.clone();
-    wrong.extend(
-        mistakes
-            .iter()
-            .map(|m| format!("{name}.toml, line {}: {}", m.line, m.what)),
-    );
+    wrong.extend(mistakes.iter().map(|m| {
+        say!(
+            "{name}.toml, line {line}: {what}",
+            name,
+            line = m.line,
+            what = m.what
+        )
+    }));
     let kind = cx.global::<Settings>().kind.over(&theme.kind);
     let fonts = [&kind.font, &kind.heading_font, &kind.code_font];
     if fonts.iter().any(|f| f.is_some()) {
@@ -520,7 +554,7 @@ pub fn apply(source: Source, cx: &mut App) -> Vec<String> {
             .into_iter()
             .flatten()
             .filter(|f| !known.iter().any(|k| k == *f));
-        wrong.extend(missing.map(|font| format!("There is no font {font} on this computer")));
+        wrong.extend(missing.map(|font| say!("There is no font {font} on this computer", font)));
     }
     cx.set_global(theme);
     set_type(cx);
@@ -614,14 +648,14 @@ pub fn write_keys(
 }
 
 fn rewrite(new: &dyn Fn(&str) -> String, cx: &mut App) -> Result<Vec<String>, String> {
-    let path = path().ok_or("There is no folder for the settings")?;
+    let path = path().ok_or(say!("There is no folder for the settings"))?;
     let text = match path.exists() {
         true => file::read(&path)?.0,
         false => FIRST.to_owned(),
     };
     let text = new(&text);
     let made = path.parent().map_or(Ok(()), std::fs::create_dir_all);
-    made.map_err(|e| format!("The settings can't be saved: {e}"))?;
+    made.map_err(|e| say!("The settings can't be saved: {e}", e))?;
     file::write(&path, text.as_bytes())?;
     let mut source = cx.global::<Now>().source.clone();
     source.text = text;
