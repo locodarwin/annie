@@ -75,7 +75,7 @@ The tag is the size of the work, given that annie writes everything itself:
 
 ## Commands and settings
 
-- [x] `M` Menus holding every command, with its key beside it (emi)
+- [x] `M` One short menu for what is picked with a mouse, and every command in the palette, with its key beside it
 - [x] `S` Run any command by typing its name, emi's `:` line, as a command palette (emi)
 - [x] `S` Help: every key and command, in a window (emi)
 - [x] `S` Custom keybindings, for reading and editing apart (emi)
@@ -107,8 +107,8 @@ The tag is the size of the work, given that annie writes everything itself:
 ## Editing
 
 - [x] `S` Formatting keys: bold, italic, code, strikethrough, link and heading levels
-- [ ] `S` Wrap a selection by typing `*`, `` ` ``, `[`, `(` or a quote, and close pairs
-- [ ] `S` Indent and outdent list items with Tab, and renumber ordered lists as they change
+- [x] `S` Wrap a selection by typing `*`, `` ` ``, `[`, `(` or a quote, and close pairs
+- [x] `S` Indent and outdent list items with Tab, and renumber ordered lists as they change
 - [ ] `S` Move or duplicate the current line or block with a key
 - [x] `M` Move a section by dragging its heading in the Headings panel
 - [x] `L` Table editing in place: Tab between cells, add, remove and move rows and columns, set alignment
@@ -125,7 +125,7 @@ The tag is the size of the work, given that annie writes everything itself:
 - [x] `S` Insert a table of contents that stays up to date
 - [x] `S` Emoji by name, `:smile:`, with suggestions
 - [x] `S` Suggestions for wikilinks, headings and file paths while typing a link
-- [ ] `S` Smart punctuation: curly quotes, dashes and ellipses, in the view or as typed
+- [x] `S` Smart punctuation: curly quotes, dashes and ellipses, in the view or as typed
 - [ ] `S` Snippets: short words that expand to text of your own, dates included
 - [ ] `L` Spell check: expensive, since the dictionary engine is ours to write, and each language's word list has to ship as data
 - [ ] `L` Grammar and style hints: very expensive to do well without a library or a service
@@ -152,7 +152,7 @@ The tag is the size of the work, given that annie writes everything itself:
 - [x] `M` Safe HTML rendered: `<kbd>`, `<sub>`, `<sup>`, `<br>`, `<details>` and `<img>`, but no scripts
 - [ ] `S` Highlight `==text==`, `~subscript~` and `^superscript^`
 - [ ] `S` Definition lists and abbreviations
-- [ ] `S` Colors shown beside their codes, as in `#c4602f`
+- [x] `S` Colors shown beside their codes, as in `#c4602f`
 - [x] `S` Click a picture to see it full size
 - [x] `M` Present a document as slides, split at its rules
 - [ ] `M` Right-to-left text, with the direction found for each paragraph
@@ -164,7 +164,7 @@ The tag is the size of the work, given that annie writes everything itself:
 - [x] `S` Sessions that save themselves, instead of when you ask
 - [x] `S` Notice when another program changes an open file, and reload or ask
 - [x] `M` Show what changed when both you and another program did
-- [ ] `M` Version history: earlier saves of a file kept on this computer, to look at and restore
+- [x] `M` Version history: earlier saves of a file kept on this computer, to look at and restore
 - [x] `S` Recent files
 - [x] `S` Drop a file or folder on the window to open it
 - [x] `S` Pin tabs, reorder them by dragging, and reopen a closed one
@@ -181,9 +181,9 @@ The tag is the size of the work, given that annie writes everything itself:
 - [x] `S` Back and forward through where you have been
 - [x] `S` Bookmarks
 - [x] `S` Go to a line, or to a heading by typing part of it
-- [ ] `S` Replace in files that aren't open
-- [ ] `M` Backlinks: which files link to this one
-- [ ] `S` Tags: `#tag` found across the folder and listed
+- [x] `S` Replace in files that aren't open
+- [x] `M` Backlinks: which files link to this one
+- [x] `S` Tags: `#tag` found across the folder and listed
 - [ ] `L` A graph of how notes link
 - [x] `S` Preview a link by resting the pointer on it
 - [x] `M` A small map of the document along the scroll bar
@@ -198,7 +198,7 @@ The tag is the size of the work, given that annie writes everything itself:
 - [ ] `M` LaTeX
 - [ ] `S` HTML slides, one file that presents itself
 - [x] `S` HTML without styles, for pasting into a site
-- [ ] `S` A PNG picture of the page or a selection
+- [x] `S` A PNG picture of the page or a selection
 - [ ] `S` Export from the command line, with no window
 - [x] `S` Export a whole folder at once
 
@@ -210,7 +210,7 @@ The tag is the size of the work, given that annie writes everything itself:
 - [x] `S` CSV and TSV, as a table; paste from a spreadsheet too
 - [ ] `S` Jupyter notebooks
 - [ ] `M` LaTeX, the common parts
-- [ ] `M` Org, reStructuredText and AsciiDoc
+- [x] `M` Org, reStructuredText and AsciiDoc
 - [x] `S` Wiki text: MediaWiki and DokuWiki
 - [ ] `L` PDF: expensive, and never clean, since a PDF doesn't say what is a heading or a paragraph
 
@@ -223,5 +223,5 @@ The tag is the size of the work, given that annie writes everything itself:
 - [x] `S` Status bar you can turn on, with mode, position and count
 - [x] `S` Settings in a window, as well as the file
 - [x] `M` Screen reader support across the editor and panels
-- [ ] `L` annie in other languages
+- [x] `L` annie in other languages
 - [x] `M` Say when there is a new version, and update annie to it (this is annie's only network call, so off unless you turn it on)

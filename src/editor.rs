@@ -13,6 +13,7 @@ mod picture;
 mod slide;
 mod spoken;
 mod suggest;
+mod typing;
 mod vim;
 pub mod write;
 
@@ -30,6 +31,8 @@ use gpui::{
     ScrollEvent, Style, Task, UTF16Selection, Window, div, fill, point, prelude::*, px, relative,
     size,
 };
+
+use typing::Lines;
 
 use crate::buffer::Selection;
 use crate::code::Tones;
@@ -1103,7 +1106,25 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.edit_lines(changes, after, typed, Lines::Any, window, cx);
+    }
+
+    fn edit_lines(
+        &mut self,
+        changes: Vec<(Range<usize>, String)>,
+        mut after: Selection,
+        typed: bool,
+        how: Lines,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let before = self.selection;
+        let numbers = self.numbers_before(&changes, how, cx);
+        let sizes = changes
+            .iter()
+            .map(|(range, new)| (range.clone(), new.len()));
+        let sizes: Vec<_> = numbers.iter().flat_map(|_| sizes.clone()).collect();
+        let version = self.document.read(cx).buffer.version();
         #[cfg(debug_assertions)]
         let started = std::time::Instant::now();
         self.document.update(cx, |document, cx| {
@@ -1114,6 +1135,10 @@ impl Editor {
         #[cfg(debug_assertions)]
         if std::env::var_os("ANNIE_TIME").is_some() {
             eprintln!("edited in {:?}", started.elapsed());
+        }
+        let changed = self.document.read(cx).buffer.version() != version;
+        if let Some(numbers) = numbers.filter(|_| changed) {
+            after = self.renumber(numbers, &sizes, after, how, cx);
         }
         self.selection = after;
         self.goal = None;
@@ -1158,23 +1183,39 @@ impl Editor {
         let Some(to) = to.filter(|to| *to != marks.last) else {
             return true;
         };
+        // A list that begins at another number can't come right after text.
+        let digits = |text: &str| {
+            let rest = &text[marks.last.min(text.len())..];
+            rest.bytes().take_while(u8::is_ascii_digit).count()
+        };
         let mut changes = Vec::new();
         for n in number..buffer.line_count() {
             let line = buffer.line(n);
             let text = &buffer.text()[line.clone()];
             let space = text.len() - text.trim_start_matches(' ').len();
             if n > number && (space <= marks.last || space == text.len()) {
+                // The items that came after it are in it now.
+                let next = md::marks(text);
+                let len = digits(text);
+                if out && len > 0 && next.next.is_some() && next.last == marks.last {
+                    let at = line.start + marks.last;
+                    changes.push((at..at + len, "1".to_owned()));
+                }
                 break;
             }
             // In a quote, the space is after its marks.
             let at = line.start + marks.last.min(text.len());
             match to > marks.last {
-                true => changes.push((at..at, " ".repeat(to - marks.last))),
+                true => {
+                    let len = if n == number { digits(text) } else { 0 };
+                    let one = if len > 0 { "1" } else { "" };
+                    changes.push((at..at + len, " ".repeat(to - marks.last) + one));
+                }
                 false => changes.push((at - (marks.last - to)..at, String::new())),
             }
         }
-        let after = Selection::at(head + to - marks.last);
-        self.edit(changes, after, false, window, cx);
+        let after = carried(&changes, Selection::at(head));
+        self.edit_lines(changes, after, false, Lines::Nested, window, cx);
         true
     }
 
@@ -1213,11 +1254,22 @@ impl Editor {
                 let tab = text.starts_with('\t') as usize;
                 changes.push((line.start..line.start + spaces.max(tab), String::new()));
             } else if !text.is_empty() {
-                changes.push((line.start..line.start, " ".repeat(theme::tab())));
+                let marks = md::marks(text);
+                let rest = &text[marks.last..];
+                let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+                let space = " ".repeat(theme::tab());
+                match changes.is_empty() && digits > 0 && marks.next.is_some() {
+                    // As above, a list in another begins at 1.
+                    true => {
+                        let new = format!("{space}{}1", &text[..marks.last]);
+                        changes.push((line.start..line.start + marks.last + digits, new));
+                    }
+                    false => changes.push((line.start..line.start, space)),
+                }
             }
         }
         let after = carried(&changes, self.selection);
-        self.edit(changes, after, false, window, cx);
+        self.edit_lines(changes, after, false, Lines::Nested, window, cx);
     }
 
     /// The kind of the innermost block around a place.
@@ -1909,6 +1961,7 @@ impl Editor {
             Backspace | Delete | BackspaceWord | DeleteWord => {
                 let range = match command {
                     _ if !range.is_empty() => range,
+                    Backspace if let Some(pair) = self.empty_pair(cx) => pair,
                     Backspace => text(cx, &|t| unicode::prev(t, head))..head,
                     Delete => head..text(cx, &|t| unicode::next(t, head)),
                     BackspaceWord => text(cx, &|t| unicode::word_start(t, head))..head,
@@ -2546,12 +2599,16 @@ impl EntityInputHandler for Editor {
         if self.is_vim_on(cx) {
             return self.vim_type(new, window, cx);
         }
+        if range.is_none() && self.marked.is_none() && self.type_pair(new, window, cx) {
+            return self.suggest(cx);
+        }
         let range = range
             .map(|range| self.range_from_utf16(&range, cx))
             .or(self.marked.take())
             .unwrap_or(self.selection.range());
         self.replace(range, new, true, window, cx);
         self.vim_note(new);
+        self.smarten(new, window, cx);
         if new != ":" || !self.name_emoji(window, cx) {
             self.suggest(cx);
         }

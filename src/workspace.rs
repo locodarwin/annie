@@ -708,7 +708,7 @@ impl Workspace {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
                 self.dialog = Some(Dialog {
                     title: format!("There is no {name} yet").into(),
-                    detail: format!("Begin it? It would be {}.", short(&path)).into(),
+                    detail: format!("Begin it? It would be {}.", short_path(&path)).into(),
                     leave: Leave::Begin(path),
                 });
                 window.focus(&self.focus, cx);
@@ -1731,7 +1731,7 @@ impl Workspace {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .into(),
-            detail: short(path.parent().unwrap_or(path)),
+            detail: short_path(path.parent().unwrap_or(path)),
             keys: String::new(),
         });
         let choices = choices.collect();
@@ -2185,7 +2185,7 @@ impl Workspace {
                 crate::file::write(&place, &job.make(&text, path.as_deref(), &[]))
             });
             let done = making.await;
-            let said = done.map_or_else(|e| e, |()| format!("Exported to {}", short(&to)));
+            let said = done.map_or_else(|e| e, |()| format!("Exported to {}", short_path(&to)));
             let _ = this.update(cx, |this, cx| this.tell(said, cx));
         })
         .detach();
@@ -2218,7 +2218,7 @@ impl Workspace {
             let (count, wrong) = making.await;
             let said = match &wrong[..] {
                 [] if count == 0 => "There are no documents in the folder".into(),
-                [] => format!("Exported {count} documents to {}", short(&to)),
+                [] => format!("Exported {count} documents to {}", short_path(&to)),
                 [first, ..] => format!(
                     "Exported {} of {count} documents. {first}",
                     count - wrong.len()
@@ -2618,20 +2618,84 @@ impl Workspace {
         self.pick(picker, Pick::Theme(key, names), window, cx);
     }
 
+    /// What is picked with a mouse. All else has a key, a button or a place in the settings,
+    /// and "All commands" finds it by name.
     fn main_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let menu = |group: &&'static str| {
-            let own = commands::ALL.iter().filter(|info| info.group == *group);
-            let line = |command| commands::BEGINS.contains(&command);
-            let items = own
-                .flat_map(|info| {
-                    let line = line(info.command).then_some(None);
-                    line.into_iter()
-                        .chain([self.command_item(info.command, cx)])
-                })
-                .collect();
-            menu::sub(group, items)
+        use Command::*;
+        let short = |command: Command, label: &'static str| {
+            let mut item = self.command_item(command, cx)?;
+            item.label = label.into();
+            Some(item)
         };
-        let items = commands::groups().iter().map(menu).collect();
+        let is = |command: Command| self.command_item(command, cx);
+
+        let front = self.document(cx).read(cx).path.clone();
+        let paths = state::recent().into_iter();
+        let paths = paths.filter(|path| Some(path) != front.as_ref() && path.is_file());
+        let this = cx.weak_entity();
+        let mut recent: Items = paths
+            .take(8)
+            .map(|path| {
+                let name = path.file_name().unwrap_or_default();
+                let (this, to) = (this.clone(), path.clone());
+                let mut item = menu::item(name.to_string_lossy().into_owned(), move |w, cx| {
+                    let _ = this.update(cx, |this, cx| this.open(to.clone(), w, cx));
+                })?;
+                item.keys = brief(&short_path(path.parent().unwrap_or(&path))).into();
+                Some(item)
+            })
+            .collect();
+        if !recent.is_empty() {
+            recent.push(None);
+        }
+        recent.push(short(Recent, "All of them…"));
+        let export = vec![
+            short(ExportPdf, "PDF…"),
+            short(ExportDocx, "Word…"),
+            short(ExportOdt, "OpenDocument…"),
+            short(ExportRtf, "Rich text…"),
+            short(ExportEpub, "EPUB…"),
+            short(ExportHtml, "HTML…"),
+            short(ExportText, "Plain text…"),
+            None,
+            short(Export, "More choices…"),
+        ];
+        let zoom = |by: Option<f32>| {
+            let this = cx.weak_entity();
+            move |_: &mut Window, cx: &mut App| {
+                let to = by.map_or(1., |by| settings::zoom(cx) * by);
+                let _ = this.update(cx, |this, cx| this.zoom(to, cx));
+            }
+        };
+        let size = menu::Size {
+            now: |cx| format!("{:.0}%", settings::zoom(cx) * 100.),
+            less: Rc::new(zoom(Some(1. / 1.1))),
+            more: Rc::new(zoom(Some(1.1))),
+        };
+        let items = vec![
+            is(New),
+            is(Open),
+            is(OpenFolder),
+            menu::sub("Open recent", recent),
+            None,
+            is(Save),
+            is(SaveAs),
+            menu::sub("Export", export),
+            is(Print),
+            None,
+            is(Replace),
+            short(SearchFolder, "Search the folder"),
+            None,
+            menu::sized("Text size", zoom(None), size),
+            short(Themes, "Theme…"),
+            short(FullScreen, "Full screen"),
+            is(Present),
+            None,
+            short(Palette, "All commands…"),
+            is(Settings),
+            short(Help, "Help"),
+            is(Quit),
+        ];
         self.show_menu(gpui::point(ui(20.), ui(40.)), &items, window, cx);
     }
 
@@ -3419,13 +3483,25 @@ impl Workspace {
 }
 
 /// A path, from the home folder if it is in there.
-fn short(path: &Path) -> String {
+fn short_path(path: &Path) -> String {
     let home = std::env::home_dir();
     match home.and_then(|home| path.strip_prefix(home).ok().map(Path::to_owned)) {
         Some(rest) if rest.as_os_str().is_empty() => "~".into(),
         Some(rest) => Path::new("~").join(rest).display().to_string(),
         None => path.display().to_string(),
     }
+}
+
+/// The end of a path that is long, from a folder's name on.
+fn brief(path: &str) -> String {
+    const MOST: usize = 30;
+    let from = path.char_indices().rev().nth(MOST).map_or(0, |(i, _)| i);
+    if from == 0 {
+        return path.to_owned();
+    }
+    let end = &path[from..];
+    let folder = end.find(std::path::is_separator).unwrap_or(0);
+    format!("…{}", &end[folder..])
 }
 
 impl Focusable for Workspace {

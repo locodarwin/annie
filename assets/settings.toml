@@ -58,6 +58,12 @@
 # Keeps the line that is typed on at one height.
 # typewriter = false
 
+# Brackets, quotes and ticks close by themselves, and go around what is selected, as * does.
+# close-pairs = true
+
+# Curly quotes, dashes and "…" take the place of ", ', --, --- and ... as they are typed.
+# smart-punctuation = false
+
 # Broken links, missing pictures and the like are underlined.
 # checks = true
 

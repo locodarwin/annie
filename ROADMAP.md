@@ -17,3 +17,7 @@ What gets built is what is checked in [FEATURES.md](FEATURES.md), in this order.
 | **M11 Export** | HTML, PDF, DOCX, ODT, RTF, EPUB, plain text, and printing |
 | **M12 Import** | HTML, DOCX, ODT, RTF, EPUB, CSV, wiki text, and pasting from them |
 | **M13 Finishing** | Vim keys, settings window, theme editor, screen readers, updates |
+| **M14 Typing** | Pairs that close, lists that indent and renumber, smart punctuation, colors beside their codes, and short menus |
+| **M15 Notes** | Backlinks, tags, and earlier versions of a file in the right panel; replacing in every file |
+| **M16 More in and out** | Pictures of the page; Org, reStructuredText and AsciiDoc |
+| **M17 Languages** | annie in other languages |

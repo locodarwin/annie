@@ -41,6 +41,8 @@ pub enum Content {
     Instead(SharedString),
     /// Room with nothing in it.
     Room(Pixels),
+    /// A color, shown beside where it is written.
+    Swatch(Hsla),
     /// Something that stands on the line, and its number.
     Thing(Size<Pixels>, usize),
     Tab,
@@ -64,6 +66,7 @@ pub struct Piece {
     /// document's bytes.
     at: Vec<f32>,
     line: Option<ShapedLine>,
+    swatch: Option<Hsla>,
     back: Option<Hsla>,
     rise: Pixels,
 }
@@ -253,6 +256,7 @@ impl Builder<'_> {
             rise: self.level - baseline(&line, self.line_height) - look.raise,
             line: Some(line),
             back: look.back,
+            swatch: None,
         }
     }
 
@@ -381,6 +385,7 @@ impl Builder<'_> {
             src,
             at: Vec::new(),
             line: None,
+            swatch: None,
             back: None,
             rise: px(0.),
         }));
@@ -474,6 +479,13 @@ impl TextLayout {
                 Content::Thing(size, number) => {
                     b.place();
                     b.thing(*size, *number, span.src.clone());
+                }
+                Content::Swatch(color) => {
+                    b.place();
+                    b.room(f32::from(span.look.size) * SWATCH, span.src.clone());
+                    if let Some(Part::Other(piece)) = b.parts.last_mut() {
+                        (piece.swatch, piece.back) = (Some(*color), span.look.back);
+                    }
                 }
                 Content::Tab => {
                     b.place();
@@ -683,6 +695,15 @@ impl TextLayout {
                 window.paint_quad(gpui::fill(area, back).corner_radii(px(4.)));
             }
             for piece in &row.pieces {
+                if let Some(color) = piece.swatch {
+                    let wide = piece.width * 0.72;
+                    let top = y + row.height - self.line_height + (self.line_height - wide) / 2.;
+                    let area = Bounds::new(point(origin.x + piece.x, top), size(wide, wide));
+                    // Seen even where it is the color of the page.
+                    let edge = gpui::hsla(0., 0., 0.5, 0.45);
+                    let quad = gpui::fill(area, color).corner_radii(wide * 0.22);
+                    window.paint_quad(quad.border_widths(px(1.)).border_color(edge));
+                }
                 let Some(line) = &piece.line else { continue };
                 let at = point(
                     origin.x + piece.x,
@@ -693,6 +714,9 @@ impl TextLayout {
         }
     }
 }
+
+/// How wide a color's square is with the room after it, of the letters' size.
+const SWATCH: f32 = 1.05;
 
 fn atom(s: &Shaped, shaped: usize, range: Range<usize>) -> Atom {
     let ink = range.start + s.text[range.clone()].trim_end_matches(' ').len();

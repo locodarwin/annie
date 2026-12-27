@@ -67,6 +67,10 @@ pub struct Settings {
     pub focus: bool,
     /// Keeps the line that is typed on at one height.
     pub typewriter: bool,
+    /// Brackets, quotes and ticks close by themselves, and go around what is selected.
+    pub close_pairs: bool,
+    /// Curly quotes, dashes and the like come of straight ones as they are typed.
+    pub smart_punctuation: bool,
     /// Where pasted pictures go, from the document's folder.
     pub pictures: String,
     /// The paper and the like that exports are made for.
@@ -101,6 +105,8 @@ impl Default for Settings {
             status_bar: false,
             focus: false,
             typewriter: false,
+            close_pairs: true,
+            smart_punctuation: false,
             pictures: String::new(),
             sheet: Sheet::default(),
             kind: Type::default(),
@@ -269,6 +275,8 @@ impl Settings {
             "status-bar" => self.status_bar = yes()?,
             "focus-mode" => self.focus = yes()?,
             "typewriter" => self.typewriter = yes()?,
+            "close-pairs" => self.close_pairs = yes()?,
+            "smart-punctuation" => self.smart_punctuation = yes()?,
             "pictures" => self.pictures = value.to_owned(),
             _ => return Err(format!("there is no setting {key}")),
         }

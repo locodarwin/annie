@@ -5,6 +5,7 @@ mod buffer;
 mod check;
 mod clip;
 mod code;
+mod colors;
 mod commands;
 mod compare;
 mod contents;

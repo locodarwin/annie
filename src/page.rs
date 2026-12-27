@@ -26,6 +26,7 @@ use gpui::{
 
 use crate::buffer::Edit;
 use crate::code::Tones;
+use crate::colors;
 use crate::embed::{Embed, Found};
 use crate::file::Stamp;
 use crate::md::{
@@ -1154,6 +1155,36 @@ impl Layout<'_> {
         }
     }
 
+    /// Code, with a square before each of the colors that are written in it.
+    fn colored(
+        &self,
+        src: Range<usize>,
+        colors: &[(usize, Hsla)],
+        look: &Look,
+        out: &mut Vec<Span>,
+    ) {
+        let mut from = src.start;
+        for (at, color) in colors.iter().filter(|(at, _)| src.contains(at)) {
+            self.plain(from..*at, look, out);
+            out.push(Span {
+                content: Content::Swatch(*color),
+                src: at - self.start..at - self.start,
+                look: look.clone(),
+            });
+            from = *at;
+        }
+        self.plain(from..src.end, look, out);
+    }
+
+    /// The colors in a line of code, by where they begin.
+    fn colors(&self, src: Range<usize>, alone: bool) -> Vec<(usize, Hsla)> {
+        let found = colors::within(&self.set.text[src.clone()], alone);
+        let found = found.into_iter();
+        found
+            .map(|(at, color)| (src.start + at.start, color))
+            .collect()
+    }
+
     fn part(
         &mut self,
         spans: &[Span],
@@ -1220,6 +1251,11 @@ impl Layout<'_> {
         ends.push(src.end);
         ends.sort_unstable();
         ends.dedup();
+        // Source of another kind than markdown is all code.
+        let colors = match set.tones {
+            Some(_) => self.colors(src.clone(), false),
+            None => Vec::new(),
+        };
         let mut spans = Vec::new();
         let mut from = src.start;
         for to in ends {
@@ -1233,7 +1269,7 @@ impl Layout<'_> {
             {
                 change(&mut look);
             }
-            self.plain(from..to, &look, &mut spans);
+            self.colored(from..to, &colors, &look, &mut spans);
             from = to;
         }
         let width = set.wrap.then_some(set.column);
@@ -1935,6 +1971,15 @@ impl Layout<'_> {
         if boxed {
             self.room(node.open, look, out);
         }
+        if node.span == Mark::Code
+            && let Some((at, color)) = self.colors(node.open..node.close, true).first()
+        {
+            out.push(Span {
+                content: Content::Swatch(*color),
+                src: at - self.start..at - self.start,
+                look: inner.clone(),
+            });
+        }
         match node.children.is_empty() {
             true if node.open < node.close => self.plain(node.open..node.close, &inner, out),
             _ => self.inlines(&node.children, &inner, out),
@@ -2023,19 +2068,20 @@ impl Layout<'_> {
                 if line.pad > 0 {
                     self.instead(" ".repeat(line.pad), &(text..text), &look, &mut spans);
                 }
+                let colors = self.colors(text..src.end, false);
                 let mut from = text;
                 for (range, tone) in tones {
                     let (start, end) = (text + range.start, text + range.end);
                     if start < from || end > src.end {
                         break;
                     }
-                    self.plain(from..start, &look, &mut spans);
+                    self.colored(from..start, &colors, &look, &mut spans);
                     let mut toned = look.clone();
                     set.theme.tone(*tone)(&mut toned);
-                    self.plain(start..end, &toned, &mut spans);
+                    self.colored(start..end, &colors, &toned, &mut spans);
                     from = end;
                 }
-                self.plain(from..src.end, &look, &mut spans);
+                self.colored(from..src.end, &colors, &look, &mut spans);
                 let pad = if first { px(12.) } else { px(0.) };
                 let at = point(inside, y + pad);
                 self.part(

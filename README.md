@@ -10,7 +10,7 @@ A fast, good-looking markdown viewer and editor for Linux and Windows, written i
 Write on the page itself, on the source with the page beside it, or on the source alone, and change between them with the cursor and the page staying where they are. The file is the only copy of the text: what you don't touch stays the same to the byte.
 
 - CommonMark and GitHub's markdown, with footnotes, callouts, front matter, Mermaid diagrams, wiki links and embedded notes
-- A toolbar, tables edited in place, a slash menu, suggestions for links and emoji, folding, focus and typewriter modes, slides
+- A toolbar, tables edited in place, a slash menu, suggestions for links and emoji, brackets and quotes that close, lists that keep their numbers in order, folding, focus and typewriter modes, slides
 - Files and Headings panels, tabs, splits, search across a folder, sessions, and recovery after a crash
 - Export to HTML, PDF, Word, OpenDocument, RTF, EPUB and plain text; import from most of them, and paste from Word and web pages as markdown
 - Menus and panels at the size you like, apart from the text's, and themes in plain text files that reload when saved, with an editor for their colors, and [Omarchy](https://github.com/basecamp/omarchy)'s themes built in

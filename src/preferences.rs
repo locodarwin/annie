@@ -315,6 +315,18 @@ impl Preferences {
                         settings.selection_bar,
                     ),
                     turned(
+                        "close-pairs",
+                        "Close brackets and quotes",
+                        "And put them around what is selected.",
+                        settings.close_pairs,
+                    ),
+                    turned(
+                        "smart-punctuation",
+                        "Smart punctuation",
+                        "“Curly” quotes, dashes and … as you type.",
+                        settings.smart_punctuation,
+                    ),
+                    turned(
                         "checks",
                         "Underline problems",
                         "Broken links, missing pictures and footnotes.",

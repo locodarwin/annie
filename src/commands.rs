@@ -10,7 +10,7 @@ pub struct Run(pub Command);
 
 pub struct Info {
     pub command: Command,
-    /// The menu it is in.
+    /// What it is about.
     pub group: &'static str,
     /// Its name in the settings file.
     pub name: &'static str,
@@ -247,18 +247,7 @@ commands! {
     }
 }
 
-/// The commands that have a line above them in their menu.
-pub const BEGINS: &[Command] = {
-    use Command::*;
-    &[
-        Save, Close, Settings, Quit, ExportPdf, Cut, Find, SelectAll, Link, Paragraph, BulletList,
-        Picture, Tick, RowAbove, ColumnLeft, AlignLeft, TidyTable, Files, Fold, FocusMode,
-        WordCount, ZoomIn, UiLarger, Themes, Links, Bookmark, Back, Top, ScrollUp, NextTab,
-        SplitRight, SelectLeft,
-    ]
-};
-
-/// The menus, in order.
+/// What commands are about, in order.
 pub fn groups() -> Vec<&'static str> {
     let mut groups: Vec<&str> = ALL.iter().map(|info| info.group).collect();
     groups.dedup();

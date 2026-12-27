@@ -261,6 +261,13 @@ impl Writer<'_> {
             Span::Break { hard: false } => self.out.push('\n'),
             Span::Code => {
                 self.out.push_str("<code>");
+                let code = &self.text[node.open..node.close];
+                if !crate::colors::within(code, true).is_empty() {
+                    // The square is a part of the text, so that it needs no style sheet.
+                    self.out.push_str("<span style=\"color:");
+                    escape(code, &mut self.out);
+                    self.out.push_str("\">\u{25a0}</span> ");
+                }
                 self.code(&node.children);
                 self.out.push_str("</code>");
             }
